@@ -66,6 +66,7 @@ defmodule Core.Field do
 
   @doc false
   @spec split!(term(), role(), String.t()) :: {[t()], %{{atom(), [atom()]} => boolean()}}
+
   # Разбор без реестра метаданных: хосту, который ставит значения между разбором и нормализацией
   # (`Core.Struct`: `default:` вычисляется в теле модуля), нужны обе половины одного прохода.
   def split!(spec, role, where) when role in @declarable and is_binary(where) do
@@ -319,6 +320,7 @@ defmodule Core.Field do
 
   @doc false
   @spec union_variants(module()) :: [Core.Union.Variant.t()]
+
   # Реестр вариантов читается протоколом, а не модулем `Core.Union`: обратная ссылка замкнула бы
   # граф сборки (`make xref`).
   def union_variants(family) when is_atom(family) do
@@ -351,6 +353,7 @@ defmodule Core.Field do
 
   @doc false
   @spec write_type(module()) :: Macro.t()
+
   # Проекция записи модуля: `write_t()` есть у декларативной структуры, иначе остаётся `t()`.
   def write_type(module) when is_atom(module) do
     if write_type?(module),
@@ -467,6 +470,7 @@ defmodule Core.Field do
 
   @doc false
   @spec personal_places([t()], [step()], keyword()) :: [place_entry()]
+
   # Шаг пути — `:wire` (внешний ключ, форма плана события) или `:name` (имя поля, обход значения
   # на записи). Один обход на обе формы: второй резолв места разошёлся бы с первым.
   def personal_places(fields, prefix \\ [], options \\ []) when is_list(fields) and is_list(prefix) do
@@ -482,6 +486,7 @@ defmodule Core.Field do
 
   @doc false
   @spec inspect_places([t()]) :: %{atom() => [[step()]]}
+
   # Места `Inspect` — пути, которые читает вывод структуры: спуск в `entity:` не повторяется, у
   # вложенной структуры свой `Inspect`.
   def inspect_places(fields) when is_list(fields) do

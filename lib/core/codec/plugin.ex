@@ -181,9 +181,8 @@ defmodule Core.Codec.Plugin do
         # `@impl` и на колбэках `__codec_*__`, и на сгенерированных клаузах: ручная клауза с `@impl` у
         # смешанного плагина иначе требует его от каждого колбэка из этого `use`.
         @doc false
-        @spec __codec_types__() :: [module()]
-
         @impl true
+        @spec __codec_types__() :: [module()]
         def __codec_types__, do: @codec_types
 
         @doc false
@@ -192,21 +191,18 @@ defmodule Core.Codec.Plugin do
         def __codec_loadable__, do: @codec_loadable
 
         @doc false
-        @spec __codec_union__() :: module() | nil
-
         @impl true
+        @spec __codec_union__() :: module() | nil
         def __codec_union__, do: @codec_union
 
         @doc false
-        @spec __codec_pattern__(module()) :: Macro.t()
-
         @impl true
+        @spec __codec_pattern__(module()) :: Macro.t()
         def __codec_pattern__(type) when is_atom(type), do: quote(do: %unquote(type){})
 
         @doc false
-        @spec __codec_check__([module()]) :: :ok
-
         @impl true
+        @spec __codec_check__([module()]) :: :ok
         def __codec_check__(plugins) when is_list(plugins), do: :ok
 
         defoverridable __codec_pattern__: 1, __codec_check__: 1

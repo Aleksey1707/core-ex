@@ -98,21 +98,15 @@ defmodule Core.Codec.Plugin.Fields.Kind do
     else
       expr = dump!(tag(spec, :dump), %{field | spec: spec}, value)
 
-      quoted =
-        quote generated: true do
-          if is_nil(unquote(value)),
-            do: nil,
-            else: unquote(expr)
-        end
-
       if field.optional?,
-        do: quoted,
+        do: optional_dump(expr, value),
         else: expr
     end
   end
 
   @doc false
   @spec load(Core.Field.t(), module(), Macro.t()) :: Macro.t()
+
   # Уничтоженное значение ставит обход ПДн-мест (`Core.Es.Personal.Plan`) ещё до разбора вида: у
   # `union:` — до выбора варианта, ручной Codec не вызывается. Здесь оно просто проходит насквозь.
   def load(field, type, raw) do
@@ -137,6 +131,15 @@ defmodule Core.Codec.Plugin.Fields.Kind do
   def codec_var, do: Macro.var(:codec, __MODULE__)
 
   # ---
+
+  # Необязательное поле дампится через `nil`-guard: отсутствие значения остаётся `nil`, а не ошибкой.
+  defp optional_dump(expr, value) do
+    quote generated: true do
+      if is_nil(unquote(value)),
+        do: nil,
+        else: unquote(expr)
+    end
+  end
 
   defp load_value(%Core.Field{optional?: true} = field, type, raw) do
     spec = Core.Field.wire_spec(field.spec)

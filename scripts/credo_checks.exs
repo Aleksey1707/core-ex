@@ -697,7 +697,7 @@ defmodule CredoChecks.ShortDo do
     param_defaults: [line_length: 120]
 
   @forms ~w(if unless with)a
-  @blocks ~w(do else rescue catch after)a
+  @blocks ~w(do else)a
   @rule "docs/rules/20-agreements.md, «`do:`-форма»"
 
   @impl true
@@ -790,10 +790,19 @@ defmodule CredoChecks.ShortDo do
       block = Enum.find(blocks, &(&1.start != &1.key_line)) ->
         keyword_message(env, form, meta, "#{block.key}: тело — на строке ключа, перенос под `do:` запрещён")
 
+      block = Enum.find(blocks, &overflow?(&1, env)) ->
+        keyword_message(env, form, meta, "#{block.key}: тело не помещается — блок `do … end`")
+
       true ->
         nil
     end
   end
+
+  # Физическая строка ключа вместе с отступом длиннее предела — короткая форма не помещается.
+  defp overflow?(%{key_line: key_line}, env) when is_integer(key_line),
+    do: String.length(line_text(env.lines, key_line)) > env.max
+
+  defp overflow?(_block, _env), do: false
 
   # Блочная форма: свёртке подлежит только целиком — все блоки, каждое тело одной строкой.
   defp block_issue(form, meta, entries, indent, env) do
@@ -804,7 +813,7 @@ defmodule CredoChecks.ShortDo do
       nil
     else
       if Enum.all?(entries, &foldable?(&1, indent, env)) do
-        keyword_message(env, form, meta, "блок помещается в короткую форму — свернуть")
+        keyword_message(env, form, meta, "блок помещается в `do:`-форму — свернуть")
       end
     end
   end
@@ -922,13 +931,28 @@ defmodule CredoChecks.Shortdoc do
     {_ast, issues} =
       Macro.prewalk(ast, [], fn
         {:defmodule, meta, [_name, [do: body]]} = node, issues ->
-          if shortdoc?(body), do: {node, issues}, else: {node, [issue(ctx, meta) | issues]}
+          if mix_task?(body) and not shortdoc?(body),
+            do: {node, [issue(ctx, meta) | issues]},
+            else: {node, issues}
 
         node, issues ->
           {node, issues}
       end)
 
     Enum.reverse(issues)
+  end
+
+  # Модуль — Mix task только с `use Mix.Task`: по пути модуль может лежать в `lib/mix/tasks/`
+  # и не быть задачей.
+  defp mix_task?(body) do
+    {_ast, found?} =
+      Macro.prewalk(body, false, fn
+        {:defmodule, _meta, _args}, found? -> {nil, found?}
+        {:use, _meta, [{:__aliases__, _, [:Mix, :Task]} | _]}, _found? -> {nil, true}
+        node, found? -> {node, found?}
+      end)
+
+    found?
   end
 
   # `@shortdoc` вложенного модуля родителю не принадлежит.

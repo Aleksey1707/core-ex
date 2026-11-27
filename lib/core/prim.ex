@@ -373,6 +373,7 @@ defmodule Core.Prim do
 
   @doc false
   @spec redact_for(module(), Error.t()) :: Error.t()
+
   # `detail` всей cause-цепочки по флагам Prim `mod` (`sensitive:` или `personal:`): ошибку базы
   # `Core.Codec.load_composite/3` отдаёт вместо ошибки композита, и редактирует флаг композита.
   def redact_for(mod, %Error{} = error) when is_atom(mod) do
@@ -381,6 +382,7 @@ defmodule Core.Prim do
 
   @doc false
   @spec redact_error(Error.t()) :: Error.t()
+
   # `detail` всей cause-цепочки без оглядки на флаги Prim: ошибка загрузки ПДн-поля нагрузки события
   # (`subject:`) редактируется, какого бы вида ни было поле.
   def redact_error(%Error{} = error), do: redact_chain(error, true)

@@ -76,6 +76,7 @@ defmodule Core.Prim.String do
 
   @doc false
   @spec type_opts!(keyword()) :: keyword()
+
   # Опции типа с вычисленными опциями-выражениями `max_len:` / `len:` / `re:` — проверка в теле модуля.
   def type_opts!(type_opts) do
     Prim.Opts.non_neg_integer!(type_opts, ~w(max_len)a, label())

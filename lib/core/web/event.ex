@@ -365,9 +365,8 @@ defmodule Core.Web.Event do
       @web_event_schema Core.Web.Event.Schema.event(web_event_title, web_event_user, web_event_detail)
 
       @doc "OpenAPI-схема события страницы событий."
-      @spec schema() :: OpenApiSpex.Schema.t()
-
       @impl true
+      @spec schema() :: OpenApiSpex.Schema.t()
       def schema, do: @web_event_schema
     end
   end
@@ -384,9 +383,8 @@ defmodule Core.Web.Event do
         @web_event_schema Core.Web.Event.Schema.detail(web_event_title, unquote(@variants))
 
         @doc "OpenAPI-схема сведения события: `oneOf` по видам, дискриминатор `kind`."
-        @spec schema() :: OpenApiSpex.Schema.t()
-
         @impl true
+        @spec schema() :: OpenApiSpex.Schema.t()
         def schema, do: @web_event_schema
       end
     end
@@ -402,9 +400,8 @@ defmodule Core.Web.Event do
         @web_event_schema Core.Web.Event.Schema.variant(web_event_title, unquote(kind), web_event_user)
 
         @doc unquote("OpenAPI-схема сведения вида `#{kind}`.")
-        @spec schema() :: OpenApiSpex.Schema.t()
-
         @impl true
+        @spec schema() :: OpenApiSpex.Schema.t()
         def schema, do: @web_event_schema
       end
     end

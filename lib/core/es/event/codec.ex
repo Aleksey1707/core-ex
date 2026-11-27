@@ -256,15 +256,13 @@ defmodule Core.Es.Event.Codec do
       # Поля struct компилятор не типизирует, поэтому событие сужается ещё и по нагрузке: иначе опечатка
       # в её поле после `load/2` фасада молчала бы.
       @doc false
-      @spec __codec_pattern__(module()) :: Macro.t()
-
       @impl true
+      @spec __codec_pattern__(module()) :: Macro.t()
       def __codec_pattern__(type) when is_atom(type), do: Core.Es.Check.event_pattern(type)
 
       @doc false
-      @spec __codec_check__([module()]) :: :ok
-
       @impl true
+      @spec __codec_check__([module()]) :: :ok
       def __codec_check__(plugins) when is_list(plugins), do: Core.Es.Event.Codec.check_facade!(__MODULE__, plugins)
 
       @doc "Wire-тег события по struct или модулю."
@@ -287,9 +285,8 @@ defmodule Core.Es.Event.Codec do
       def mod_by_tag(tag) when is_binary(tag), do: Map.fetch(@es_mod_by_tag, tag)
 
       @doc "Событие → конверт wire."
-      @spec dump(event(), module()) :: Core.Es.Event.Codec.wire()
-
       @impl true
+      @spec dump(event(), module()) :: Core.Es.Event.Codec.wire()
       def dump(%mod{} = event, codec) when is_map_key(@es_tag_by_mod, mod) do
         Core.Es.Event.Codec.dump_envelope(event, type(mod), es_dump_payload(event, codec), codec)
       end
@@ -299,10 +296,10 @@ defmodule Core.Es.Event.Codec do
 
       В варианте с семейством модуль выбирается по тегу внутри данных.
       """
+      @impl true
       @spec load(module(), Core.Es.Event.Codec.wire(), module()) ::
               Core.Result.t(event())
 
-      @impl true
       def load(@es_family, data, codec) when is_atom(codec) do
         Core.Es.Event.Codec.load_by_tag(data, @es_mod_by_tag, @es_upcasts, __MODULE__, codec)
       end

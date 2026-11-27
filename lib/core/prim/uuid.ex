@@ -82,6 +82,7 @@ defmodule Core.Prim.UUID do
 
   @doc false
   @spec namespace!(term()) :: String.t()
+
   # Опция-выражение `namespace:` (`Mod.namespace()`) — проверка в теле модуля.
   def namespace!(namespace) do
     Prim.Opts.uuid!([namespace: namespace], :namespace, label())

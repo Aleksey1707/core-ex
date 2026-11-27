@@ -131,7 +131,7 @@ defmodule LayoutLint do
         module: module,
         defs: Enum.sort_by(Enum.filter(nodes.defs, own), & &1.line),
         markers: Enum.filter(markers, own),
-        attrs: nodes.attrs
+        attrs: Enum.filter(nodes.attrs, own)
       }
     end
   end
@@ -280,8 +280,32 @@ defmodule LayoutLint do
           check_transitions(unit, path) ++
           check_blocks(unit, path) ++
           check_placement_by_callers(unit, path) ++
+          check_attribute_gaps(unit, code, path) ++
           check_description(unit, code, path)
   end
+
+  # Пустая строка внутри блока атрибутов: атрибут → только пустые строки → атрибут.
+  # Тело heredoc в `code` погашено, а закрывающая `"""` остаётся непустой — она и обрывает пару.
+  defp check_attribute_gaps(unit, code, path) do
+    unit.attrs
+    |> Enum.sort_by(& &1.line)
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.flat_map(fn [left, right] ->
+      if only_blanks?(code, left.end_line + 1, right.line - 1) do
+        message =
+          "пустая строка внутри блока атрибутов: она допустима только после последнего атрибута"
+
+        [err(path, right.line, message)]
+      else
+        []
+      end
+    end)
+  end
+
+  defp only_blanks?(_code, from, to) when from > to, do: false
+
+  defp only_blanks?(code, from, to),
+    do: Enum.all?(from..to, fn no -> String.trim(Map.get(code, no, "")) == "" end)
 
   # Отступ маркера — как у определений модуля либо как у определения под ним: определения
   # условной сборки (`if Code.ensure_loaded?(…)`) стоят глубже остальных.
@@ -384,9 +408,17 @@ defmodule LayoutLint do
 
   # Вверх от `def` через пустые строки, комментарии и атрибуты блока до первой строки
   # чужого уровня. Пустые строки считаются только до первого атрибута: они и есть разрыв
-  # между блоком и клаузами.
+  # между блоком и клаузами. `attached` — только те, что примыкают к `def` без комментария
+  # между: комментарий относится к телу функции, и пустая строка над ним не делает `def`
+  # оторванным от блока.
   defp described_block(def_line, code, module_line, ranges) do
-    scan_block(code, def_line - 1, module_line, ranges, %{attrs: [], blanks: 0, locked?: false})
+    scan_block(code, def_line - 1, module_line, ranges, %{
+      attrs: [],
+      blanks: 0,
+      attached: 0,
+      locked?: false,
+      commented?: false
+    })
   end
 
   defp scan_block(_code, no, module_line, _ranges, acc) when no < module_line, do: acc
@@ -403,24 +435,28 @@ defmodule LayoutLint do
         })
 
       String.trim(line) == "" ->
-        acc = if acc.locked?, do: acc, else: %{acc | blanks: acc.blanks + 1}
+        acc = if acc.locked?, do: acc, else: count_blank(acc)
         scan_block(code, no - 1, module_line, ranges, acc)
 
       Regex.match?(@candidate, line) ->
         acc
 
       String.starts_with?(String.trim_leading(line), "#") ->
-        scan_block(code, no - 1, module_line, ranges, acc)
+        scan_block(code, no - 1, module_line, ranges, %{acc | commented?: true})
 
       true ->
         acc
     end
   end
 
+  defp count_blank(%{commented?: true} = acc), do: %{acc | blanks: acc.blanks + 1}
+
+  defp count_blank(acc), do: %{acc | blanks: acc.blanks + 1, attached: acc.attached + 1}
+
   defp block_errors(%{attrs: []}, _def_line, _clauses, _path), do: []
 
-  defp block_errors(%{attrs: attrs, blanks: blanks}, def_line, clauses, path) do
-    order_errors(attrs, path) ++ blank_errors(attrs, blanks, def_line, clauses, path)
+  defp block_errors(%{attrs: attrs, blanks: blanks, attached: attached}, def_line, clauses, path) do
+    order_errors(attrs, path) ++ blank_errors(attrs, blanks, attached, def_line, clauses, path)
   end
 
   defp order_errors(attrs, path) do
@@ -439,27 +475,34 @@ defmodule LayoutLint do
     end)
   end
 
-  defp blank_errors(attrs, blanks, def_line, clauses, path) do
+  defp blank_errors(attrs, blanks, attached, def_line, clauses, path) do
     spec = Enum.find(attrs, &(&1.kind == :spec))
     multiline? = spec != nil and spec.end_line > spec.line
-    expected = if multiline? or clauses > 1, do: 1, else: 0
     reason = blank_reason(multiline?, clauses)
 
-    case {expected, blanks} do
-      {expected, expected} ->
-        []
+    if multiline? or clauses > 1,
+      do: spaced_blank_errors(blanks, def_line, reason, path),
+      else: tight_blank_errors(attached, def_line, reason, path)
+  end
 
-      {1, 0} ->
+  defp spaced_blank_errors(blanks, def_line, reason, path) do
+    cond do
+      blanks == 0 ->
         [err(path, def_line, "нет пустой строки после блока описания: #{reason} — #{block_ref()}")]
 
-      {0, _} ->
-        message = "лишняя пустая строка после блока описания: #{reason} — #{block_ref()}"
+      blanks > 1 ->
+        message = "пустых строк после блока описания #{blanks}, ожидается 1: #{reason} — #{block_ref()}"
         [err(path, def_line, message)]
 
-      {1, count} ->
-        message = "пустых строк после блока описания #{count}, ожидается 1: #{reason} — #{block_ref()}"
-        [err(path, def_line, message)]
+      true ->
+        []
     end
+  end
+
+  defp tight_blank_errors(attached, _def_line, _reason, _path) when attached == 0, do: []
+
+  defp tight_blank_errors(_attached, def_line, reason, path) do
+    [err(path, def_line, "лишняя пустая строка после блока описания: #{reason} — #{block_ref()}")]
   end
 
   defp blank_reason(multiline?, clauses) do

@@ -94,6 +94,7 @@ defmodule Core.Field.Spec do
 
   @doc false
   @spec check_kinds!(atom(), [atom()], [atom()], String.t()) :: :ok
+
   # Набор, который свитч обязан обработать: allowlist хоста плюс явные host-extra виды.
   # Сравнение в обе стороны: пропущенный вид — ошибка сборки, лишний — мёртвая клауза.
   def check_kinds!(host, handled, extras, where)
@@ -481,6 +482,7 @@ defmodule Core.Field.Spec do
 
   @doc false
   @spec union_type([Macro.t()]) :: Macro.t()
+
   # Объединение справа (`A | (B | nil)`): так `Macro.to_string/1` печатает тип плоско.
   def union_type(types) do
     [last | rest] = Enum.reverse(Enum.flat_map(types, &alternatives/1))

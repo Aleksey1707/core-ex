@@ -83,9 +83,9 @@ defmodule Core.Codec.Facade do
         require Core.Guard
 
         @doc "Dump: entity-плагин или Prim; struct без плагина обязан быть Prim."
+        @impl true
         @spec dump(struct()) :: term()
 
-        @impl true
         for plugin <- @plugins,
             type <- plugin.__codec_types__() do
           def dump(%unquote(type){} = value) do
@@ -100,9 +100,9 @@ defmodule Core.Codec.Facade do
         end
 
         @doc "Load: entity-плагин или Prim."
+        @impl true
         @spec load(module(), term()) :: Core.Result.t()
 
-        @impl true
         for plugin <- @plugins,
             plugin.__codec_loadable__(),
             mod <- Core.Codec.Facade.load_mods(plugin) do
@@ -133,9 +133,9 @@ defmodule Core.Codec.Facade do
         end
 
         @doc "Load через `load/2`; при ошибке — raise."
+        @impl true
         @spec load!(module(), term()) :: term()
 
-        @impl true
         for plugin <- @plugins,
             plugin.__codec_loadable__(),
             mod <- Core.Codec.Facade.load_mods(plugin) do
@@ -151,17 +151,16 @@ defmodule Core.Codec.Facade do
         end
 
         @doc false
-        @spec __codec_prim__() :: module()
-
         @impl true
+        @spec __codec_prim__() :: module()
         def __codec_prim__, do: @prim
 
         @doc false
+        @impl true
         if Core.Codec.Facade.redump?(@plugins),
           do: @spec(__codec_redump__(module()) :: Core.Codec.Redump.spec()),
           else: @spec(__codec_redump__(module()) :: no_return())
 
-        @impl true
         for plugin <- @plugins,
             missing = plugin.__codec_redump_missing__(),
             mod <- Core.Codec.Facade.load_mods(plugin),

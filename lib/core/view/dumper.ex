@@ -30,9 +30,8 @@ defmodule Core.View.Dumper do
           loadable: false
 
         @doc "Представление → map полей."
-        @spec dump(unquote(view).t(), module()) :: map()
-
         @impl true
+        @spec dump(unquote(view).t(), module()) :: map()
         def dump(%unquote(view){} = unquote(value), unquote(codec)) do
           unquote({:%{}, [], pairs})
         end

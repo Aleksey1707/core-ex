@@ -28,6 +28,7 @@ defmodule Core.Es.Personal.Plan do
 
   @doc false
   @spec entries!([Field.t()], String.t(), keyword()) :: [entry()]
+
   # Проверки объявления — до плана: субъект без ПДн-места, переопределение под `personal: true`,
   # непрозрачный тип без `personal:`, субъект не UUID или сам ПДн, обязательное место при
   # необязательном субъекте. `uuid_prim:` — проверка Prim субъекта, её даёт хост (`Es.Event.Payload`).

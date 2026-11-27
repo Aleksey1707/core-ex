@@ -65,6 +65,7 @@ defmodule Core.Prim.Integer do
 
   @doc false
   @spec type_opts!(keyword(), keyword()) :: keyword()
+
   # Опции типа с вычисленными опциями-выражениями `exact:` — проверка в теле модуля.
   def type_opts!(type_opts, sec_max_len) do
     Prim.Opts.int_bounds!(type_opts, :min, :max, label())
@@ -84,6 +85,7 @@ defmodule Core.Prim.Integer do
 
   @doc false
   @spec cast(term()) :: Result.t(integer(), {:invalid_integer, String.t()})
+
   # Арность 1 — для вызова без опций (read-путь кодека): значение оттуда уже разобрано.
   def cast(value), do: cast(value, [])
 

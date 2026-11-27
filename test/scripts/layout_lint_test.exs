@@ -148,6 +148,81 @@ defmodule LayoutLintTest do
     assert out =~ "нарушений нет"
   end
 
+  test "пустая строка внутри блока атрибутов: `@doc` → `@impl` — нарушение", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @doc "Сложить."
+
+      @impl true
+      def add(a, b), do: a + b
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "пустая строка внутри блока атрибутов"
+  end
+
+  test "пустая строка внутри блока атрибутов: `@spec` → `@impl` — нарушение", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @doc "Разобрать."
+      @spec parse(term()) :: term()
+
+      @impl true
+      def parse(term), do: term
+    end
+    """)
+
+    assert {out, status} = lint(dir)
+    assert status != 0
+    assert out =~ "пустая строка внутри блока атрибутов"
+  end
+
+  test "пустая строка внутри блока атрибутов: `@impl` → `@spec` — нарушение", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @doc "Разобрать."
+      @impl true
+
+      @spec parse(term()) :: term()
+      def parse(term), do: term
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "пустая строка внутри блока атрибутов"
+  end
+
+  test "блок атрибутов и пустая строка после него — чисто", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @doc "Разобрать вход."
+      @impl true
+      @spec parse(term()) :: term()
+
+      def parse({:ok, data}), do: data
+      def parse({:error, _reason}), do: nil
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "`@moduledoc` не открывает блок атрибутов — чисто", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @moduledoc false
+
+      @doc "Разобрать."
+      def parse(term), do: term
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
   defp write(dir, path, source) do
     path = Path.join(dir, path)
     File.mkdir_p!(Path.dirname(path))

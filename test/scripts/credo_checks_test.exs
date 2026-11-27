@@ -746,6 +746,41 @@ defmodule CredoChecks.ShortDoTest do
     |> refute_issues()
   end
 
+  test "короткая форма не помещается в строку — нарушение" do
+    body = String.duplicate("a", 120)
+
+    """
+    defmodule A do
+      def run(x) do
+        if x,
+          do: #{body}
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 3
+      assert issue.message =~ "не помещается"
+    end)
+  end
+
+  test "короткая форма ровно в line_length — без нарушений" do
+    body = String.duplicate("a", 110)
+
+    """
+    defmodule A do
+      def run(x) do
+        if x,
+          do: #{body}
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> refute_issues()
+  end
+
   test "два блока на одной строке — нарушение" do
     """
     defmodule A do
@@ -779,7 +814,7 @@ defmodule CredoChecks.ShortDoTest do
     |> refute_issues()
   end
 
-  test "блочная форма, которая помещается в короткую, — нарушение" do
+  test "блочная форма, которая помещается в `do:`-форму, — нарушение" do
     """
     defmodule A do
       def run(job) do
@@ -949,5 +984,32 @@ defmodule CredoChecks.ShortdocTest do
     |> to_source_file("lib/core/foo.ex")
     |> run_check(Shortdoc)
     |> refute_issues()
+  end
+
+  test "модуль в lib/mix/tasks без use Mix.Task и без @shortdoc — без нарушений" do
+    """
+    defmodule Mix.Tasks.Foo.Helper do
+      def run(_args), do: :ok
+    end
+    """
+    |> to_source_file("lib/mix/tasks/foo/helper.ex")
+    |> run_check(Shortdoc)
+    |> refute_issues()
+  end
+
+  test "use Mix.Task без @shortdoc — нарушение" do
+    """
+    defmodule Mix.Tasks.Foo do
+      use Mix.Task, shortdoc: false
+
+      def run(_args), do: :ok
+    end
+    """
+    |> to_source_file("lib/mix/tasks/foo.ex")
+    |> run_check(Shortdoc)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 1
+      assert issue.message =~ "mix help"
+    end)
   end
 end

@@ -201,6 +201,7 @@ defmodule Core.Codec.Plugin.Fields do
   # спеки в коде плагина, а не внешние данные, и таблицу атомов не засоряет.
   @doc false
   @spec wire_key(String.t()) :: atom()
+
   # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
   def wire_key(wire) when is_binary(wire), do: String.to_atom(wire)
 
