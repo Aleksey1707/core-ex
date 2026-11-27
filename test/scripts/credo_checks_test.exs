@@ -639,3 +639,315 @@ defmodule CredoChecks.EnumValuesTableTest do
     |> refute_issues()
   end
 end
+
+defmodule CredoChecks.ShortDoTest do
+  use Credo.Test.Case, async: true
+
+  alias CredoChecks.ShortDo
+
+  setup_all do
+    {:ok, _apps} = Application.ensure_all_started(:credo)
+    :ok
+  end
+
+  test "короткая форма в строке шапки — нарушение" do
+    """
+    defmodule A do
+      def run(x) do
+        if x, do: :ok
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 3
+      assert issue.trigger == "if"
+      assert issue.message =~ "со своей строки"
+      assert issue.message =~ "docs/rules/20-agreements.md"
+    end)
+  end
+
+  test "тело перенесено под do: — нарушение" do
+    """
+    defmodule A do
+      def run(x) do
+        if x,
+          do:
+            :ok
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 3
+      assert issue.message =~ "тело — на строке ключа"
+    end)
+  end
+
+  test "многострочное else: в скобках при коротком do: — нарушение" do
+    """
+    defmodule A do
+      def run(id) do
+        with {:ok, user} <- fetch(id),
+          do: user,
+          else: (error ->
+            log(error)
+            error
+          )
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 3
+      assert issue.message =~ "else: тело — одной строкой"
+    end)
+  end
+
+  test "блочная форма с коротким else-клаузом — нарушение: блоки сворачиваются вместе" do
+    """
+    defmodule A do
+      def run(id) do
+        with {:ok, user} <- fetch(id) do
+          user
+        else
+          _ -> :error
+        end
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 3
+      assert issue.message =~ "свернуть"
+    end)
+  end
+
+  test "мультиблок: тела сворачиваются не все — без нарушений" do
+    """
+    defmodule A do
+      def run(id) do
+        with {:ok, user} <- fetch(id) do
+          user
+        else
+          error ->
+            log(error)
+            error
+        end
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> refute_issues()
+  end
+
+  test "два блока на одной строке — нарушение" do
+    """
+    defmodule A do
+      def run(x) do
+        if x,
+          do: :ok, else: :error
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 3
+      assert issue.message =~ "каждый блок со своей строки"
+    end)
+  end
+
+  test "with с многострочной шапкой, do: и else: на своих строках — без нарушений" do
+    """
+    defmodule A do
+      def run(id) do
+        with {:ok, user} <- fetch(id),
+             {:ok, account} <- fetch_account(user),
+             do: account,
+             else: (error -> error)
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> refute_issues()
+  end
+
+  test "блочная форма, которая помещается в короткую, — нарушение" do
+    """
+    defmodule A do
+      def run(job) do
+        if ready? do
+          process(job)
+        end
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 3
+      assert issue.message =~ "свернуть"
+    end)
+  end
+
+  test "блочная форма с телом длиннее line_length — без нарушений" do
+    """
+    defmodule A do
+      def run(job) do
+        if ready? do
+          process(job, "тело не помещается в строку do: и остаётся блочным — ровно поэтому блок и не сворачивается никогда")
+        end
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> refute_issues()
+  end
+
+  test "line_length — параметр: длинная для блока строка не помещается при меньшем пределе" do
+    source = """
+    defmodule A do
+      def run(job) do
+        if ready? do
+          process(job, :option_one, :option_two)
+        end
+      end
+    end
+    """
+
+    source
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue()
+
+    source
+    |> to_source_file()
+    |> run_check(ShortDo, line_length: 40)
+    |> refute_issues()
+  end
+
+  test "do: внутри def …, do: if(...) — нарушение" do
+    """
+    defmodule A do
+      def run(x), do: if(x, do: :ok)
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 2
+      assert issue.trigger == "if"
+    end)
+  end
+
+  test "комментарий внутри блока — свёртка запрещена, без нарушений" do
+    """
+    defmodule A do
+      def run(job) do
+        if ready? do
+          # комментарий потеряется при свёртке
+          process(job)
+        end
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> refute_issues()
+  end
+
+  test "unless с коротким телом на строке шапки — нарушение; блочный — без нарушений" do
+    """
+    defmodule A do
+      def run(x), do: unless(x, do: :error)
+
+      def other(x) do
+        unless x do
+          # ошибка ожидаема
+          raise "нет"
+        end
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 2
+      assert issue.trigger == "unless"
+    end)
+  end
+
+  test "захват &if(...) — вне области" do
+    """
+    defmodule A do
+      def run(calls), do: Enum.map(calls, &if(&1, do: :ok))
+    end
+    """
+    |> to_source_file()
+    |> run_check(ShortDo)
+    |> refute_issues()
+  end
+end
+
+defmodule CredoChecks.ShortdocTest do
+  use Credo.Test.Case, async: true
+
+  alias CredoChecks.Shortdoc
+
+  setup_all do
+    {:ok, _apps} = Application.ensure_all_started(:credo)
+    :ok
+  end
+
+  test "Mix task без @shortdoc — нарушение со ссылкой на правило и mix help" do
+    """
+    defmodule Mix.Tasks.Foo do
+      use Mix.Task
+
+      @impl true
+      def run(_args), do: :ok
+    end
+    """
+    |> to_source_file("lib/mix/tasks/foo.ex")
+    |> run_check(Shortdoc)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 1
+      assert issue.message =~ "mix help"
+      assert issue.message =~ "20-agreements.md"
+    end)
+  end
+
+  test "Mix task с @shortdoc — без нарушений" do
+    """
+    defmodule Mix.Tasks.Foo do
+      @shortdoc "Сделать дело"
+      use Mix.Task
+
+      @impl true
+      def run(_args), do: :ok
+    end
+    """
+    |> to_source_file("lib/mix/tasks/foo.ex")
+    |> run_check(Shortdoc)
+    |> refute_issues()
+  end
+
+  test "не-Mix-task модуль без @shortdoc — без нарушений" do
+    """
+    defmodule Core.Foo do
+      def run, do: :ok
+    end
+    """
+    |> to_source_file("lib/core/foo.ex")
+    |> run_check(Shortdoc)
+    |> refute_issues()
+  end
+end

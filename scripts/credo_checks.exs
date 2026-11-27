@@ -6,6 +6,10 @@
 # `UseOpts` — разбор опций `use` при раскрытии: `docs/rules/20-agreements.md`, «Опции `use`».
 #
 # `OptsSchema` — опции функции читает схема: `docs/rules/20-agreements.md`, «Схема опций функции».
+#
+# `ShortDo` — `do:`-форма у `if`/`unless`/`with`: `docs/rules/20-agreements.md`, «`do:`-форма».
+#
+# `Shortdoc` — `@shortdoc` у Mix tasks: `docs/rules/20-agreements.md`, «`@shortdoc`, `@deprecated`, `@since`».
 
 defmodule CredoChecks.FunctionExported do
   @moduledoc false
@@ -668,6 +672,283 @@ defmodule CredoChecks.EnumValuesTable do
         "значения Core.Enum без строки таблицы | Значение | в @moduledoc: " <>
           Enum.map_join(missing, ", ", &cell/1),
       trigger: "use",
+      line_no: meta[:line],
+      column: meta[:column]
+    )
+  end
+end
+
+defmodule CredoChecks.ShortDo do
+  @moduledoc false
+
+  use Credo.Check,
+    base_priority: :high,
+    category: :readability,
+    explanations: [
+      check: """
+      Тело блока — одна физическая строка, каждый блок (`do:`, `else:`) стоит со своей строки под
+      шапкой; тело не помещается или занимает больше строки — блок `do … end`; блок, который
+      помещается в `do: <тело>`, сворачивается (`docs/rules/20-agreements.md`, «`do:`-форма»).
+      Область — `if`, `unless`, `with`; `def …, do: …` норме не подчиняется, но `if`/`unless`/`with`
+      в теле такой функции — подчиняется.
+      """,
+      params: [line_length: "Предел длины строки: `do: <тело>` вместе с отступом."]
+    ],
+    param_defaults: [line_length: 120]
+
+  @forms ~w(if unless with)a
+  @blocks ~w(do else rescue catch after)a
+  @rule "docs/rules/20-agreements.md, «`do:`-форма»"
+
+  @impl true
+  def run(%SourceFile{} = source_file, params) do
+    ctx = Context.build(source_file, params, __MODULE__)
+    source = SourceFile.source(source_file)
+
+    {ast, comments} =
+      Code.string_to_quoted_with_comments!(source,
+        columns: true,
+        token_metadata: true,
+        literal_encoder: &{:ok, {:__block__, &2, [&1]}}
+      )
+
+    env = %{
+      ctx: ctx,
+      comments: comments,
+      lines: lines(source),
+      max: Params.get(params, :line_length, __MODULE__)
+    }
+
+    ast
+    |> scan(env, [])
+    |> Enum.sort_by(& &1.line_no)
+  end
+
+  # ---
+
+  defp lines(source), do: List.to_tuple(String.split(source, "\n"))
+
+  # Захват `&if(...)` — вне области: форма захвата не переписывается в блок.
+  defp scan({:&, _meta, _args}, _env, issues), do: issues
+
+  defp scan({form, _meta, args} = node, env, issues) when form in @forms and is_list(args) do
+    issues =
+      case issue(node, env) do
+        nil -> issues
+        issue -> [issue | issues]
+      end
+
+    scan(args, env, issues)
+  end
+
+  defp scan({_form, _meta, args}, env, issues) when is_list(args), do: scan(args, env, issues)
+  defp scan({left, right}, env, issues), do: scan([left, right], env, issues)
+  defp scan(list, env, issues) when is_list(list), do: Enum.reduce(list, issues, &scan(&1, env, &2))
+  defp scan(_ast, _env, issues), do: issues
+
+  defp issue({form, meta, args}, env) do
+    with kw when is_list(kw) <- List.last(args),
+         entries when entries != [] <- block_entries(kw),
+         true <- Enum.any?(entries, &(elem(&1, 0) == :do)) do
+      if Keyword.has_key?(meta, :do),
+        do: block_issue(form, meta, entries, indent(form, meta), env),
+        else: keyword_issue(form, meta, entries, env)
+    else
+      _no_blocks -> nil
+    end
+  end
+
+  # Ключ блока: с `literal_encoder` это `{:__block__, meta, [key]}` — линия ключа доступна.
+  defp block_entries(kw) do
+    Enum.flat_map(kw, fn
+      {{:__block__, meta, [key]}, value} when key in @blocks -> [{key, value, meta[:line]}]
+      {key, value} when is_atom(key) -> if key in @blocks, do: [{key, value, nil}], else: []
+      _other -> []
+    end)
+  end
+
+  # Короткая форма: каждый блок — со своей строки под шапкой, тело — на строке ключа, одной строкой.
+  defp keyword_issue(form, meta, entries, env) do
+    header = meta[:line]
+
+    blocks =
+      Enum.map(entries, fn {key, value, key_line} ->
+        {start, last} = range(value)
+        %{key: key, key_line: key_line, start: start, last: last}
+      end)
+
+    cond do
+      block = Enum.find(blocks, &(&1.key_line == header)) ->
+        keyword_message(env, form, meta, "#{block.key}: — со своей строки под шапкой")
+
+      block = shared_line(blocks) ->
+        keyword_message(env, form, meta, "#{block.key}: — каждый блок со своей строки")
+
+      block = Enum.find(blocks, &(&1.start != &1.last)) ->
+        keyword_message(env, form, meta, "#{block.key}: тело — одной строкой; не помещается — блок `do … end`")
+
+      block = Enum.find(blocks, &(&1.start != &1.key_line)) ->
+        keyword_message(env, form, meta, "#{block.key}: тело — на строке ключа, перенос под `do:` запрещён")
+
+      true ->
+        nil
+    end
+  end
+
+  # Блочная форма: свёртке подлежит только целиком — все блоки, каждое тело одной строкой.
+  defp block_issue(form, meta, entries, indent, env) do
+    do_line = get_in(meta, [:do, :line])
+    end_line = get_in(meta, [:end, :line])
+
+    if comment_inside?(env.comments, do_line, end_line) do
+      nil
+    else
+      if Enum.all?(entries, &foldable?(&1, indent, env)) do
+        keyword_message(env, form, meta, "блок помещается в короткую форму — свернуть")
+      end
+    end
+  end
+
+  # Отступ продолжения после `mix format`: у `with` ключи выровнены по первому клаузу, у `if`/`unless` — +2.
+  defp indent(:with, meta), do: (meta[:column] || 1) + 4
+  defp indent(_form, meta), do: (meta[:column] || 1) + 1
+
+  defp foldable?({key, value, key_line}, indent, env) when is_integer(key_line) do
+    {start, last} = range(value)
+
+    start == last and start == key_line + 1 and candidate_length(key, value, start, indent, env) <= env.max
+  end
+
+  defp foldable?(_entry, _indent, _env), do: false
+
+  # Значение-клауз `else` в короткой форме стоит в скобках: `else: (error -> error)`.
+  defp candidate_length(key, value, line, indent, env) do
+    body = line_text(env.lines, line) |> String.trim()
+    prefix = if key == :do, do: "do: ", else: "#{key}: "
+    parens = if arrow?(value), do: 2, else: 0
+
+    indent + String.length(prefix) + String.length(body) + parens
+  end
+
+  defp arrow?({:->, _meta, _args}), do: true
+  defp arrow?([{:->, _meta, _args}]), do: true
+  defp arrow?(_value), do: false
+
+  defp shared_line(blocks) do
+    counts = Enum.frequencies_by(blocks, & &1.key_line)
+
+    Enum.find(blocks, &(is_integer(&1.key_line) and counts[&1.key_line] > 1))
+  end
+
+  defp comment_inside?(comments, from, to) when is_integer(from) and is_integer(to),
+    do: Enum.any?(comments, &(&1.line > from and &1.line < to))
+
+  defp comment_inside?(_comments, _from, _to), do: false
+
+  # Границы выражения: мета всех узлов поддерева — линия, конец выражения, скобки, `end`.
+  defp range(ast) do
+    {_ast, {first, last}} =
+      Macro.prewalk(ast, {nil, nil}, fn node, {first, last} ->
+        meta = meta(node)
+        line = meta[:line]
+
+        if is_integer(line) do
+          top =
+            Enum.max([
+              line,
+              get_in(meta, [:end_of_expression, :line]) || 0,
+              get_in(meta, [:end, :line]) || 0,
+              get_in(meta, [:closing, :line]) || 0
+            ])
+
+          {node, {if(is_nil(first), do: line, else: first), max(last || line, top)}}
+        else
+          {node, {first, last}}
+        end
+      end)
+
+    {first, last}
+  end
+
+  defp meta({_form, meta, _args}) when is_list(meta), do: meta
+  defp meta(_ast), do: []
+
+  defp line_text(lines, line) when is_integer(line) and line > 0 and line <= tuple_size(lines),
+    do: elem(lines, line - 1)
+
+  defp line_text(_lines, _line), do: ""
+
+  defp keyword_message(env, form, meta, text) do
+    format_issue(env.ctx,
+      message: "#{text} (#{@rule})",
+      trigger: Atom.to_string(form),
+      line_no: meta[:line],
+      column: meta[:column]
+    )
+  end
+end
+
+defmodule CredoChecks.Shortdoc do
+  @moduledoc false
+
+  use Credo.Check,
+    base_priority: :high,
+    category: :readability,
+    explanations: [
+      check: """
+      У каждой Mix task в `lib/mix/tasks/**` есть `@shortdoc`: без него `mix help` показывает задачу
+      без краткого описания (`docs/rules/20-agreements.md`, «`@shortdoc`, `@deprecated`, `@since`»).
+      """
+    ]
+
+  @impl true
+  def run(%SourceFile{} = source_file, params) do
+    if task_file?(source_file.filename) do
+      ctx = Context.build(source_file, params, __MODULE__)
+
+      source_file
+      |> SourceFile.ast()
+      |> module_issues(ctx)
+    else
+      []
+    end
+  end
+
+  # ---
+
+  defp task_file?(filename), do: String.contains?(filename, "lib/mix/tasks/")
+
+  defp module_issues(ast, ctx) do
+    {_ast, issues} =
+      Macro.prewalk(ast, [], fn
+        {:defmodule, meta, [_name, [do: body]]} = node, issues ->
+          if shortdoc?(body), do: {node, issues}, else: {node, [issue(ctx, meta) | issues]}
+
+        node, issues ->
+          {node, issues}
+      end)
+
+    Enum.reverse(issues)
+  end
+
+  # `@shortdoc` вложенного модуля родителю не принадлежит.
+  defp shortdoc?(body) do
+    {_ast, found?} =
+      Macro.prewalk(body, false, fn
+        {:defmodule, _meta, _args}, found? -> {nil, found?}
+        {:@, _meta, [{:shortdoc, _attr, [_value]}]}, _found? -> {nil, true}
+        node, found? -> {node, found?}
+      end)
+
+    found?
+  end
+
+  defp issue(ctx, meta) do
+    format_issue(ctx,
+      message:
+        "Mix task без @shortdoc — mix help не покажет краткое описание " <>
+          "(docs/rules/20-agreements.md, «`@shortdoc`, `@deprecated`, `@since`»)",
+      trigger: "defmodule",
       line_no: meta[:line],
       column: meta[:column]
     )
