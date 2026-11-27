@@ -393,17 +393,28 @@ def render(_template, %{status: status}), do: Core.Web.ErrorMapper.by_status(sta
 # плохо — свой отчёт: при асинхронной отправке id берётся из процесса, а там id прошлого запроса
 # keep-alive соединения
 Sentry.capture_message("ошибка API: #{inspect(reason)}", result: :none)
-error_id = with {id, _source} <- Sentry.get_last_event_id_and_source(), do: id
+
+error_id =
+  with {id, _source} <- Sentry.get_last_event_id_and_source(),
+    do: id
 
 # хорошо — MyAppWeb.FallbackController со службой учёта ошибок
 def call(conn, {:error, reason}) do
   {status, body, level} = MyAppWeb.ErrorMapper.map(reason)
   log(level, reason)
-  error_id = if level == :error, do: Core.Web.CriticalError.report(reason, nil)
+
+  error_id =
+    if level == :error,
+      do: Core.Web.CriticalError.report(reason, nil)
+
+  payload =
+    if error_id,
+      do: Core.Web.ErrorMapper.critical(error_id: error_id),
+      else: body
 
   conn
   |> put_status(status)
-  |> json(if(error_id, do: Core.Web.ErrorMapper.critical(error_id: error_id), else: body))
+  |> json(payload)
 end
 ```
 

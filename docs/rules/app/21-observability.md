@@ -105,7 +105,10 @@ children = [
 
 # хорошо — config/runtime.exs: адрес и тумблер задаёт окружение; test.exs тумблер выключает
 if config_env() != :test do
-  listen_ip = if config_env() == :prod, do: {0, 0, 0, 0}, else: {127, 0, 0, 1}
+  listen_ip =
+    if config_env() == :prod,
+      do: {0, 0, 0, 0},
+      else: {127, 0, 0, 1}
 
   config :my_app, MyAppApp.MetricsServer,
     enabled: System.get_env("METRICS_SERVER_ENABLED", "true") == "true",

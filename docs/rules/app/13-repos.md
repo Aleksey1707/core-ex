@@ -130,7 +130,8 @@ Read-модель — единица раскладки чтения: View, Read
 
   ```elixir
   # плохо — доменное значение уходит на границу: презентер получил не View
-  with {:ok, access} <- @access_read_repo.get(user_id, context), do: render(conn, access)
+  with {:ok, access} <- @access_read_repo.get(user_id, context),
+    do: render(conn, access)
 
   # хорошо — значение читает только реализация порта проверки доступа, наружу уходит решение
   with {:ok, access} <- @access_read_repo.get(user_id, context),

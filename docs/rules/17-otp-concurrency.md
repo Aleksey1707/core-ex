@@ -190,7 +190,13 @@ end
 # плохо — задержка считается в handle_info: ветку backoff проверит только процесс с таймером
 def handle_info(:tick, state) do
   result = run_batch(state)
-  Process.send_after(self(), :tick, if(result == :idle, do: state.idle_ms, else: 0))
+
+  delay =
+    if result == :idle,
+      do: state.idle_ms,
+      else: 0
+
+  Process.send_after(self(), :tick, delay)
   {:noreply, state}
 end
 

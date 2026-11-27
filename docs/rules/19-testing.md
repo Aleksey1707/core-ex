@@ -673,7 +673,15 @@ assert {:error, %Error{code: :code_expired}} = Login.confirm(phone, code, contex
 
 ```elixir
 # плохо — процесс агрегата убран из тестового дерева: execute падает RuntimeError «не запущен»
-children = [MyApp.Infra.DAO | if(test?, do: [], else: [{Account.Process, enabled: true}])]
+children =
+  [
+    MyApp.Infra.DAO
+    | if(
+        test?,
+        do: [],
+        else: [{Account.Process, enabled: true}]
+      )
+  ]
 
 # хорошо — дерево одно, config/test.exs выключает процесс: команда идёт в процессе теста
 children = [MyApp.Infra.DAO, {Account.Process, Application.fetch_env!(:my_app, Account.Process)}]

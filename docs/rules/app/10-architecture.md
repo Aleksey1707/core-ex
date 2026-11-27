@@ -573,7 +573,8 @@ end
 # плохо — контекст зовёт реализацию: Orders зависит от модели прав, тест usecase готовит её данные
 use Boundary, deps: [MyApp.Codec, MyApp.Infra, MyApp.Domain.Rights]
 
-with :ok <- MyApp.Domain.Rights.Authz.check(:client, :orders, ~w(update)a, context), do: ...
+with :ok <- MyApp.Domain.Rights.Authz.check(:client, :orders, ~w(update)a, context),
+  do: ...
 
 # хорошо — lib/my_app/domain/orders/order/client/usecases.ex: тип учётной записи и пространство —
 # у актора, операция — у usecase; ключи :orders и :order_files объявлены в authz_namespaces/0
@@ -643,7 +644,10 @@ defmacro check_user(namespace, ops, context), do: check_call(namespace, ops, con
 # ключ вне декларации, необъявленная или нелитеральные операции — CompileError в строке вызова
 defp check_call(namespace, ops, context, caller) do
   {accounts, _namespace, namespaces} = Module.get_attribute(caller.module, :authz_declaration)
-  ops = if match?({:sigil_w, _, _}, ops), do: Macro.expand(ops, caller), else: ops
+  ops =
+    if match?({:sigil_w, _, _}, ops),
+      do: Macro.expand(ops, caller),
+      else: ops
   authz_namespaces = Module.get_attribute(caller.module, :authz_namespaces)
   :ok = compiled_ops!(authz_namespaces, namespaces, namespace, ops, caller)
   quote do: MyApp.Authz.check(unquote(accounts), unquote(namespace), unquote(ops), unquote(context))
@@ -775,8 +779,8 @@ end)
 1. Проверка доступа — `check_user/2` декларации актора, до открытия транзакции.
 2. Актор: `CurrentUser.get(context)` → `by` — там же, до транзакции.
 3. Load → мутация домена → persist — внутри `Transact.run`.
-4. `%Context{}` — последний из данных (`deps/core/docs/rules/20-agreements.md`, «Context — последний
-   из данных»).
+4. `%Context{}` — последний из данных (`deps/core/docs/rules/20-agreements.md`, «Context — субъект
+   первым, окружение последним»).
 
 Проверка доступа и резолв актора MUST идти до открытия транзакции: проверка ходит в read-путь
 модели прав, а тот в dev и prod MAY быть закеширован, и внепроцессный сайд-эффект внутри транзакции

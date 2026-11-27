@@ -589,7 +589,8 @@ subject_ids
 ```elixir
 # плохо — разбор мимо шага расшифровки: ПДн-поле приходит шифротекстом, load — :sealed_personal_value
 from_message: fn message ->
-  with {:ok, wire} <- Jason.decode(message.body), do: InCodec.load(Order.Event, wire)
+  with {:ok, wire} <- Jason.decode(message.body),
+    do: InCodec.load(Order.Event, wire)
 end
 
 # хорошо

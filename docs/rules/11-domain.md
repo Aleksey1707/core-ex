@@ -1754,7 +1754,9 @@ Prim, nullable FK → Prim).
 
 ```elixir
 # плохо — предикат вместо матча в своём коде
-if Result.ok?(res), do: handle(res), else: :skip
+if Result.ok?(res),
+  do: handle(res),
+  else: :skip
 
 # хорошо — предикат там, где нужна функция-значение
 Enum.split_with(results, &Result.ok?/1)

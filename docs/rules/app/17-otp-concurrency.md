@@ -547,7 +547,10 @@ def outbox_opts do
   {reference_prefix, opts} =
     Keyword.pop(Application.fetch_env!(:my_app, Core.Outbox.Supervisor), :reference_prefix)
 
-  kafka = if MyApp.Mq.Kafka.enabled?(), do: [kafka_poller()], else: []
+  kafka =
+    if MyApp.Mq.Kafka.enabled?(),
+      do: [kafka_poller()],
+      else: []
 
   opts
   |> Keyword.put(:pollers, [stream_poller(reference_prefix) | kafka])

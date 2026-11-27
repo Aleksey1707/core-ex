@@ -303,13 +303,12 @@ end
 
 Identity-клауза возвращает вход, не меняя его форму: `{:error, _} = error -> error` (pass-through).
 В рукописном коде pass-through SHOULD возвращать связанный терм; реконструкция
-(`{:error, reason} -> {:error, reason}`) остаётся только там, где меняет форму результата:
+(`{:error, reason} -> {:error, reason}`) MAY оставаться только там, где меняет форму результата:
 оборачивает, нормализует или отбрасывает поля.
 
-В генерируемом коде (`quote`) реконструкция больше не MUST: связка предпочтительна и читается
-вперёд, реконструкция остаётся только при смене формы результата. С Elixir 1.21 связка сохраняет
-форму результата; на 1.20 точность вывода временно ниже — принятая цена (ADR-0014,
-`docs/adr/0014-consumer-type-safety-by-inference.md`).
+В генерируемом коде (`quote`) связка SHOULD; реконструкция MAY — только при смене формы результата.
+С Elixir 1.21 связка сохраняет форму результата; на 1.20 точность вывода временно ниже — принятая
+цена (ADR-0014, `docs/adr/0014-consumer-type-safety-by-inference.md`).
 
 `case`, все клаузы которого возвращают вход, SHOULD быть удалён: вместо него — сам вызов.
 
@@ -340,7 +339,8 @@ quote generated: true do
 end
 ```
 
-Проверяется: `make consumer-check` (`fixtures/consumer`) — генерируемый код.
+Проверяется: `make consumer-check` (`fixtures/consumer`) — форма результата генерируемого кода
+(типы), а не синтаксис связки.
 
 ## Документация
 
@@ -397,6 +397,19 @@ def count(%__MODULE__{} = agg), do: length(agg.items)
 короткую заметку в `@doc`, внутренняя — `@doc false`; источником описания для `@impl` остаётся
 `@callback`, а не `@doc` функции.
 
+```elixir
+# плохо — реализация колбэка без `@impl`
+def handle_call(:get, _from, state), do: {:reply, state, state}
+
+# хорошо — behaviour один
+@impl true
+def handle_call(:get, _from, state), do: {:reply, state, state}
+
+# хорошо — колбэков несколько, реализация называет behaviour
+@impl GenServer
+def handle_call(:get, _from, state), do: {:reply, state, state}
+```
+
 ### `@doc` и `@moduledoc`
 
 - API-модуль MUST иметь настоящий `@moduledoc`; API-функции — настоящий `@doc`.
@@ -407,16 +420,73 @@ def count(%__MODULE__{} = agg), do: length(agg.items)
 `Core.Enum` — строже: в `@moduledoc` MUST быть таблица с описанием **каждого** значения
 (`11-domain.md`, «Описание значений в `@moduledoc`»).
 
+```elixir
+# плохо — API-модуль без `@moduledoc`, публичная функция без дока
+defmodule MyApp.Orders do
+  def add(a, b), do: a + b
+end
+
+# хорошо — настоящий `@moduledoc`; API-функция с доком, внутренняя — `@doc false`
+defmodule MyApp.Orders do
+  @moduledoc "Заказы: сложение позиций."
+
+  @doc "Сложить две позиции."
+  def add(a, b), do: a + b
+
+  @doc false
+  def normalize(order), do: order
+end
+```
+
 ### Типы и колбэки
 
 Публичные `@type`/`@opaque` MUST иметь `@typedoc`; `@typep` требования не имеет. `@callback` MUST
 иметь `@doc`. Док стоит впритык к объявлению, без пустой строки; на объявления правило пустой
 строки не распространяется.
 
+```elixir
+# плохо — публичный тип и колбэк без доков
+@type t :: %__MODULE__{}
+@callback handle(term()) :: term()
+
+# хорошо — `@typedoc` у типа, `@doc` у колбэка, впритык
+@typedoc "Заказ."
+@type t :: %__MODULE__{}
+
+@doc "Обработать вход."
+@callback handle(term()) :: term()
+```
+
 ### Примеры
 
 Пример с `iex>` MUST быть покрыт `doctest` модуля; остальные примеры MUST идти в блоке с языком
 `text` — они не исполняются.
+
+````elixir
+# плохо — `iex>` без `doctest`: пример ни разу не исполнялся
+defmodule Core.Counter do
+  @doc """
+      iex> Core.Counter.inc(1)
+      2
+  """
+  def inc(value), do: value + 1
+end
+
+# хорошо — исполняемый пример покрыт `doctest` модуля
+defmodule Core.CounterTest do
+  use ExUnit.Case, async: true
+
+  doctest Core.Counter
+end
+
+# хорошо — неисполняемый пример идёт в блоке `text`
+@doc """
+```text
+{:ok, value} = Core.Result.ok(value)
+```
+"""
+def same(value), do: value
+````
 
 ### `@shortdoc`, `@deprecated`, `@since`
 
@@ -513,7 +583,8 @@ def parse({:ok, data}, opts), do: do_parse(data, opts)
 - Результат из библиотеки MUST сужаться паттерном в той же функции, код сужения — в
   `quote generated: true`: у части потребителей одна из clauses недостижима, и без разметки
   компилятор предупреждает в их сборке.
-- Pass-through-клауза — «Identity-клаузы»: связка вместо реконструкции.
+- Pass-through-клауза — «Identity-клаузы»: связка SHOULD; реконструкция MAY только при смене
+  формы результата.
 - Bang-функция MUST делать `raise Core.Exc` сама, а не через `Core.Result.unwrap!/1`: результат
   `unwrap!` при сборке `Core` — `dynamic()`.
 
