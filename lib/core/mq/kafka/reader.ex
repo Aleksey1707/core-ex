@@ -182,6 +182,7 @@ if Code.ensure_loaded?(:brod) do
     консьюмеров и отдаёт аренду, иначе следующая нода ждёт её истечения.
     """
     @spec child_spec(keyword()) :: Supervisor.child_spec()
+
     def child_spec(opts) when is_list(opts),
       do: Core.Helper.StartOpts.child_spec(__MODULE__, opts, @start_opts_schema)
 
@@ -194,6 +195,7 @@ if Code.ensure_loaded?(:brod) do
     #{Core.Options.docs(@opts_schema)}
     """
     @spec start_link(keyword()) :: GenServer.on_start()
+
     def start_link(opts) when is_list(opts) do
       GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
     end
@@ -220,6 +222,7 @@ if Code.ensure_loaded?(:brod) do
     @doc "Зафиксировать смещение сообщения в работе."
     @impl true
     @spec commit(t()) :: Result.unit()
+
     def commit(server), do: GenServer.call(server, :commit, @call_timeout)
 
     @doc """
@@ -229,6 +232,7 @@ if Code.ensure_loaded?(:brod) do
     """
     @impl true
     @spec notify_when_ready(t(), pid()) :: Result.t(reference())
+
     def notify_when_ready(server, pid) when is_pid(pid),
       do: GenServer.call(server, {:notify_when_ready, pid}, @call_timeout)
 
@@ -257,11 +261,13 @@ if Code.ensure_loaded?(:brod) do
     """
     @impl true
     @spec snapshot(t()) :: Core.Mq.ReaderReliable.snapshot()
+
     def snapshot(server), do: GenServer.call(server, :snapshot, @call_timeout)
 
     @doc false
     @impl true
     @spec init(keyword()) :: {:ok, %__MODULE__{}, {:continue, :lease}}
+
     def init(opts) do
       # Подписки и аренда — внешние ресурсы: без trap_exit штатная остановка супервизором не
       # вызывает terminate/2, и следующая нода ждёт истечения аренды.
@@ -281,7 +287,6 @@ if Code.ensure_loaded?(:brod) do
 
     @doc false
     @impl true
-
     def handle_call(:get, _from, state) do
       if leased?(state),
         do: reply_get(take(state)),
@@ -328,7 +333,6 @@ if Code.ensure_loaded?(:brod) do
 
     @doc false
     @impl true
-
     def handle_info(:lease, state), do: {:noreply, lease_tick(state)}
 
     def handle_info(:resubscribe, state) do
@@ -370,7 +374,6 @@ if Code.ensure_loaded?(:brod) do
 
     @doc false
     @impl true
-
     def terminate(_reason, %__MODULE__{lease: nil}), do: :ok
 
     def terminate(_reason, %__MODULE__{} = state) do

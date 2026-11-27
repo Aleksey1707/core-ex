@@ -24,5 +24,6 @@ defmodule Core.EsFixture.Catalog.PathKey do
   @doc "Ключ — части пути."
   @impl true
   @spec to_key(Name.t()) :: [String.t(), ...]
+
   def to_key(%Name{} = path), do: String.split(Name.value(path), "/")
 end

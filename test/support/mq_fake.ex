@@ -35,6 +35,7 @@ defmodule Core.MqFake do
 
     @doc "Создать writer поверх нового агента."
     @spec new(keyword()) :: t()
+
     def new(opts \\ []) when is_list(opts) do
       {:ok, agent} = Agent.start_link(fn -> [] end)
       %__MODULE__{agent: agent, fail_at: Keyword.get(opts, :fail_at)}
@@ -42,11 +43,13 @@ defmodule Core.MqFake do
 
     @doc "Спецификация ребёнка: агент под именем `name:`."
     @spec child_spec(keyword()) :: Supervisor.child_spec()
+
     def child_spec(opts) when is_list(opts),
       do: %{id: Keyword.fetch!(opts, :name), start: {__MODULE__, :start_link, [opts]}}
 
     @doc "Запустить агент writer'а под именем `name:`."
     @spec start_link(keyword()) :: Agent.on_start()
+
     def start_link(opts) when is_list(opts), do: Agent.start_link(fn -> [] end, name: Keyword.fetch!(opts, :name))
 
     @doc "Опубликованные сообщения в порядке публикации."
@@ -57,11 +60,11 @@ defmodule Core.MqFake do
 
     @doc "Тела опубликованных сообщений."
     @spec bodies(t()) :: [binary()]
+
     def bodies(%__MODULE__{} = writer), do: Enum.map(published(writer), & &1.body)
 
     @doc false
     @impl true
-
     def put(name, %Message{} = message) when is_atom(name), do: put(%__MODULE__{agent: name}, message)
 
     def put(%__MODULE__{} = writer, %Message{} = message) do
@@ -73,7 +76,6 @@ defmodule Core.MqFake do
 
     @doc false
     @impl true
-
     def put_many(name, messages) when is_atom(name), do: put_many(%__MODULE__{agent: name}, messages)
 
     def put_many(%__MODULE__{} = writer, messages) when is_list(messages) do
@@ -128,6 +130,7 @@ defmodule Core.MqFake do
 
     @doc "Создать reader с начальной очередью."
     @spec new([Message.t()]) :: t()
+
     def new(messages \\ []) when is_list(messages) do
       {:ok, agent} = Agent.start_link(fn -> messages end)
       %__MODULE__{agent: agent}
@@ -135,11 +138,13 @@ defmodule Core.MqFake do
 
     @doc "Спецификация ребёнка: агент под именем `name:`."
     @spec child_spec(keyword()) :: Supervisor.child_spec()
+
     def child_spec(opts) when is_list(opts),
       do: %{id: Keyword.fetch!(opts, :name), start: {__MODULE__, :start_link, [opts]}}
 
     @doc "Запустить агент очереди `messages:` под именем `name:`."
     @spec start_link(keyword()) :: Agent.on_start()
+
     def start_link(opts) when is_list(opts) do
       Agent.start_link(fn -> Keyword.get(opts, :messages, []) end, name: Keyword.fetch!(opts, :name))
     end
@@ -161,7 +166,6 @@ defmodule Core.MqFake do
 
     @doc false
     @impl true
-
     def get(name, 0) when is_atom(name), do: get(%__MODULE__{agent: name}, 0)
 
     def get(%__MODULE__{} = reader, 0), do: take(reader)
@@ -175,7 +179,6 @@ defmodule Core.MqFake do
 
     @doc false
     @impl true
-
     def commit(name) when is_atom(name), do: commit(%__MODULE__{agent: name})
 
     def commit(%__MODULE__{agent: agent}) do
@@ -208,11 +211,13 @@ defmodule Core.MqFake do
 
     @doc "Спецификация ребёнка: агент под именем `name:`."
     @spec child_spec(keyword()) :: Supervisor.child_spec()
+
     def child_spec(opts) when is_list(opts),
       do: %{id: Keyword.fetch!(opts, :name), start: {__MODULE__, :start_link, [opts]}}
 
     @doc "Запустить агент очереди `messages:` под именем `name:`."
     @spec start_link(keyword()) :: Agent.on_start()
+
     def start_link(opts) when is_list(opts) do
       state = %{messages: Keyword.get(opts, :messages, []), ready_request: nil}
       Agent.start_link(fn -> state end, name: Keyword.fetch!(opts, :name))
@@ -220,13 +225,13 @@ defmodule Core.MqFake do
 
     @doc "Добавить сообщение в конец очереди и ответить на заявку."
     @spec push(atom(), Message.t()) :: :ok
+
     def push(name, %Message{} = message) when is_atom(name) do
       Agent.update(name, &notify(%{&1 | messages: &1.messages ++ [message]}))
     end
 
     @doc false
     @impl true
-
     def get(name, 0) when is_atom(name), do: take(name)
 
     def get(name, timeout)

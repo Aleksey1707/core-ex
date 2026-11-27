@@ -16,11 +16,13 @@ defmodule Core.Web.MetricsPlug do
   @doc false
   @impl true
   @spec init(keyword()) :: Plug.opts()
+
   def init(opts) when is_list(opts), do: PromEx.Plug.init(opts)
 
   @doc false
   @impl true
   @spec call(Conn.t(), Plug.opts()) :: Conn.t()
+
   def call(%Conn{} = conn, opts) do
     case PromEx.Plug.call(conn, opts) do
       %Conn{halted: true} = conn -> conn

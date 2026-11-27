@@ -105,6 +105,7 @@ defmodule Core.EsFixture.Projection do
   @doc "Очистить read-модель."
   @impl true
   @spec clear() :: :ok
+
   def clear do
     {_count, nil} = Config.dao().delete_all(Row)
     {_count, nil} = Config.dao().delete_all(Holder)

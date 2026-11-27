@@ -13,10 +13,12 @@ defmodule Core.Security.Pwd do
 
   @doc "Хешировать пароль (Argon2)."
   @spec hash(String.t()) :: String.t()
+
   def hash(plain) when is_binary(plain), do: Argon2.hash_pwd_salt(plain)
 
   @doc "Проверить пароль против хеша."
   @spec verify(String.t(), String.t()) :: boolean()
+
   def verify(plain, hashed) when is_binary(plain) and is_binary(hashed) do
     Argon2.verify_pass(plain, hashed)
   end
@@ -28,6 +30,7 @@ defmodule Core.Security.Pwd do
   и существующие учётки перебираются по таймингу.
   """
   @spec no_user_verify() :: false
+
   def no_user_verify, do: Argon2.no_user_verify()
 
   @doc """
@@ -37,6 +40,7 @@ defmodule Core.Security.Pwd do
   `t_cost`): пароль стоит перехешировать при следующем успешном входе.
   """
   @spec needs_rehash?(String.t()) :: boolean()
+
   def needs_rehash?(hashed) when is_binary(hashed) do
     case parse_params(hashed) do
       {:ok, params} -> params != configured_params()
@@ -46,6 +50,7 @@ defmodule Core.Security.Pwd do
 
   @doc "Сгенерировать случайный пароль заданной длины (CSPRNG)."
   @spec generate(pos_integer()) :: String.t()
+
   def generate(length) when is_integer(length) and length > 0 do
     length
     |> pick([], <<>>)

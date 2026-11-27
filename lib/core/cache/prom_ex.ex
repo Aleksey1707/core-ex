@@ -70,6 +70,7 @@ defmodule Core.Cache.PromEx do
 
   @doc false
   @spec execute_size_metrics({module(), atom(), [term()]}) :: :ok
+
   def execute_size_metrics({mod, fun, args}) when is_atom(mod) and is_atom(fun) do
     Safe.execute(:cache, :sizes, "cache sizes", fn ->
       mod

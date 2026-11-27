@@ -21,6 +21,7 @@ defmodule Core.Mq.Stream.Buffer do
 
   @doc "Пустой буфер: без записей и без незакрытых чанков."
   @spec new() :: t()
+
   def new, do: %__MODULE__{}
 
   @doc """
@@ -45,6 +46,7 @@ defmodule Core.Mq.Stream.Buffer do
   Кредит возвращается на последней записи чанка: он потреблён целиком.
   """
   @spec take(t()) :: {:ok, entry(), t(), credits()} | {:empty, t()}
+
   def take(%__MODULE__{} = buffer) do
     case :queue.out(buffer.entries) do
       {:empty, _entries} ->
@@ -59,10 +61,12 @@ defmodule Core.Mq.Stream.Buffer do
 
   @doc "Число записей в буфере."
   @spec len(t()) :: non_neg_integer()
+
   def len(%__MODULE__{entries: entries}), do: :queue.len(entries)
 
   @doc "Сколько записей осталось в текущем чанке."
   @spec remaining(t()) :: non_neg_integer()
+
   def remaining(%__MODULE__{remaining: remaining}), do: remaining
 
   # ---

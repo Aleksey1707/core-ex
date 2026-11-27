@@ -90,6 +90,7 @@ defmodule Core.Es.ValueChanged do
   # задаёт `type:`, но обходчику ПДн и типам нужен тот же состав, что у нагрузки события.
   @doc false
   @spec core_fields(module(), boolean()) :: [Core.Field.t()]
+
   def core_fields(type, nilable?) when is_atom(type) and is_boolean(nilable?) do
     fields = fields(type, nilable?)
 
@@ -103,6 +104,7 @@ defmodule Core.Es.ValueChanged do
   иначе `entity:`; `nilable: true` → `optional: true`.
   """
   @spec fields(module(), boolean()) :: [Core.Field.t()]
+
   def fields(type, nilable?) when is_atom(type) and is_boolean(nilable?) do
     {kind, mod} = Core.Field.value_spec(type, "Es.ValueChanged: type")
 

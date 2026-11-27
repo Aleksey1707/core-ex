@@ -44,6 +44,7 @@ defmodule Core.Es.Personal.Test do
   ключа его не меняет. Поле без ПДн-места или нагрузка без мест — `ArgumentError`.
   """
   @spec destroyed(struct(), :all | [atom()]) :: struct()
+
   def destroyed(%mod{} = value, fields \\ :all) when fields == :all or is_list(fields) do
     if Core.Helper.Module.exports?(mod, :__es_payload__, 0),
       do: %{value | payload: destroy(value.payload, fields)},
@@ -107,6 +108,7 @@ defmodule Core.Es.Personal.Test do
     `null`, и такой вариант `Core.Es.EventCompatCase` не примет: места в фикстуре заполняются.
   """
   @spec fixtures(Es.Event.t()) :: fixtures()
+
   def fixtures(%mod{} = event) do
     wire = Config.codec().dump(event)
 
@@ -159,6 +161,7 @@ defmodule Core.Es.Personal.Test do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec key_destroyed(struct(), keyword()) :: KeyDestroyed.t()
+
   def key_destroyed(subject_id, opts) when is_prim(subject_id) and is_list(opts) do
     case Personal.key_destroyed(subject_id, Keyword.fetch!(opts, :by), Keyword.fetch!(opts, :at)) do
       {:ok, %KeyDestroyed{} = event} -> event

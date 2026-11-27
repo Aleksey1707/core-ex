@@ -20,6 +20,7 @@ defmodule Core.Security.Secret do
 
   @doc "Зашифровать plaintext → `%Secret{}`."
   @spec new(String.t()) :: Result.t(t())
+
   def new(plaintext) when is_binary(plaintext) and plaintext != "" do
     case Fernet.generate(plaintext, key: secret_key()) do
       {:ok, _iv, ciphertext} ->
@@ -38,16 +39,19 @@ defmodule Core.Security.Secret do
 
   @doc "Собрать `%Secret{}` из уже зашифрованного значения."
   @spec from_cipher(String.t()) :: Result.t(t())
+
   def from_cipher(cipher) when is_binary(cipher) and cipher != "" do
     {:ok, %__MODULE__{cipher: cipher}}
   end
 
   @doc "Шифротекст для persist."
   @spec cipher(t()) :: String.t()
+
   def cipher(%__MODULE__{cipher: cipher}), do: cipher
 
   @doc "Расшифровать секрет → plaintext."
   @spec reveal(t()) :: Result.t(String.t())
+
   def reveal(%__MODULE__{cipher: cipher}) do
     case Fernet.verify(cipher, key: secret_key(), enforce_ttl: false) do
       {:ok, plaintext} ->
@@ -66,10 +70,12 @@ defmodule Core.Security.Secret do
 
   @doc "Как `new/1`, при ошибке — `raise Exc`."
   @spec new!(String.t()) :: t()
+
   def new!(plaintext), do: Result.unwrap!(new(plaintext))
 
   @doc "Как `reveal/1`, при ошибке — `raise Exc`."
   @spec reveal!(t()) :: String.t()
+
   def reveal!(%__MODULE__{} = secret), do: Result.unwrap!(reveal(secret))
 
   @doc """
@@ -78,6 +84,7 @@ defmodule Core.Security.Secret do
   Обычное `==` над `reveal/1` утекает длину совпавшего префикса по таймингу.
   """
   @spec equal?(t(), String.t()) :: boolean()
+
   def equal?(%__MODULE__{} = secret, plaintext) when is_binary(plaintext) do
     case reveal(secret) do
       {:ok, revealed} -> Plug.Crypto.secure_compare(revealed, plaintext)
@@ -93,6 +100,7 @@ defmodule Core.Security.Secret do
   а на первом `new/1` — то есть уже под трафиком.
   """
   @spec ensure_configured!() :: :ok
+
   def ensure_configured! do
     case Application.get_env(:core, __MODULE__, [])[:secret_key] do
       key when is_binary(key) and key != "" ->

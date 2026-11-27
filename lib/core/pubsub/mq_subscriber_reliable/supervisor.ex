@@ -135,6 +135,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
 
   @doc "Спецификация ребёнка супервизора: `id` — `name:` дерева, без него — модуль."
   @spec child_spec(keyword()) :: Supervisor.child_spec()
+
   def child_spec(opts) when is_list(opts) do
     %{
       id: Keyword.get(opts, :name) || __MODULE__,
@@ -152,6 +153,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: Supervisor.on_start()
+
   def start_link(opts) when is_list(opts), do: start(options!(opts, fun_label(:start_link)))
 
   # ---
@@ -185,6 +187,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
   @doc false
   @impl true
   @spec init(options()) :: {:ok, {Supervisor.sup_flags(), [Supervisor.child_spec()]}}
+
   def init(%{topics: topics, dlq_writer: dlq_writer}) do
     dlq_opts = dlq_opts(dlq_writer)
     children = dlq_children(dlq_writer) ++ Enum.flat_map(topics, &topic_children(&1, dlq_opts))
@@ -226,6 +229,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec watch_list(keyword()) :: [watch_item()]
+
   def watch_list(opts) when is_list(opts) do
     case options!(opts, fun_label(:watch_list)) do
       %{enabled: false} ->
@@ -267,6 +271,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec stream_readers(keyword()) :: [watch_item()]
+
   def stream_readers(opts) when is_list(opts), do: reader_items(opts, @stream_reader, fun_label(:stream_readers))
 
   @opts_schema @tree_opts_schema
@@ -282,6 +287,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec kafka_readers(keyword()) :: [watch_item()]
+
   def kafka_readers(opts) when is_list(opts), do: reader_items(opts, @kafka_reader, fun_label(:kafka_readers))
 
   @opts_schema @tree_opts_schema
@@ -297,6 +303,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec dlq_readers(keyword()) :: [watch_item()]
+
   def dlq_readers(opts) when is_list(opts), do: reader_items(opts, @dlq_reader, fun_label(:dlq_readers))
 
   # ---
@@ -319,6 +326,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
 
   @doc false
   @spec component(term()) :: Result.t(String.t(), String.t())
+
   def component(value) do
     case Core.Options.Type.binary(value) do
       {:ok, component} ->
@@ -333,6 +341,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
 
   @doc false
   @spec subscriber(term()) :: Result.t(keyword(), String.t())
+
   def subscriber(subscriber) do
     cond do
       not Keyword.keyword?(subscriber) ->

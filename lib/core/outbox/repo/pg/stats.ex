@@ -22,12 +22,14 @@ defmodule Core.Outbox.Repo.Pg.Stats do
   опубликованных говорят метрики `Cleaner` и размер таблицы.
   """
   @spec queue_counts() :: %{Outbox.Status.t() => non_neg_integer()}
+
   def queue_counts do
     Map.new(@queue_statuses, fn status -> {status, count_status(status)} end)
   end
 
   @doc "Возраст самой старой записи статуса в секундах; `nil` если записей нет."
   @spec oldest_age_seconds(Outbox.Status.t()) :: non_neg_integer() | nil
+
   def oldest_age_seconds(status) when is_enum(status, Outbox.Status) do
     case from(r in Schema,
            where: r.status == ^status,
@@ -44,6 +46,7 @@ defmodule Core.Outbox.Repo.Pg.Stats do
 
   @doc "Число `:in_work` с истёкшим `locked_until`."
   @spec expired_lock_count() :: non_neg_integer()
+
   def expired_lock_count do
     now = DateTime.utc_now(:second)
 

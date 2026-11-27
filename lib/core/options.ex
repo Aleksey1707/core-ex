@@ -104,6 +104,7 @@ defmodule Core.Options do
 
   @doc false
   @spec __on_definition__(Macro.Env.t(), atom(), atom(), [Macro.t()], [Macro.t()], Macro.t()) :: :ok
+
   def __on_definition__(%Macro.Env{module: module}, kind, name, args, _guards, body) do
     if body != nil and Module.get_attribute(module, :opts_schema) != nil,
       do: Helper.Opts.reject!("#{@label}: #{name}/#{length(args)}", misplaced(kind))
@@ -223,6 +224,7 @@ defmodule Core.Options do
 
   @doc false
   @spec __head__(module(), {atom(), arity()}) :: :ok
+
   def __head__(module, {name, arity} = fun) when is_atom(module) do
     case Module.get_attribute(module, :opts_schema) do
       nil -> :ok
@@ -359,6 +361,7 @@ defmodule Core.Options do
   и у `@opts_schema`: неописанная опция не попадает в контракт.
   """
   @spec docs(keyword()) :: String.t()
+
   def docs(schema) when is_list(schema) do
     %NimbleOptions{schema: keys} = compiled = NimbleOptions.new!(schema)
 
@@ -384,6 +387,7 @@ defmodule Core.Options do
       Core.Options.validate!([subscribers: subscribers], @subscribers_schema, "MyApp.Notify.drain/2")
   """
   @spec validate!(term(), NimbleOptions.t(), String.t()) :: keyword()
+
   def validate!(data, %NimbleOptions{} = schema, label) when is_binary(label) do
     unless Keyword.keyword?(data),
       do: raise(ArgumentError, "#{label}: ожидается keyword-список опций, получено #{inspect(data)}")
@@ -402,6 +406,7 @@ defmodule Core.Options do
   подписчиков), а `label` — функция, отклонившая вызов, как в отказе схемы.
   """
   @spec unique!(String.t(), atom(), String.t(), list()) :: :ok
+
   def unique!(label, key, expected, values) when is_binary(label) and is_list(values) do
     case Enum.uniq(values -- Enum.uniq(values)) do
       [] ->

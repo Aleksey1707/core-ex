@@ -53,6 +53,7 @@ defmodule Core.Es.Projection.Checkpoint do
 
   @doc "Взять блокировку пачки проекции до конца транзакции; `false` — её держит другая пачка."
   @spec try_lock(Projection.t()) :: boolean()
+
   def try_lock(%{dao: dao, name: name}) do
     %{rows: [[locked]]} = Ecto.Adapters.SQL.query!(dao, @lock_sql, [name])
     locked
@@ -62,6 +63,7 @@ defmodule Core.Es.Projection.Checkpoint do
 
   @doc "Строка чекпоинта проекции; `nil` — строки нет."
   @spec find(Projection.t()) :: t() | nil
+
   def find(%{dao: dao, name: name}) do
     case Ecto.Adapters.SQL.query!(dao, @find_sql, [name]) do
       %{rows: []} -> nil
@@ -71,6 +73,7 @@ defmodule Core.Es.Projection.Checkpoint do
 
   @doc "Строки чекпоинтов всех проекций с именами."
   @spec list(Ecto.Repo.t()) :: [{String.t(), t()}]
+
   def list(dao) when is_atom(dao) do
     %{rows: rows} = Ecto.Adapters.SQL.query!(dao, @list_sql, [])
     Enum.map(rows, fn [name | columns] -> {name, row(columns)} end)
@@ -145,6 +148,7 @@ defmodule Core.Es.Projection.Checkpoint do
   иначе — `:checkpoint_conflict`.
   """
   @spec move(Projection.t(), t(), Es.Store.position()) :: Result.unit()
+
   def move(%{name: name} = declaration, %{position: from, version: version}, {xid, number}) do
     {from_xid, from_number} = columns(from)
     params = [name, xid, number, version, from_xid, from_number]
@@ -154,6 +158,7 @@ defmodule Core.Es.Projection.Checkpoint do
 
   @doc false
   @spec delete(Projection.t()) :: :ok
+
   def delete(%{dao: dao, name: name}) do
     Ecto.Adapters.SQL.query!(dao, @delete_sql, [name])
     :ok

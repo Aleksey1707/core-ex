@@ -25,10 +25,12 @@ defmodule Core.Version do
 
   @doc "Начальная версия (`1`)."
   @spec new() :: t()
+
   def new, do: new!(1)
 
   @doc "Следующая версия."
   @spec next(t()) :: t()
+
   def next(%__MODULE__{value: value}), do: new!(value + 1)
 
   @doc "Парсинг: `\"*\"` → `:current`, иначе — `new/1`."
@@ -39,5 +41,6 @@ defmodule Core.Version do
 
   @doc "Как `parse/1`, при ошибке — `raise Exc`."
   @spec parse!(term()) :: expected()
+
   def parse!(value), do: Result.unwrap!(parse(value))
 end

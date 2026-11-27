@@ -32,6 +32,7 @@ defmodule Core.Labels.Kind do
 
   @doc "Вид Prim-модуля в сведениях."
   @spec of(module()) :: t()
+
   def of(module) when is_atom(module) do
     [_ | _] = chain = Core.Prim.chain(module)
 
@@ -71,5 +72,6 @@ defmodule Core.Labels.Kind do
   # задаёт `compare/2` модуля, а не порядок термов (`Core.Labels.Details`).
   @doc false
   @spec scalars() :: [module()]
+
   def scalars, do: [Date, DateTime, NaiveDateTime, Time, Decimal]
 end

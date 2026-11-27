@@ -28,6 +28,7 @@ defmodule Core.EsFixture.Catalog do
   @doc "Решение по команде каталога."
   @impl true
   @spec decide(Cmd.t(), t()) :: {:ok, [Es.Aggregate.result()]}
+
   def decide(%Cmd.Create{path: path}, %__MODULE__{}), do: {:ok, [Event.Created.draft(Event.Created.Payload.new(path))]}
 
   # ===== evolve =====

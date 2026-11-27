@@ -83,6 +83,7 @@ defmodule Core.Es.PromEx do
   @doc false
   @impl true
   @spec event_metrics(keyword()) :: [Event.t()]
+
   def event_metrics(opts) do
     prefix = metric_prefix(opts)
     unit = Keyword.get(opts, :duration_unit, :millisecond)
@@ -334,6 +335,7 @@ defmodule Core.Es.PromEx do
   @doc false
   @impl true
   @spec polling_metrics(keyword()) :: [Polling.t()]
+
   def polling_metrics(opts) do
     prefix = metric_prefix(opts)
     poll_rate = Keyword.get(opts, :poll_rate, 5_000)
@@ -415,6 +417,7 @@ defmodule Core.Es.PromEx do
 
   @doc false
   @spec execute_projection_metrics({module(), atom(), [term()]}, DateTime.t()) :: :ok
+
   def execute_projection_metrics({mod, fun, args}, now \\ DateTime.utc_now())
       when is_atom(mod) and is_atom(fun) and is_list(args) do
     Safe.execute(:es, :projections, "es projections", fn ->
@@ -472,6 +475,7 @@ defmodule Core.Es.PromEx do
 
   @doc false
   @spec execute_process_metrics({module(), atom(), [term()]}) :: :ok
+
   def execute_process_metrics({mod, fun, args})
       when is_atom(mod) and is_atom(fun) and is_list(args) do
     Safe.execute(:es, :processes, "es processes", fn ->

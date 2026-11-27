@@ -40,6 +40,7 @@ defmodule Core.Mq.Dlq.Migration do
 
   @doc "Создать таблицу DLQ и её индексы."
   @spec up() :: :ok
+
   def up do
     create table(:mq_dlq, primary_key: false) do
       add :id, :bigserial, primary_key: true
@@ -74,6 +75,7 @@ defmodule Core.Mq.Dlq.Migration do
 
   @doc "Удалить таблицу DLQ; индексы уходят вместе с ней."
   @spec down() :: :ok
+
   def down do
     drop table(:mq_dlq)
 

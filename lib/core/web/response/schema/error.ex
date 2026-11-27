@@ -68,6 +68,7 @@ if Code.ensure_loaded?(OpenApiSpex) do
     @doc "OpenAPI-схема ответа с ошибкой."
     @impl true
     @spec schema() :: OpenApiSpex.Schema.t()
+
     def schema, do: @schema
   end
 end

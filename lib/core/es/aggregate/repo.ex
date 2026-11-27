@@ -141,5 +141,6 @@ defmodule Core.Es.Aggregate.Repo do
 
   @doc false
   @spec callbacks() :: keyword(arity())
+
   def callbacks, do: @callbacks
 end

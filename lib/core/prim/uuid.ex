@@ -121,10 +121,12 @@ defmodule Core.Prim.UUID do
 
   @doc false
   @spec versions() :: [pos_integer()]
+
   def versions, do: @versions
 
   @doc "Проверить значения опций-литералов билдера при раскрытии `use`."
   @spec validate_opts!(keyword()) :: :ok
+
   def validate_opts!(opts) do
     Prim.Opts.allowed!(opts, :version, [nil, :external | @versions], label())
     Prim.Opts.boolean!(opts, ~w(check_version)a, label())
@@ -179,6 +181,7 @@ defmodule Core.Prim.UUID do
 
   @doc "Сгенерировать UUID v4 (дефолтная версия)."
   @spec generate() :: String.t()
+
   def generate, do: generate(4)
 
   @doc false
@@ -211,6 +214,7 @@ defmodule Core.Prim.UUID do
   Прочие формы (hex, urn, верхний регистр) приводит библиотека.
   """
   @spec format(String.t(), :full | :hex | :urn) :: String.t()
+
   def format(uuid, fmt) when is_binary(uuid) and fmt in ~w(full hex urn)a do
     if canonical?(uuid),
       do: from_canonical(uuid, fmt),

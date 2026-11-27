@@ -68,6 +68,7 @@ defmodule Core.Web.HealthPlug do
   """
   @impl true
   @spec init(keyword()) :: Plug.opts()
+
   def init(opts) when is_list(opts) do
     health = segments(path!(opts, :health_path))
     ready = segments(path!(opts, :ready_path))
@@ -83,6 +84,7 @@ defmodule Core.Web.HealthPlug do
 
   @doc false
   @spec repos(term()) :: Result.t([module()], String.t())
+
   def repos(value) do
     if is_list(value) and value != [] and Enum.all?(value, &repo?/1),
       do: {:ok, value},

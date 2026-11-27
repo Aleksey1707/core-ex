@@ -154,6 +154,7 @@ defmodule Core.Outbox.PromEx do
 
   @doc false
   @spec execute_queue_metrics() :: :ok
+
   def execute_queue_metrics do
     Safe.execute(:outbox, :queue, "outbox queue", &emit_queue_metrics/0)
   end

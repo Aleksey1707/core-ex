@@ -28,6 +28,7 @@ defmodule LayoutLintTest do
       @since "1.0.0"
       @impl true
       @spec add(integer(), integer()) :: integer()
+
       def add(a, b), do: a + b
     end
     """)
@@ -42,6 +43,7 @@ defmodule LayoutLintTest do
       @doc "Сложить."
       @spec add(integer(), integer()) :: integer()
       @impl true
+
       def add(a, b), do: a + b
     end
     """)
@@ -57,6 +59,7 @@ defmodule LayoutLintTest do
       @doc "Сложить."
       @impl true
       @spec add(integer(), integer()) :: integer()
+
       def add(a, b), do: a + b
     end
     """)
@@ -65,20 +68,85 @@ defmodule LayoutLintTest do
     assert out =~ "нарушений нет"
   end
 
-  test "пустая строка при однострочной spec и одной клаузе — нарушение", %{tmp_dir: dir} do
+  test "`@spec` и одна клауза без пустой строки — нарушение", %{tmp_dir: dir} do
     write(dir, "lib/a.ex", """
     defmodule A do
       @spec add(integer(), integer()) :: integer()
-
       def add(a, b), do: a + b
     end
     """)
 
     assert {out, 1} = lint(dir)
-    assert out =~ "лишняя пустая строка после блока описания"
+    assert out =~ "нет пустой строки после `@spec`"
   end
 
-  test "нет пустой строки при двух клаузах — нарушение", %{tmp_dir: dir} do
+  test "0-арная `@spec` и однострочное тело без строки — нарушение", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @spec now() :: DateTime.t()
+      def now, do: DateTime.utc_now()
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "нет пустой строки после `@spec`"
+  end
+
+  test "`@spec` и одна клауза с пустой строкой — чисто", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @spec now() :: DateTime.t()
+
+      def now, do: DateTime.utc_now()
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "две пустые строки после `@spec` — нарушение", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @spec now() :: DateTime.t()
+
+
+      def now, do: DateTime.utc_now()
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "пустых строк после `@spec` 2, ожидается 1"
+  end
+
+  test "комментарий сразу после `@spec` обрывает счёт — нарушение", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @spec now() :: DateTime.t()
+      # Пояснение к телу.
+      def now, do: DateTime.utc_now()
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "нет пустой строки после `@spec`"
+  end
+
+  test "пустая строка перед комментарием к телу — чисто", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @spec now() :: DateTime.t()
+
+      # Пояснение к телу.
+      def now, do: DateTime.utc_now()
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "без `@spec` клаузы прилипают — сколько бы их ни было", %{tmp_dir: dir} do
     write(dir, "lib/a.ex", """
     defmodule A do
       @doc "Разобрать вход."
@@ -88,9 +156,8 @@ defmodule LayoutLintTest do
     end
     """)
 
-    assert {out, 1} = lint(dir)
-    assert out =~ "нет пустой строки после блока описания"
-    assert out =~ "больше одной клаузы"
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
   end
 
   test "`@impl` без spec и с одной клаузой — впритык", %{tmp_dir: dir} do
@@ -106,7 +173,21 @@ defmodule LayoutLintTest do
     assert out =~ "нарушений нет"
   end
 
-  test "нужна пустая строка при многострочной spec", %{tmp_dir: dir} do
+  test "безспековый блок и пустая строка после него — нарушение", %{tmp_dir: dir} do
+    write(dir, "lib/a.ex", """
+    defmodule A do
+      @doc "Разобрать вход."
+      @impl true
+
+      def parse({:ok, data}), do: data
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "лишняя пустая строка после блока описания"
+  end
+
+  test "многострочная spec тоже требует пустую строку", %{tmp_dir: dir} do
     write(dir, "lib/a.ex", """
     defmodule A do
       @doc "Сложить."
@@ -120,8 +201,7 @@ defmodule LayoutLintTest do
     """)
 
     assert {out, 1} = lint(dir)
-    assert out =~ "нет пустой строки после блока описания"
-    assert out =~ "`@spec` многострочная"
+    assert out =~ "нет пустой строки после `@spec`"
   end
 
   test "heredoc `@doc` и многострочная spec не путают границы", %{tmp_dir: dir} do
@@ -162,19 +242,20 @@ defmodule LayoutLintTest do
     assert out =~ "пустая строка внутри блока атрибутов"
   end
 
-  test "пустая строка внутри блока атрибутов: `@spec` → `@impl` — нарушение", %{tmp_dir: dir} do
+  test "пустая строка внутри блока атрибутов: `@spec` → `@impl` — порядок и разрыв", %{tmp_dir: dir} do
     write(dir, "lib/a.ex", """
     defmodule A do
       @doc "Разобрать."
       @spec parse(term()) :: term()
 
       @impl true
+
       def parse(term), do: term
     end
     """)
 
-    assert {out, status} = lint(dir)
-    assert status != 0
+    assert {out, 1} = lint(dir)
+    assert out =~ "`@impl` стоит ниже `@spec`"
     assert out =~ "пустая строка внутри блока атрибутов"
   end
 
@@ -185,6 +266,7 @@ defmodule LayoutLintTest do
       @impl true
 
       @spec parse(term()) :: term()
+
       def parse(term), do: term
     end
     """)

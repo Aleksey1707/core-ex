@@ -116,6 +116,7 @@ defmodule Core.Es.Outbox do
 
   @doc false
   @spec record(Outbox.Topic.t(), Es.Event.Codec.wire()) :: Result.t(Outbox.Record.t())
+
   def record(%Outbox.Topic{} = topic, envelope) when is_map(envelope) do
     fields = Es.Event.Codec.to_fields(envelope)
 

@@ -118,6 +118,7 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   KEK и секрет индекса — base64 по 32 байта. К базе не обращается. Отказ — `ArgumentError`.
   """
   @spec ensure_configured!() :: :ok
+
   def ensure_configured! do
     _config = config!()
     :ok
@@ -261,6 +262,7 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   @doc "Индекс пачки: HMAC-SHA256 секретом индекса, hex."
   @impl true
   @spec index([{String.t(), [String.t()]}]) :: Result.t([String.t()])
+
   def index(items) when is_list(items) do
     secret = config!().index_secret
 
@@ -275,6 +277,7 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   @doc "Уничтожить ключ субъекта: обёрнутый ключ стирается, строка остаётся следом."
   @impl true
   @spec destroy(KeyStore.subject()) :: Result.unit()
+
   def destroy(subject) when is_binary(subject) do
     _config = config!()
     now = NaiveDateTime.utc_now()
@@ -313,6 +316,7 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec rewrap(keyword()) :: Result.t(non_neg_integer())
+
   def rewrap(opts) when is_list(opts) do
     ensure_outside_transaction!(Config.dao().in_transaction?())
 
@@ -377,6 +381,7 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   Старую версию удаляют из `keks:`, когда под ней ноль (`rewrap/1`).
   """
   @spec status() :: Result.t(%{pos_integer() => non_neg_integer()})
+
   def status do
     config = config!()
 

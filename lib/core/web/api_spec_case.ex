@@ -103,6 +103,7 @@ if Code.ensure_loaded?(OpenApiSpex) do
 
     @doc false
     @spec specs!(atom()) :: [spec()]
+
     def specs!(app) when is_atom(app) do
       case :application.get_key(app, :modules) do
         {:ok, modules} -> for module <- Enum.sort(modules), api_spec?(module), do: {module, module.spec()}
@@ -127,6 +128,7 @@ if Code.ensure_loaded?(OpenApiSpex) do
 
     @doc false
     @spec check_page_in_query([spec()]) :: Result.unit(page_in_body())
+
     def check_page_in_query(specs) when is_list(specs) do
       found =
         for {module, %OpenApi{} = spec} <- specs,

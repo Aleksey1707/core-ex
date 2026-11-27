@@ -175,6 +175,7 @@ defmodule Core.Prim do
 
   @doc false
   @spec steps!(term(), atom(), String.t()) :: mutate_spec() | validate_spec() | nil
+
   def steps!(steps, key, label) when is_atom(key) and is_binary(label) do
     if steps?(steps) do
       steps
@@ -186,6 +187,7 @@ defmodule Core.Prim do
 
   @doc false
   @spec keyword!(term(), atom()) :: keyword()
+
   def keyword!(opts, key) when is_atom(key) do
     if Keyword.keyword?(opts),
       do: opts,
@@ -236,10 +238,12 @@ defmodule Core.Prim do
 
   @doc "Native kinds доменных Prim-обёрток."
   @spec native_kinds() :: [atom()]
+
   def native_kinds, do: @native_kinds
 
   @doc "Зарезервированные kinds: native + `:composite`."
   @spec reserved_kinds() :: [atom()]
+
   def reserved_kinds, do: @native_kinds ++ [@composite_kind]
 
   @doc """
@@ -248,6 +252,7 @@ defmodule Core.Prim do
   Чужой встроенный kind — `CompileError` «<label>: kind: …».
   """
   @spec validate_kind!(atom(), atom(), String.t()) :: :ok
+
   def validate_kind!(native, kind, label)
       when is_atom(native) and is_atom(kind) and is_binary(label) do
     if kind != native and kind in reserved_kinds() do
@@ -266,16 +271,19 @@ defmodule Core.Prim do
   При необходимости загружает модуль (`Core.Helper.Module.exports?/3`).
   """
   @spec prim?(module()) :: boolean()
+
   def prim?(mod) when is_atom(mod) do
     Helper.Module.exports?(mod, :__domain_kind__, 0) and Helper.Module.exports?(mod, :value, 1)
   end
 
   @doc false
   @spec declared?(module()) :: boolean()
+
   def declared?(mod) when is_atom(mod), do: Module.defines?(mod, {:__domain_kind__, 0})
 
   @doc "Prim объявлен через `Prim.Compose` (есть `__domain_base__/0`)."
   @spec composed?(module()) :: boolean()
+
   def composed?(mod) when is_atom(mod) do
     prim?(mod) and Helper.Module.exports?(mod, :__domain_base__, 0)
   end
@@ -286,6 +294,7 @@ defmodule Core.Prim do
   `mod` — Prim; не Prim — `MatchError`.
   """
   @spec leaf(module()) :: module()
+
   def leaf(mod) when is_atom(mod) do
     [_ | _] = chain = chain(mod)
 
@@ -300,6 +309,7 @@ defmodule Core.Prim do
   У leaf-примитива цепочка из него одного.
   """
   @spec chain(module()) :: [module()]
+
   def chain(mod) when is_atom(mod) do
     cond do
       not prim?(mod) -> []
@@ -310,6 +320,7 @@ defmodule Core.Prim do
 
   @doc "Рекурсивно достать самое внутреннее не-Prim значение."
   @spec unwrap(struct()) :: term()
+
   def unwrap(%mod{value: value}) when is_atom(mod) do
     if not prim?(mod),
       do: raise(ArgumentError, "ожидается struct Prim, получено: #{inspect(mod)}")
@@ -339,6 +350,7 @@ defmodule Core.Prim do
 
   @doc false
   @spec wrap_error(module(), String.t(), atom(), String.t(), term()) :: Error.t()
+
   def wrap_error(module, name, code, reason, detail)
       when is_atom(code) and is_binary(reason) do
     Error.domain(module,
@@ -357,6 +369,7 @@ defmodule Core.Prim do
   и Sentry печатает цепочку целиком.
   """
   @spec wrap_parent(module(), String.t(), Error.t(), term(), boolean()) :: Error.t()
+
   def wrap_parent(module, name, %Error{} = parent, raw, redacted)
       when is_binary(name) and is_boolean(redacted) do
     parent = redact_chain(parent, redacted)

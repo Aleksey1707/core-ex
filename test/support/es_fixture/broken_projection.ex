@@ -40,6 +40,7 @@ defmodule Core.EsFixture.BrokenProjection do
   @doc "Очистить read-модель — таблица названий забыта."
   @impl true
   @spec clear() :: :ok
+
   def clear do
     {_count, nil} = Config.dao().delete_all(@streams)
     :ok

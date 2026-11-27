@@ -12,6 +12,7 @@ defmodule Core.View.Dumper do
 
   @doc false
   @spec codec_ast(module(), [Field.t()], [{atom(), [Field.t()]}]) :: Macro.t()
+
   def codec_ast(view, fields, forms) do
     codec = codec_var(fields_need_codec?(fields))
     value = Macro.var(:view, __MODULE__)
@@ -32,6 +33,7 @@ defmodule Core.View.Dumper do
         @doc "Представление → map полей."
         @impl true
         @spec dump(unquote(view).t(), module()) :: map()
+
         def dump(%unquote(view){} = unquote(value), unquote(codec)) do
           unquote({:%{}, [], pairs})
         end

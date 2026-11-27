@@ -43,6 +43,7 @@ defmodule Core.Repo.Sc do
   В процессе-владельце идемпотентен: контекст с живой своей таблицей возвращается как есть.
   """
   @spec init(Context.t()) :: Context.t()
+
   def init(context) do
     case own_table(context) do
       nil -> Context.put(context, @context_key, :ets.new(:shadow_copy, [:set, :private]))
@@ -57,6 +58,7 @@ defmodule Core.Repo.Sc do
   с контекста не снимает.
   """
   @spec delete(Context.t()) :: Context.t()
+
   def delete(context) do
     case own_table(context) do
       nil ->
@@ -75,6 +77,7 @@ defmodule Core.Repo.Sc do
   No-op, если кэш не включён. Чужую живую таблицу не чистит.
   """
   @spec clear(Context.t()) :: Context.t()
+
   def clear(context) do
     case own_table(context) do
       nil ->
@@ -89,6 +92,7 @@ defmodule Core.Repo.Sc do
   # ---
 
   @spec forget_dead(Context.t()) :: Context.t()
+
   defp forget_dead(context) do
     case Context.find(context, @context_key) do
       nil -> context
@@ -97,6 +101,7 @@ defmodule Core.Repo.Sc do
   end
 
   @spec drop_dead_key(:ets.tid(), Context.t()) :: Context.t()
+
   defp drop_dead_key(tid, context) do
     if alive?(tid),
       do: context,
@@ -117,6 +122,7 @@ defmodule Core.Repo.Sc do
   принадлежит другому процессу.
   """
   @spec put(Context.t(), struct()) :: struct()
+
   def put(context, %mod{id: id} = entity) do
     case own_table(context) do
       nil -> :ok
@@ -134,6 +140,7 @@ defmodule Core.Repo.Sc do
   `nil`, если кэш не включён, таблица уже удалена, принадлежит другому процессу или записи нет.
   """
   @spec find(Context.t(), module(), term()) :: struct() | nil
+
   def find(context, module, id) when is_atom(module) do
     case own_table(context) do
       nil -> nil

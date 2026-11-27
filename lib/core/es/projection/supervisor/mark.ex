@@ -13,14 +13,17 @@ defmodule Core.Es.Projection.Supervisor.Mark do
 
   @doc false
   @spec put(Core.Es.Projection.Supervisor.options()) :: :ok
+
   def put(%{projections: _projections} = options), do: :persistent_term.put(__MODULE__, options)
 
   @doc false
   @spec find() :: Core.Es.Projection.Supervisor.options() | nil
+
   def find, do: :persistent_term.get(__MODULE__, nil)
 
   @doc false
   @spec fetch!(String.t(), module(), String.t()) :: Core.Es.Projection.Supervisor.options()
+
   def fetch!(label, projection, name)
       when is_binary(label) and is_atom(projection) and is_binary(name),
       do: listed!(find(), label, projection, name)

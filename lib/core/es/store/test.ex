@@ -17,6 +17,7 @@ defmodule Core.Es.Store.Test do
   значения — фасад `Core.Config.codec/0`, апкаст действует. Ошибка загрузки — `Core.Exc`.
   """
   @spec events!(module(), struct()) :: [Es.Event.t()]
+
   def events!(event_codec, %_{} = aggregate_id) when is_atom(event_codec) do
     codec = Config.codec()
     type = event_codec.__es_type__()

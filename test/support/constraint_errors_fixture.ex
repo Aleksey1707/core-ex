@@ -20,6 +20,7 @@ defmodule Core.ConstraintErrorsFixture do
 
     @doc "Доменная ошибка по коду."
     @spec domain(module(), atom(), term()) :: Error.t()
+
     def domain(module, code, detail) when code in @codes do
       Error.domain(module, code: code, ns: :fake, message: "Ошибка", detail: detail)
     end
@@ -40,6 +41,7 @@ defmodule Core.ConstraintErrorsFixture do
 
     @doc "Агрегат → дочерние строки."
     @spec to_models(struct()) :: [map()]
+
     def to_models(_entity), do: []
   end
 
@@ -60,6 +62,7 @@ defmodule Core.ConstraintErrorsFixture do
 
     @doc "Строка + атрибуты → changeset записи."
     @spec changeset(%__MODULE__{}, map()) :: Ecto.Changeset.t()
+
     def changeset(%__MODULE__{} = row, attrs) do
       row
       |> cast(attrs, ~w(id name version ref_id)a)

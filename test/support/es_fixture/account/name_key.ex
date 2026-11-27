@@ -26,5 +26,6 @@ defmodule Core.EsFixture.Account.NameKey do
   @doc "Ключ — значение названия."
   @impl true
   @spec to_key(Account.Name.t()) :: String.t()
+
   def to_key(%Account.Name{} = name), do: Account.Name.value(name)
 end

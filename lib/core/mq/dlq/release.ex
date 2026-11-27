@@ -27,6 +27,7 @@ defmodule Core.Mq.Dlq.Release do
   Репозиторий поднимается на время команды (`Ecto.Migrator.with_repo/2`), если ещё не запущен.
   """
   @spec requeue(Ecto.Repo.t(), Dlq.target()) :: :ok
+
   def requeue(repo, target) when is_atom(repo) do
     {:ok, count, _apps} = Ecto.Migrator.with_repo(repo, &Dlq.requeue(&1, target))
 

@@ -16,6 +16,7 @@ defmodule Core.Es.Store.Opts do
 
   @doc "Кодек событий с `type:` (`use Core.Es.Event.Codec`)."
   @spec event_codec!(module(), String.t()) :: module()
+
   def event_codec!(event_codec, label) when is_atom(event_codec) and is_binary(label) do
     unless Es.Event.Codec.codec?(event_codec) do
       Helper.Opts.reject!(
@@ -29,6 +30,7 @@ defmodule Core.Es.Store.Opts do
 
   @doc "Prim агрегата у кодека событий (`__es_aggregate_id__/0`) — опция `id:` builder'а."
   @spec ensure_aggregate_id!(module(), module(), String.t()) :: :ok
+
   def ensure_aggregate_id!(event_codec, id, label)
       when is_atom(event_codec) and is_atom(id) and is_binary(label) do
     aggregate_id = event_codec.__es_aggregate_id__()
@@ -48,6 +50,7 @@ defmodule Core.Es.Store.Opts do
   сущность builder'а `owner`: поток семейства пишет один владелец.
   """
   @spec ensure_family_aggregate!(module(), module(), String.t()) :: :ok
+
   def ensure_family_aggregate!(event_codec, owner, label)
       when is_atom(event_codec) and is_atom(owner) and is_binary(label) do
     family = event_codec.__es_family__()
@@ -71,6 +74,7 @@ defmodule Core.Es.Store.Opts do
   пропуском ключа.
   """
   @spec outbox!(keyword(), module(), String.t()) :: module()
+
   def outbox!(opts, event_codec, label)
       when is_list(opts) and is_atom(event_codec) and is_binary(label) do
     case Keyword.get(opts, :outbox) do
@@ -86,6 +90,7 @@ defmodule Core.Es.Store.Opts do
 
   @doc "Событие outbox (`__es_event__/0`) — семейство кодека событий."
   @spec ensure_outbox_event!(module(), module(), String.t()) :: :ok
+
   def ensure_outbox_event!(outbox, event_codec, label)
       when is_atom(outbox) and is_atom(event_codec) and is_binary(label) do
     event = outbox.__es_event__()
@@ -103,6 +108,7 @@ defmodule Core.Es.Store.Opts do
 
   @doc "Clause `:version_mismatch` в каталоге ошибок — ошибка отказа `Core.Es.Store.append/5`."
   @spec ensure_version_mismatch!(module(), String.t()) :: :ok
+
   def ensure_version_mismatch!(errors, label) when is_atom(errors) and is_binary(label),
     do: Helper.Opts.error_code!(errors, :version_mismatch, "#{label}: errors")
 end

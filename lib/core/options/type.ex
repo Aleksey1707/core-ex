@@ -47,6 +47,7 @@ defmodule Core.Options.Type do
 
   @doc "Обязательный ключ схемы — структура `mod` (`prim/2`); `doc` — его описание."
   @spec prim_option(module(), String.t()) :: keyword()
+
   def prim_option(mod, doc) when is_atom(mod) and is_binary(doc),
     do: [type: {:custom, __MODULE__, :prim, [mod]}, type_doc: "`t:#{inspect(mod)}.t/0`", required: true, doc: doc]
 

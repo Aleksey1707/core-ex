@@ -26,10 +26,12 @@ defmodule Core.Es.Personal.Port do
 
   @doc false
   @spec seal([{KeyStore.subject(), binary(), binary()}]) :: Result.t([binary()])
+
   def seal(items) when is_list(items), do: call(:seal, fn store -> store.seal(items) end)
 
   @doc false
   @spec open([{binary(), binary()}]) :: Result.t([KeyStore.opened()])
+
   def open(items) when is_list(items) do
     result = call(:open, fn store -> store.open(items) end)
 
@@ -41,10 +43,12 @@ defmodule Core.Es.Personal.Port do
 
   @doc false
   @spec index([{String.t(), [String.t()]}]) :: Result.t([String.t()])
+
   def index(items) when is_list(items), do: call(:index, fn store -> store.index(items) end)
 
   @doc false
   @spec destroy(KeyStore.subject()) :: Result.unit()
+
   def destroy(subject) when is_binary(subject), do: call(:destroy, fn store -> store.destroy(subject) end)
 
   # ---
@@ -100,6 +104,7 @@ defmodule Core.Es.Personal.Port do
   Перестановка и склейка частей дают другой адрес: `["ab", "c"]` и `["a", "bc"]` различны.
   """
   @spec address([binary()]) :: binary()
+
   def address(parts) when is_list(parts),
     do: for(part <- parts, into: <<>>, do: <<byte_size(part)::32, part::binary>>)
 end

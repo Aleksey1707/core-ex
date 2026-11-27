@@ -13,6 +13,7 @@ defmodule Core.Labels.Check do
 
   @doc "Проверить текст подписи: непустая строка; строка из одних пробелов — пустая."
   @spec text!(term(), String.t()) :: String.t()
+
   def text!(text, where) when is_binary(where) do
     if is_binary(text) and String.trim(text) != "",
       do: text,
@@ -24,6 +25,7 @@ defmodule Core.Labels.Check do
   собирается, в атрибут не сохраняется.
   """
   @spec capture!(term(), arity(), String.t()) :: function()
+
   def capture!(fun, arity, where) when is_integer(arity) and is_binary(where) do
     if is_function(fun, arity) and Function.info(fun, :type) == {:type, :external} do
       fun
@@ -43,6 +45,7 @@ defmodule Core.Labels.Check do
   `Core.Labels.ID.declared?/1` или `Core.Labels.Text.declared?/1`.
   """
   @spec prim!(boolean(), boolean(), String.t(), String.t()) :: :ok
+
   def prim!(prim?, kinded?, macro, where)
       when is_boolean(prim?) and is_boolean(kinded?) and is_binary(macro) and is_binary(where) do
     cond do
@@ -62,6 +65,7 @@ defmodule Core.Labels.Check do
 
   @doc "Проверить keyword-список решений: непустой, без повторов ключа."
   @spec keyword!(term(), String.t()) :: keyword()
+
   def keyword!(list, where) when is_binary(where) do
     if not (is_list(list) and list != [] and Keyword.keyword?(list)),
       do: Helper.Opts.reject!(where, "ожидается непустой keyword-список, получено #{inspect(list)}")

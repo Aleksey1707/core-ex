@@ -48,6 +48,7 @@ defmodule Mix.Tasks.Outbox.Requeue do
   `--all` и `--id` взаимоисключающи; `--id` повторяется.
   """
   @spec parse_target!([String.t()]) :: :all | [Outbox.ID.t()]
+
   def parse_target!(argv) when is_list(argv) do
     {opts, _rest} = OptionParser.parse!(argv, strict: @switches)
 

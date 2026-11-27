@@ -32,18 +32,22 @@ defmodule Core.Context do
 
   @doc "Создать пустой контекст."
   @spec new() :: t()
+
   def new, do: %__MODULE__{data: %{}}
 
   @doc "Создать контекст из map данных (struct — не контекст)."
   @spec new(map()) :: t()
+
   def new(data) when is_plain_map(data), do: %__MODULE__{data: data}
 
   @doc "Есть ли ключ в контексте."
   @spec exists?(t(), key()) :: boolean()
+
   def exists?(%__MODULE__{data: data}, key) when is_atom(key), do: Map.has_key?(data, key)
 
   @doc "Найти значение по ключу или `nil`."
   @spec find(t(), key()) :: term() | nil
+
   def find(%__MODULE__{data: data}, key) when is_atom(key), do: Map.get(data, key)
 
   @doc "Получить значение по ключу или `{:error, %Error{}}`."
@@ -69,16 +73,19 @@ defmodule Core.Context do
 
   @doc "Получить значение по ключу; при отсутствии — `raise Exc`."
   @spec get!(t(), key()) :: term()
+
   def get!(%__MODULE__{} = context, key) when is_atom(key), do: Result.unwrap!(get(context, key))
 
   @doc "Положить значение по ключу."
   @spec put(t(), key(), term()) :: t()
+
   def put(%__MODULE__{data: data} = context, key, value) when is_atom(key) do
     %{context | data: Map.put(data, key, value)}
   end
 
   @doc "Удалить ключ из контекста."
   @spec delete(t(), key()) :: t()
+
   def delete(%__MODULE__{data: data} = context, key) when is_atom(key) do
     %{context | data: Map.delete(data, key)}
   end

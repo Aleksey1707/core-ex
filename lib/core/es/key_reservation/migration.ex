@@ -35,6 +35,7 @@ defmodule Core.Es.KeyReservation.Migration do
 
   @doc "Создать таблицу резервов ключей и её индекс."
   @spec up() :: :ok
+
   def up do
     create table(:es_key_reservations, primary_key: false) do
       add :scope, :text, primary_key: true
@@ -49,6 +50,7 @@ defmodule Core.Es.KeyReservation.Migration do
 
   @doc "Удалить таблицу резервов ключей; индекс уходит вместе с ней."
   @spec down() :: :ok
+
   def down do
     drop table(:es_key_reservations)
 

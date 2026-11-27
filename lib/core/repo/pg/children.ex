@@ -52,6 +52,7 @@ defmodule Core.Repo.Pg.Children do
   Родителя в БД до этого не было, поэтому ни `delete_all`, ни `on_conflict` не нужны.
   """
   @spec insert(Core.Repo.Pg.Config.t(), [spec()], struct(), Repo.opts()) :: Result.unit()
+
   def insert(pg, specs, entity, opts) do
     each_spec(specs, &insert_rows(pg, &1, entity, opts))
   end
@@ -63,6 +64,7 @@ defmodule Core.Repo.Pg.Children do
   без него — `delete_all` всего, чего нет в текущем наборе, плюс upsert набора.
   """
   @spec sync(Core.Repo.Pg.Config.t(), [spec()], struct(), struct() | nil, Repo.opts()) :: Result.unit()
+
   def sync(pg, specs, entity, baseline, opts) do
     each_spec(specs, &sync_rows(pg, &1, entity, baseline, opts))
   end
@@ -72,6 +74,7 @@ defmodule Core.Repo.Pg.Children do
   ключи, которых нет в текущем наборе, — в `delete`.
   """
   @spec plan(spec(), [map()], [map()]) :: plan()
+
   def plan(spec, baseline_rows, rows) do
     was = index(spec, baseline_rows)
     now = index(spec, rows)
@@ -88,6 +91,7 @@ defmodule Core.Repo.Pg.Children do
 
   @doc false
   @spec chunk_size() :: pos_integer()
+
   def chunk_size, do: @chunk_size
 
   # ---

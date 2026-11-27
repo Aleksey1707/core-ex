@@ -11,12 +11,14 @@ defmodule Core.Pagination.Result do
 
   @doc "Собрать результат страницы."
   @spec new([item], non_neg_integer()) :: t(item) when item: var
+
   def new(items, total) when is_list(items) and is_integer(total) and total >= 0 do
     %__MODULE__{items: items, total: total}
   end
 
   @doc "Пустая страница (`total: 0`)."
   @spec empty() :: t(term())
+
   def empty, do: %__MODULE__{items: [], total: 0}
 
   @doc """
@@ -25,6 +27,7 @@ defmodule Core.Pagination.Result do
   `total` — размер всей выборки, а не страницы, поэтому маппинг его не меняет.
   """
   @spec map(t(a), (a -> b)) :: t(b) when a: var, b: var
+
   def map(%__MODULE__{items: items} = result, fun) when is_function(fun, 1) do
     %{result | items: Enum.map(items, fun)}
   end

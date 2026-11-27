@@ -137,6 +137,7 @@ defmodule Core.Web.ErrorMapper do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec unauthorized(keyword()) :: Response.error()
+
   def unauthorized(opts \\ []), do: unauthorized_error(opts)
 
   # ===== critical =====
@@ -154,6 +155,7 @@ defmodule Core.Web.ErrorMapper do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec critical(keyword()) :: Response.error()
+
   def critical(opts \\ []), do: critical_error(opts)
 
   # ===== by_status =====
@@ -221,6 +223,7 @@ defmodule Core.Web.ErrorMapper do
     #{Core.Options.docs(@opts_schema)}
     """
     @spec cast_errors([Cast.Error.t(), ...], keyword()) :: result()
+
     def cast_errors([_ | _] = errors, opts \\ []) do
       message = Keyword.fetch!(opts, :invalid_params_message)
 

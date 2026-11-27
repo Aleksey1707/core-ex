@@ -27,10 +27,12 @@ defmodule Core.Web.Params do
 
   @doc "Значение по ключу (atom или одноимённая строка); иначе `nil`."
   @spec find(map(), atom()) :: term() | nil
+
   def find(map, key) when is_map(map) and is_atom(key), do: Helper.Map.field(map, key)
 
   @doc "Значение по ключу; при отсутствии — `default`."
   @spec find(map(), atom(), term()) :: term()
+
   def find(map, key, default) when is_map(map) and is_atom(key) do
     map
     |> find(key)
@@ -39,6 +41,7 @@ defmodule Core.Web.Params do
 
   @doc "Обязательное значение по ключу; иначе `{:error, %Error{}}`."
   @spec get(map(), atom()) :: Result.t()
+
   def get(map, key) when is_map(map) and is_atom(key) do
     case find(map, key) do
       nil -> {:error, missing(key)}
@@ -48,6 +51,7 @@ defmodule Core.Web.Params do
 
   @doc "Обязательное значение по ключу; при отсутствии — `raise Exc`."
   @spec get!(map(), atom()) :: term()
+
   def get!(map, key) when is_map(map) and is_atom(key), do: Result.unwrap!(get(map, key))
 
   @opts_schema @page_opts_schema
@@ -71,6 +75,7 @@ defmodule Core.Web.Params do
 
   @doc false
   @spec page_opts_schema() :: keyword()
+
   def page_opts_schema, do: @page_opts_schema
 
   @doc """
@@ -82,6 +87,7 @@ defmodule Core.Web.Params do
   заголовков в нижнем регистре, и на `Map.new(conn.req_headers)` дефолт не совпадёт.
   """
   @spec explicit_version(map(), atom()) :: Result.t(Version.t())
+
   def explicit_version(map, key \\ @if_match_key) when is_map(map) and is_atom(key) do
     case expected_version(map, key) do
       {:ok, %Version{} = version} -> {:ok, version}
@@ -96,6 +102,7 @@ defmodule Core.Web.Params do
   Отсутствие параметра — `:missing_param`; `key` — как у `explicit_version/2`.
   """
   @spec expected_version(map(), atom()) :: Result.t(Version.expected())
+
   def expected_version(map, key \\ @if_match_key) when is_map(map) and is_atom(key) do
     case get(map, key) do
       {:ok, value} -> parse_version(value)
@@ -109,6 +116,7 @@ defmodule Core.Web.Params do
   Отсутствие параметра и `"*"` → `:current`; `key` — как у `explicit_version/2`.
   """
   @spec optional_version(map(), atom()) :: Result.t(Version.expected())
+
   def optional_version(map, key \\ @if_match_key) when is_map(map) and is_atom(key) do
     case find(map, key) do
       nil -> {:ok, :current}

@@ -76,15 +76,18 @@ defmodule Core.PubSub.MqSubscriberReliable.Step do
 
   @doc false
   @spec schema() :: keyword()
+
   def schema, do: @schema
 
   @doc false
   @spec new!(keyword()) :: t()
+
   def new!(subscriber_opts) when is_list(subscriber_opts),
     do: struct!(__MODULE__, [data: nil] ++ Keyword.take(subscriber_opts, @keys))
 
   @doc false
   @spec accept_all(Message.t()) :: true
+
   def accept_all(%Message{}), do: true
 
   # ===== обработка =====
@@ -92,6 +95,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Step do
   @doc false
   @spec run(Message.t(), t(), pos_integer()) :: outcome()
   @spec run(Message.t(), t(), pos_integer(), (outcome() -> a)) :: a when a: term()
+
   def run(%Message{} = raw, %__MODULE__{} = step, attempt, fun \\ &Function.identity/1)
       when is_integer(attempt) and attempt > 0 and is_function(fun, 1) do
     case safe_filter(step, raw) do

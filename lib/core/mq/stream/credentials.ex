@@ -48,6 +48,7 @@ defmodule Core.Mq.Stream.Credentials do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec new(keyword()) :: t()
+
   def new(opts) when is_list(opts) do
     %__MODULE__{
       host: Keyword.fetch!(opts, :host),
@@ -65,6 +66,7 @@ defmodule Core.Mq.Stream.Credentials do
   с credentials (`lazy:`) её не ломают.
   """
   @spec from_env(atom(), module() | atom()) :: t()
+
   def from_env(otp_app, key) when is_atom(otp_app) and is_atom(key) do
     otp_app
     |> Application.get_env(key, [])
@@ -74,6 +76,7 @@ defmodule Core.Mq.Stream.Credentials do
 
   @doc "Keyword для `RabbitMQStream.Connection`."
   @spec to_connection_opts(t()) :: keyword()
+
   def to_connection_opts(%__MODULE__{} = creds) do
     [
       host: creds.host,

@@ -53,6 +53,7 @@ defmodule Core.External do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec call(atom(), atom(), (-> result), keyword()) :: result when result: var
+
   def call(system, operation, fun, opts)
       when is_atom(system) and is_atom(operation) and is_function(fun, 0) and is_list(opts) do
     classify = Keyword.fetch!(opts, :outcome)

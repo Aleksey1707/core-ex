@@ -148,6 +148,7 @@ defmodule Core.WebEventFixture do
 
     @doc "Ссылка на учётную запись: дамп id и имя."
     @spec user_ref(String.t(), String.t() | nil) :: %{id: String.t(), login: String.t() | nil}
+
     def user_ref(id, login) when is_binary(id), do: %{id: id, login: login}
   end
 end

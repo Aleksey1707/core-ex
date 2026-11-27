@@ -15,6 +15,7 @@ defmodule Core.PromEx.Labels do
 
   @doc "Сгруппировать элементы по метке в порядке первого появления."
   @spec group([item], (item -> key)) :: [{key, [item, ...]}] when item: map(), key: term()
+
   def group(items, label) when is_list(items) and is_function(label, 1) do
     {order, groups} =
       Enum.reduce(items, {[], %{}}, fn item, {order, groups} ->
@@ -37,6 +38,7 @@ defmodule Core.PromEx.Labels do
   Элементы групп несут `name:` — имя процесса, оно попадает в лог.
   """
   @spec report(String.t(), [{term(), [%{name: GenServer.name()}, ...]}]) :: :ok
+
   def report(source, groups) when is_binary(source) and is_list(groups) do
     repeated =
       groups

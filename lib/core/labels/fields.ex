@@ -334,6 +334,7 @@ defmodule Core.Labels.Fields do
   # `use Core.Es.ValueChanged` выше пишет общую декларацию полей, её и читает интроспекция.
   @doc false
   @spec host(module()) :: host()
+
   def host(module) when is_atom(module) do
     case Core.Field.introspect(module) do
       nil ->
@@ -419,6 +420,7 @@ defmodule Core.Labels.Fields do
 
   @doc false
   @spec __after_compile__(Macro.Env.t(), binary()) :: :ok
+
   def __after_compile__(env, _bytecode) do
     module = env.module
 
@@ -562,10 +564,12 @@ defmodule Core.Labels.Fields do
 
   @doc "Подпись и вид значения изменения (`change:`); у struct'а с подписями полей — `nil`."
   @spec change(module()) :: {String.t(), spec()} | nil
+
   def change(module) when is_atom(module), do: module.__label_change__()
 
   @doc "Спека видимых полей struct'а — в порядке объявления спеки, без `:hidden`; у изменения — пусто."
   @spec specs(module()) :: [{atom(), spec()}]
+
   def specs(module) when is_atom(module) do
     labels = labels(module)
 
@@ -577,12 +581,14 @@ defmodule Core.Labels.Fields do
   собирается — ответ верен и при сборке, и в рантайме.
   """
   @spec labelled?(module()) :: boolean()
+
   def labelled?(module) when is_atom(module) do
     Core.Helper.Module.exports?(module, :__label_fields__, 0)
   end
 
   @doc "Решение по каждому полю — в порядке объявления `labels:`; у изменения — пусто."
   @spec labels(module()) :: [{atom(), label()}]
+
   def labels(module) when is_atom(module), do: module.__label_fields__()
 
   @doc """
@@ -590,6 +596,7 @@ defmodule Core.Labels.Fields do
   `old_value` / `new_value` со спекой значения `change:`.
   """
   @spec visible(module()) :: [{atom(), spec()}]
+
   def visible(module) when is_atom(module) do
     case change(module) do
       nil -> specs(module)
@@ -605,6 +612,7 @@ defmodule Core.Labels.Fields do
   подпись: варианты семейства по типу не известны; map'а с id в ключах — подпись поля (`label:`).
   """
   @spec paths(module()) :: [{path(), String.t()}]
+
   def paths(module) when is_atom(module) do
     labels = labels(module)
 

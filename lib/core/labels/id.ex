@@ -117,10 +117,12 @@ defmodule Core.Labels.ID do
 
   @doc false
   @spec declared?(module()) :: boolean()
+
   def declared?(module) when is_atom(module), do: Module.defines?(module, {:__label_id__, 0})
 
   @doc "Объявление вида id у Prim или `nil`, если Prim его не несёт."
   @spec find(module()) :: t() | nil
+
   def find(module) when is_atom(module) do
     if Core.Helper.Module.exports?(module, :__label_id__, 0),
       do: module.__label_id__()

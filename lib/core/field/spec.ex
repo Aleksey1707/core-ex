@@ -86,10 +86,12 @@ defmodule Core.Field.Spec do
 
   @doc false
   @spec kinds() :: [atom()]
+
   def kinds, do: @kinds
 
   @doc false
   @spec kinds(atom()) :: [atom()]
+
   def kinds(host) when is_atom(host), do: kinds!(host)
 
   @doc false
@@ -112,14 +114,17 @@ defmodule Core.Field.Spec do
 
   @doc false
   @spec value_module_kinds() :: [atom()]
+
   def value_module_kinds, do: @value_module_kinds
 
   @doc false
   @spec group_kinds() :: [atom()]
+
   def group_kinds, do: @group_kinds
 
   @doc false
   @spec kind_key!(keyword(), atom(), String.t()) :: {atom(), term()}
+
   def kind_key!(opts, host, where) when is_list(opts) and is_atom(host) and is_binary(where) do
     allowed = kinds!(host)
     opts = Keyword.delete(opts, :optional)
@@ -181,6 +186,7 @@ defmodule Core.Field.Spec do
 
   @doc false
   @spec struct_module!(module(), String.t()) :: :ok
+
   def struct_module!(mod, where) do
     FieldCheck.module!(mod, where)
 
@@ -192,6 +198,7 @@ defmodule Core.Field.Spec do
 
   @doc false
   @spec value_spec(module(), String.t()) :: spec()
+
   def value_spec(mod, where) when is_atom(mod) do
     FieldCheck.module!(mod, where)
 
@@ -204,6 +211,7 @@ defmodule Core.Field.Spec do
 
   @doc false
   @spec map_opts!(term(), String.t()) :: {keyword(), keyword()}
+
   def map_opts!(inner, where) when is_binary(where) do
     if not Keyword.keyword?(inner) or Enum.sort(Keyword.keys(inner)) != @map_keys,
       do: Helper.Opts.reject!(where, "map: ожидается [key: спека, value: спека], получено #{inspect(inner)}")
@@ -456,6 +464,7 @@ defmodule Core.Field.Spec do
   end
 
   @spec reject_key!(term(), String.t()) :: no_return()
+
   defp reject_key!(key_opts, where),
     do: Helper.Opts.reject!(where, "map: key: ожидается вид с wire-строкой, получено #{inspect(key_opts)}")
 
@@ -505,6 +514,7 @@ defmodule Core.Field.Spec do
   defp foreign_kind(keys, allowed), do: Enum.find(keys, &(&1 in @kinds and &1 not in allowed))
 
   @spec reject_foreign!(atom(), atom(), [atom()], String.t(), String.t()) :: no_return()
+
   defp reject_foreign!(kind, host, allowed, where, prefix) do
     Helper.Opts.reject!(
       where,

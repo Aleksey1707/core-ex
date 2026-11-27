@@ -24,6 +24,7 @@ defmodule Core.Helper.FieldCheck do
 
   @doc "Значения `type:`, общие для деклараций полей: скаляры и свободная map."
   @spec type_values() :: [atom()]
+
   def type_values, do: unquote(Keyword.keys(@type_checks))
 
   @doc "Проверить, что `value` — значение типа `type` из `type_values/0`; `:map` — map, но не struct."
@@ -49,6 +50,7 @@ defmodule Core.Helper.FieldCheck do
 
   @doc "Проверить, что `mod` — собранный Prim-модуль."
   @spec prim!(term(), String.t()) :: :ok
+
   def prim!(mod, where) do
     module!(mod, where)
 
@@ -60,6 +62,7 @@ defmodule Core.Helper.FieldCheck do
 
   @doc "Проверить, что `mod` — собранный модуль `Core.Enum`."
   @spec enum!(term(), String.t()) :: :ok
+
   def enum!(mod, where) do
     module!(mod, where)
 
@@ -71,6 +74,7 @@ defmodule Core.Helper.FieldCheck do
 
   @doc "Проверить, что в `values` нет повторов: имена полей, ключи, типы, wire-ключи декларации."
   @spec unique!([term()], String.t()) :: :ok
+
   def unique!(values, where) when is_list(values) do
     case values -- Enum.uniq(values) do
       [] -> :ok

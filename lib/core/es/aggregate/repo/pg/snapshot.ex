@@ -48,6 +48,7 @@ defmodule Core.Es.Aggregate.Repo.Pg.Snapshot do
   Неверная опция и ПДн-место не под `:aggregate_id` (в том числе вложенное) — `CompileError`.
   """
   @spec opts!(term(), %{optional(module()) => [Core.Es.Personal.Plan.entry()]}, String.t()) :: Settings.t()
+
   def opts!(opts, plan, label) when is_map(plan) and is_binary(label) do
     label = "#{label}: snapshot"
     Helper.Opts.validate!(opts, @required_keys, @optional_keys, label)
@@ -100,6 +101,7 @@ defmodule Core.Es.Aggregate.Repo.Pg.Snapshot do
   этих модулей меняет маркер без пересборки репозитория.
   """
   @spec marker(Config.t()) :: String.t()
+
   def marker(%Config{
         aggregate: aggregate,
         event_codec: event_codec,
@@ -144,6 +146,7 @@ defmodule Core.Es.Aggregate.Repo.Pg.Snapshot do
   `:destroyed` и `Logger.debug`: поток сворачивается целиком.
   """
   @spec fold(Config.t(), struct(), opened(), [Es.Event.t()]) :: {:ok, struct()} | :rejected | :destroyed
+
   def fold(cfg, %{id: id} = _initial, {version, opened}, events) when is_integer(version) and is_list(events) do
     case fold_snapshot(cfg.aggregate, id, {version, opened}, events) do
       {:ok, state} ->

@@ -62,6 +62,7 @@ defmodule Core.Mq.Dlq.Writer do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: GenServer.on_start()
+
   def start_link(opts) when is_list(opts) do
     GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
   end
@@ -69,6 +70,7 @@ defmodule Core.Mq.Dlq.Writer do
   @doc "Записать сообщение строкой DLQ."
   @impl true
   @spec put(t(), Message.t()) :: Result.unit()
+
   def put(server, %Message{} = message) do
     case put_many(server, [message]) do
       :ok -> :ok
@@ -79,6 +81,7 @@ defmodule Core.Mq.Dlq.Writer do
   @doc "Записать сообщения строками DLQ по порядку; первая ошибка останавливает запись."
   @impl true
   @spec put_many(t(), [Message.t()]) :: :ok | {:error, non_neg_integer(), Error.t()}
+
   def put_many(server, messages) when is_list(messages) do
     GenServer.call(server, {:put_many, messages}, @call_timeout)
   end
@@ -86,6 +89,7 @@ defmodule Core.Mq.Dlq.Writer do
   @doc false
   @impl true
   @spec init(keyword()) :: {:ok, %__MODULE__{}}
+
   def init(opts) do
     state = %__MODULE__{
       repo: Keyword.fetch!(opts, :repo),

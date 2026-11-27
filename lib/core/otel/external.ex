@@ -29,6 +29,7 @@ defmodule Core.Otel.External do
 
   @doc "Выполнить `fun` — вызов внешней системы — в span'е `<system> <operation>` внутри трейса вызывающего."
   @spec call(atom(), atom(), (-> result)) :: result when result: var
+
   def call(system, operation, fun) when is_atom(system) and is_atom(operation) and is_function(fun, 0) do
     system = Atom.to_string(system)
     operation = Atom.to_string(operation)
@@ -54,6 +55,7 @@ defmodule Core.Otel.External do
 
   @doc "Отметить исключение в вызове: исход `exception` и `Core.Otel.record_exception/3`."
   @spec raised(:error | :exit | :throw, term(), Exception.stacktrace()) :: :ok
+
   def raised(kind, reason, stacktrace) do
     :ok = put_outcome(:exception)
     Otel.record_exception(kind, reason, stacktrace)

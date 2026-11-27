@@ -162,6 +162,7 @@ defmodule Core.Labels.CompletenessCase do
 
   @doc false
   @spec modules!(atom()) :: [module()]
+
   def modules!(app) when is_atom(app) do
     case :application.get_key(app, :modules) do
       {:ok, modules} -> modules
@@ -173,6 +174,7 @@ defmodule Core.Labels.CompletenessCase do
 
   @doc false
   @spec check_found([module()]) :: Result.unit(:empty)
+
   def check_found(modules) when is_list(modules) do
     case Walk.declarations(modules).events do
       [] -> {:error, :empty}
@@ -182,6 +184,7 @@ defmodule Core.Labels.CompletenessCase do
 
   @doc false
   @spec check_titles([module()]) :: Result.unit(untitled())
+
   def check_titles(modules) when is_list(modules) do
     result(
       untitled:
@@ -195,6 +198,7 @@ defmodule Core.Labels.CompletenessCase do
 
   @doc false
   @spec check_authors([module()]) :: Result.unit(unnamed())
+
   def check_authors(modules) when is_list(modules) do
     unnamed =
       for event <- Walk.declarations(modules).events, by = event.__es_by__(), not user?(by), do: {event, :by, by}
@@ -204,6 +208,7 @@ defmodule Core.Labels.CompletenessCase do
 
   @doc false
   @spec check_fields([module()]) :: Result.unit(undecided())
+
   def check_fields(modules) when is_list(modules) do
     undecided =
       for {:struct, owner, field, module} <- Walk.declarations(modules).places,
@@ -215,6 +220,7 @@ defmodule Core.Labels.CompletenessCase do
 
   @doc false
   @spec check_values([module()]) :: Result.unit(unlabelled())
+
   def check_values(modules) when is_list(modules) do
     unlabelled =
       for {:enum, owner, field, module} <- Walk.declarations(modules).places,
@@ -226,6 +232,7 @@ defmodule Core.Labels.CompletenessCase do
 
   @doc false
   @spec check_ids([module()]) :: Result.unit(unkinded())
+
   def check_ids(modules) when is_list(modules) do
     unkinded =
       for {:prim, owner, field, module} <- Walk.declarations(modules).places,
@@ -237,6 +244,7 @@ defmodule Core.Labels.CompletenessCase do
 
   @doc false
   @spec check_variants([module()]) :: Result.unit(variants())
+
   def check_variants(modules) when is_list(modules) do
     places = Walk.declarations(modules).places
     reached = for {:family, _owner, _field, family} <- places, uniq: true, do: family

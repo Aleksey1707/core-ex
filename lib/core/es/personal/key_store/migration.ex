@@ -36,6 +36,7 @@ defmodule Core.Es.Personal.KeyStore.Migration do
 
   @doc "Создать таблицу ключей субъектов и её индекс."
   @spec up() :: :ok
+
   def up do
     create table(:es_subject_keys, primary_key: false) do
       add :id, :binary_id, primary_key: true
@@ -53,6 +54,7 @@ defmodule Core.Es.Personal.KeyStore.Migration do
 
   @doc "Удалить таблицу ключей субъектов; индекс уходит вместе с ней."
   @spec down() :: :ok
+
   def down do
     drop table(:es_subject_keys)
 

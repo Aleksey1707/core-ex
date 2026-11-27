@@ -13,13 +13,16 @@ defmodule Core.Outbox.Supervisor.Mark do
 
   @doc false
   @spec put([poller()]) :: :ok
+
   def put(pollers) when is_list(pollers), do: :persistent_term.put(__MODULE__, pollers)
 
   @doc false
   @spec pollers() :: [poller()]
+
   def pollers, do: :persistent_term.get(__MODULE__, [])
 
   @doc false
   @spec member?(atom()) :: boolean()
+
   def member?(name) when is_atom(name), do: List.keymember?(pollers(), name, 0)
 end

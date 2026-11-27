@@ -27,5 +27,6 @@ defmodule Core.EsFixture.Account.HolderKey do
   @doc "Ключ — значение владельца."
   @impl true
   @spec to_key(Account.Holder.t()) :: String.t()
+
   def to_key(%Account.Holder{} = holder), do: Account.Holder.value(holder)
 end

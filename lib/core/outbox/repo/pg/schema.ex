@@ -27,20 +27,17 @@ defmodule Core.Outbox.Repo.Pg.Schema do
 
     @doc false
     @impl true
-
     def cast(value) when is_list(value), do: {:ok, value}
     def cast(_), do: :error
 
     @doc false
     @impl true
-
     def load(value) when is_list(value), do: {:ok, value}
     def load(nil), do: {:ok, []}
     def load(_), do: :error
 
     @doc false
     @impl true
-
     def dump(value) when is_list(value), do: {:ok, value}
     def dump(_), do: :error
 
@@ -77,6 +74,7 @@ defmodule Core.Outbox.Repo.Pg.Schema do
 
   @doc "Changeset для insert/update."
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
+
   def changeset(%__MODULE__{} = schema, attrs) when is_map(attrs) do
     schema
     |> cast(attrs, @required ++ @optional)
@@ -85,6 +83,7 @@ defmodule Core.Outbox.Repo.Pg.Schema do
 
   @doc "Преобразовать строку БД в доменную запись."
   @spec to_entity(t()) :: Result.t(Record.t())
+
   def to_entity(%__MODULE__{} = row) do
     Config.codec().load(Record, %{
       id: row.id,
@@ -106,6 +105,7 @@ defmodule Core.Outbox.Repo.Pg.Schema do
 
   @doc "Распаковать доменную запись в map для changeset/insert."
   @spec to_model(Record.t()) :: Result.t(map())
+
   def to_model(%Record{} = record) do
     dumped = Config.codec().dump(record)
 

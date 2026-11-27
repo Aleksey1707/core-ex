@@ -20,10 +20,12 @@ defmodule Core.Es.Personal.Plan do
 
   @doc false
   @spec entries([Field.t()]) :: [entry()]
+
   def entries(fields) when is_list(fields), do: Field.personal_places(fields)
 
   @doc false
   @spec runtime_entries([Field.t()]) :: [entry()]
+
   def runtime_entries(fields) when is_list(fields), do: Field.personal_places(fields, [], key: :name)
 
   @doc false
@@ -44,17 +46,20 @@ defmodule Core.Es.Personal.Plan do
 
   @doc false
   @spec place?([entry()], value_path()) :: boolean()
+
   def place?(entries, path) when is_list(entries) and is_list(path),
     do: Enum.any?(entries, &(&1.path == path))
 
   @doc false
   @spec places_under?([entry()], value_path()) :: boolean()
+
   def places_under?(entries, path) when is_list(entries) and is_list(path),
     do: Enum.any?(entries, &List.starts_with?(&1.path, path))
 
   # Места одного поля: путь от значения поля — без первого шага (wire-ключа объявления).
   @doc false
   @spec under([entry()], atom()) :: [entry()]
+
   def under(entries, step) when is_list(entries) and is_atom(step) do
     for %{path: [^step | rest]} = entry <- entries, do: %{entry | path: rest}
   end
@@ -65,10 +70,12 @@ defmodule Core.Es.Personal.Plan do
   # пусто. Один обход декларации `Core.Field.personal_places/3`, не второй.
   @doc false
   @spec places(module()) :: [entry()]
+
   def places(payload) when is_atom(payload), do: payload_places(payload, :wire)
 
   @doc false
   @spec runtime_places(module()) :: [entry()]
+
   def runtime_places(payload) when is_atom(payload), do: payload_places(payload, :name)
 
   # Маркеры ПДн-значений по плану на dumped wire-карте нагрузки: открытое значение места
@@ -76,6 +83,7 @@ defmodule Core.Es.Personal.Plan do
   # `nil`, готовый маркер (уничтоженное значение верхнеуровневого поля) не перезаписывается.
   @doc false
   @spec mark!(map(), [entry()], String.t() | nil) :: map()
+
   def mark!(payload, entries, aggregate_id)
       when is_map(payload) and is_list(entries) and (is_binary(aggregate_id) or is_nil(aggregate_id)) do
     Enum.reduce(entries, payload, &mark_entry(&2, &1, payload, aggregate_id))
@@ -320,6 +328,7 @@ defmodule Core.Es.Personal.Plan do
   `:invalid_value` (`ns: :codec`). `entries` — места от значения поля (`under/2`).
   """
   @spec load(term(), [entry()], module(), atom()) :: Core.Result.t()
+
   def load(value, entries, type, field) when is_list(entries) and is_atom(type) and is_atom(field) do
     loaded = Enum.reduce(entries, value, &destroyed(&2, &1.path))
 
@@ -396,6 +405,7 @@ defmodule Core.Es.Personal.Plan do
   законно (верхнеуровневое поле с `subject:` уходит маркером).
   """
   @spec assert_writable!(term(), [entry()], keyword()) :: :ok
+
   def assert_writable!(values, entries, options \\ []) when is_list(entries) do
     aggregate_id = Keyword.get(options, :aggregate_id, :unknown)
     allow = Keyword.get(options, :allow, [])

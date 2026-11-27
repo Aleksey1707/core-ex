@@ -55,6 +55,7 @@ defmodule Core.Repo.Pg.Schema do
 
   @doc false
   @spec after_compile!(Macro.Env.t(), binary()) :: :ok
+
   def after_compile!(env, _bytecode) do
     mod = env.module
 

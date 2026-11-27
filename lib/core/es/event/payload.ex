@@ -120,6 +120,7 @@ defmodule Core.Es.Event.Payload do
   # разметки ушло бы в неизменяемую историю открытым (ADR-0073).
   @doc false
   @spec fields!(term()) :: [Core.Field.t()]
+
   def fields!(spec) do
     where = "#{@label}: fields"
     fields = Core.Field.declare!(spec, :payload, where)
@@ -136,6 +137,7 @@ defmodule Core.Es.Event.Payload do
   (`new/1` у `Core.View`) роль не объявляют: их wire задаёт плагин типа.
   """
   @spec wire_payload?(module()) :: boolean()
+
   def wire_payload?(module) when is_atom(module), do: payload_role(module) == :fields
 
   # ---
@@ -181,6 +183,7 @@ defmodule Core.Es.Event.Payload do
   # `use Core.Prim.UUID`.
   @doc false
   @spec uuid_prim?(module()) :: boolean()
+
   def uuid_prim?(mod) when is_atom(mod), do: Prim.prim?(mod) and uuid_leaf?(Prim.leaf(mod))
 
   # ---
@@ -195,6 +198,7 @@ defmodule Core.Es.Event.Payload do
   и непустого ПДн-значения при `nil` в поле-субъекте.
   """
   @spec new_guard([Core.Field.t()]) :: Macro.t()
+
   def new_guard(fields) do
     plan = Plan.entries(fields)
     destroyed = destroyed_guards(fields, plan)
@@ -244,6 +248,7 @@ defmodule Core.Es.Event.Payload do
   одного поля.
   """
   @spec dump_args(module(), module(), [Core.Field.t()]) :: [Macro.t()]
+
   def dump_args(event, type, fields) do
     pairs = Enum.map(fields, &dump_pattern/1)
     struct = quote(generated: true, do: %unquote(type){unquote_splicing(pairs)})
@@ -267,6 +272,7 @@ defmodule Core.Es.Event.Payload do
   непустое ПДн-значение при `nil` в поле-субъекте — тоже.
   """
   @spec dump_guard([Core.Field.t()]) :: Macro.t()
+
   def dump_guard(fields) do
     plan = Plan.entries(fields)
     guards = Enum.flat_map(fields, &dump_field_guard(&1, plan)) ++ subject_guards(fields) ++ aggregate_guards(fields)
@@ -281,6 +287,7 @@ defmodule Core.Es.Event.Payload do
   уничтоженного значения: писатель wire падает на нём, а не пишет открытый текст.
   """
   @spec dump_body([Core.Field.t()]) :: Macro.t()
+
   def dump_body(fields) do
     pairs =
       Enum.map(fields, fn %Core.Field{name: name, spec: spec, optional?: optional?, wire: wire, subject: subject} ->
@@ -428,6 +435,7 @@ defmodule Core.Es.Event.Payload do
     полям (`detail: %{field:, index:}` / `%{field:, key:}`) остаётся.
   """
   @spec load_body(module(), [Core.Field.t()]) :: Macro.t()
+
   def load_body(type, fields) do
     plan = Plan.entries(fields)
     steps = Enum.map(fields, &load_step(type, &1, plan))

@@ -70,6 +70,7 @@ defmodule Core.EsFixture.Itinerary.Projection do
   @doc "Очистить read-модель."
   @impl true
   @spec clear() :: :ok
+
   def clear do
     {_count, nil} = Config.dao().delete_all(Step)
     :ok

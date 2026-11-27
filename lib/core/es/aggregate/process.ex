@@ -438,18 +438,21 @@ defmodule Core.Es.Aggregate.Process do
 
   @doc false
   @spec child_spec(module(), cfg(), keyword()) :: Supervisor.child_spec()
+
   def child_spec(process, cfg, opts) when is_atom(process) and is_list(opts),
     do: %{id: process, start: {__MODULE__, :start_link, [process, cfg, opts]}, type: :supervisor}
 
   @opts_schema @start_opts_schema
   @doc false
   @spec start_link(module(), cfg(), keyword()) :: Supervisor.on_start()
+
   def start_link(process, cfg, opts) when is_atom(process) and is_list(opts),
     do: start(process, cfg, options!(cfg, opts, "#{inspect(__MODULE__)}.start_link/3"))
 
   @opts_schema @start_opts_schema
   @doc false
   @spec watch_list(module(), cfg(), keyword()) :: [watch_item()]
+
   def watch_list(process, cfg, opts) when is_atom(process) and is_list(opts) do
     case options!(cfg, opts, "#{inspect(__MODULE__)}.watch_list/3") do
       %{enabled: false} -> []
@@ -459,6 +462,7 @@ defmodule Core.Es.Aggregate.Process do
 
   @doc false
   @spec mark(module()) :: options() | nil
+
   def mark(process) when is_atom(process), do: :persistent_term.get(mark_key(process), nil)
 
   # ---

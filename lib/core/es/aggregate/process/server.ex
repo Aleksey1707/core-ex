@@ -149,6 +149,7 @@ defmodule Core.Es.Aggregate.Process.Server do
   дописывает под `trap_exit`.
   """
   @spec child_spec(args()) :: Supervisor.child_spec()
+
   def child_spec(%{cfg: _cfg, id: _id} = args) do
     %{
       id: __MODULE__,
@@ -160,12 +161,14 @@ defmodule Core.Es.Aggregate.Process.Server do
 
   @doc "Запустить процесс агрегата под ключом id в `Registry` дерева."
   @spec start_link(args()) :: GenServer.on_start()
+
   def start_link(%{cfg: cfg, id: id} = args),
     do: GenServer.start_link(__MODULE__, args, name: {:via, Registry, {cfg.registry, id}})
 
   @doc false
   @impl true
   @spec init(args()) :: {:ok, t(), timeout()}
+
   def init(args) do
     # Команда идёт целиком в одном `handle_call/3`: без trap_exit остановка супервизором убила бы
     # процесс посреди транзакции, и вызывающий получил бы exit вместо исхода команды.

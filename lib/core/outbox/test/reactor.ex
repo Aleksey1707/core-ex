@@ -35,6 +35,7 @@ defmodule Core.Outbox.Test.Reactor do
   до #{@shutdown_ms} мс.
   """
   @spec child_spec(keyword()) :: Supervisor.child_spec()
+
   def child_spec(opts) when is_list(opts) do
     %{
       id: __MODULE__,
@@ -67,6 +68,7 @@ defmodule Core.Outbox.Test.Reactor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: GenServer.on_start()
+
   def start_link(opts) when is_list(opts) do
     :ok = Outbox.Test.check_subscribers!(Keyword.fetch!(opts, :subscribers), @start_label)
     GenServer.start_link(__MODULE__, opts)
@@ -75,6 +77,7 @@ defmodule Core.Outbox.Test.Reactor do
   @doc false
   @impl true
   @spec init(keyword()) :: {:ok, %{subscribers: [keyword()], owner: pid(), crash: String.t() | nil}}
+
   def init(opts) do
     # Остановка ждёт конца прохода: убитый посреди запроса реактор рвёт соединение sandbox теста.
     Process.flag(:trap_exit, true)
@@ -87,7 +90,6 @@ defmodule Core.Outbox.Test.Reactor do
 
   @doc false
   @impl true
-
   def handle_info(:tick, state) do
     case safe_drain(state.subscribers) do
       :ok ->
@@ -103,7 +105,6 @@ defmodule Core.Outbox.Test.Reactor do
 
   @doc false
   @impl true
-
   def handle_call(:report, _from, %{crash: nil} = state),
     do: {:reply, {:ok, Outbox.Test.report(state.subscribers)}, state}
 

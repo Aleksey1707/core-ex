@@ -21,6 +21,7 @@ if Code.ensure_loaded?(RabbitMQStream.Connection) do
     молча отбрасывает по дедупликации. Зовём библиотечную функцию напрямую.
     """
     @spec producer_sequence(String.t(), String.t()) :: Result.t(non_neg_integer(), term())
+
     def producer_sequence(stream_name, producer_reference)
         when is_binary(stream_name) and is_binary(producer_reference) do
       RabbitMQStream.Connection.query_producer_sequence(

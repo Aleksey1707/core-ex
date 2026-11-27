@@ -74,6 +74,7 @@ defmodule Core.Otel do
   Вне span'а (в том числе когда SDK не подключён) carrier возвращается как есть.
   """
   @spec inject(carrier()) :: carrier()
+
   def inject(carrier) when is_map(carrier) do
     injector = :opentelemetry.get_text_map_injector()
     fields = :otel_propagator_text_map.fields(injector)
@@ -92,6 +93,7 @@ defmodule Core.Otel do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec span(String.t(), (-> result), keyword()) :: result when result: var
+
   def span(name, fun, opts \\ []) when is_binary(name) and is_function(fun, 0) and is_list(opts) do
     :otel_tracer.with_span(tracer(opts), name, start_opts(opts), fn _span -> fun.() end)
   end
@@ -103,6 +105,7 @@ defmodule Core.Otel do
   Прежний контекст возвращается процессу по выходе. Опции — как у `span/3`, проверяет она.
   """
   @spec root_span(String.t(), (-> result), keyword()) :: result when result: var
+
   def root_span(name, fun, opts \\ []) when is_binary(name) and is_function(fun, 0) and is_list(opts),
     do: with_ctx(:otel_ctx.new(), fn -> span(name, fun, opts) end)
 
@@ -140,10 +143,12 @@ defmodule Core.Otel do
   закрытого span'а передаётся следующему звену опцией `links:`.
   """
   @spec current_span() :: span_ctx() | :undefined
+
   def current_span, do: :otel_tracer.current_span_ctx()
 
   @doc "Добавить событие к текущему span'у — момент внутри span'а без своей длительности."
   @spec add_event(String.t(), attributes()) :: :ok
+
   def add_event(name, attributes) when is_binary(name) and is_map(attributes) do
     _recorded? = :otel_span.add_event(:otel_tracer.current_span_ctx(), name, attributes)
     :ok
@@ -151,6 +156,7 @@ defmodule Core.Otel do
 
   @doc "Добавить атрибуты к текущему span'у — то, что известно не на старте."
   @spec set_attributes(attributes()) :: :ok
+
   def set_attributes(attributes) when is_map(attributes) do
     _ = :otel_span.set_attributes(current_span(), attributes)
     :ok
@@ -164,6 +170,7 @@ defmodule Core.Otel do
   атрибутом причина не дублируется.
   """
   @spec record_error(Error.t()) :: :ok
+
   def record_error(%Error{} = error) do
     span = current_span()
 
@@ -185,6 +192,7 @@ defmodule Core.Otel do
   коллектор целиком.
   """
   @spec record_exception(:error | :exit | :throw, term(), Exception.stacktrace()) :: :ok
+
   def record_exception(kind, reason, stacktrace) when kind in ~w(error exit throw)a,
     do: record_failure(exception_type(kind, reason, stacktrace))
 
@@ -195,6 +203,7 @@ defmodule Core.Otel do
   него нет, а `error.type` — из закрытого множества словаря.
   """
   @spec record_failure(String.t()) :: :ok
+
   def record_failure(type) when is_binary(type) do
     span = current_span()
 
@@ -205,10 +214,12 @@ defmodule Core.Otel do
 
   @doc "Контекст трейса текущего процесса — для явной передачи в порождённый."
   @spec ctx() :: ctx()
+
   def ctx, do: :otel_ctx.get_current()
 
   @doc "Выполнить `fun` в переданном контексте, вернув процессу прежний."
   @spec with_ctx(ctx(), (-> result)) :: result when result: var
+
   def with_ctx(ctx, fun) when is_function(fun, 0) do
     token = :otel_ctx.attach(ctx)
 

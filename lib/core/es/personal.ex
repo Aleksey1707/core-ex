@@ -46,6 +46,7 @@ defmodule Core.Es.Personal do
   Процессы агрегатов, снапшоты, резервы, read-модель и третьих лиц операция не трогает.
   """
   @spec destroy_key(struct(), struct(), Context.t()) :: Result.unit()
+
   def destroy_key(subject_id, by, %Context{} = context) when is_prim(subject_id) and is_prim(by) do
     with {:ok, at} <- Es.Event.At.now(),
          {:ok, event} <- key_destroyed(subject_id, by, at),
@@ -54,6 +55,7 @@ defmodule Core.Es.Personal do
 
   @doc false
   @spec key_destroyed(struct(), struct(), Es.Event.At.t()) :: Result.t(Event.KeyDestroyed.t())
+
   def key_destroyed(subject_id, by, %Es.Event.At{} = at) when is_prim(subject_id) and is_prim(by) do
     with {:ok, subject} <- SubjectID.new(Prim.unwrap(subject_id)),
          {:ok, actor} <- ActorID.new(Prim.unwrap(by)),

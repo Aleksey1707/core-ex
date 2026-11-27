@@ -367,6 +367,7 @@ defmodule Core.Web.Event do
       @doc "OpenAPI-схема события страницы событий."
       @impl true
       @spec schema() :: OpenApiSpex.Schema.t()
+
       def schema, do: @web_event_schema
     end
   end
@@ -385,6 +386,7 @@ defmodule Core.Web.Event do
         @doc "OpenAPI-схема сведения события: `oneOf` по видам, дискриминатор `kind`."
         @impl true
         @spec schema() :: OpenApiSpex.Schema.t()
+
         def schema, do: @web_event_schema
       end
     end
@@ -402,6 +404,7 @@ defmodule Core.Web.Event do
         @doc unquote("OpenAPI-схема сведения вида `#{kind}`.")
         @impl true
         @spec schema() :: OpenApiSpex.Schema.t()
+
         def schema, do: @web_event_schema
       end
     end
@@ -411,6 +414,7 @@ defmodule Core.Web.Event do
 
   @doc false
   @spec to_wire(struct(), Core.Labels.Refs.t(), module(), user_dump() | nil, boolean()) :: t() | labelled()
+
   def to_wire(%mod{by: by} = event, refs, codec, user_dump, labels?)
       when is_map(refs) and is_atom(codec) and is_boolean(labels?) do
     fields = Es.Event.Codec.to_fields(event_wire(mod, event, codec))

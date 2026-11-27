@@ -292,9 +292,7 @@ defmodule LayoutLint do
     |> Enum.chunk_every(2, 1, :discard)
     |> Enum.flat_map(fn [left, right] ->
       if only_blanks?(code, left.end_line + 1, right.line - 1) do
-        message =
-          "пустая строка внутри блока атрибутов: она допустима только после последнего атрибута"
-
+        message = "пустая строка внутри блока атрибутов — #{block_ref()}"
         [err(path, right.line, message)]
       else
         []
@@ -385,8 +383,7 @@ defmodule LayoutLint do
   end
 
   # Блок описания функции: `@doc` → `@deprecated` → `@since` → `@impl` → `@spec`.
-  # Пустая строка после последнего атрибута — только при многострочной `@spec` или более
-  # одной исходной клаузе.
+  # Между `@spec` и первой клаузой — ровно одна пустая строка; блок без `@spec` прилипает к клаузе.
   defp check_description(%{defs: []}, _code, _path), do: []
 
   defp check_description(unit, code, path) do
@@ -394,10 +391,10 @@ defmodule LayoutLint do
 
     unit.defs
     |> functions()
-    |> Enum.flat_map(fn [first | _] = clauses ->
+    |> Enum.flat_map(fn [first | _] ->
       first.line
       |> described_block(code, unit.module.line, ranges)
-      |> block_errors(first.line, length(clauses), path)
+      |> block_errors(first.line, code, path)
     end)
   end
 
@@ -407,18 +404,9 @@ defmodule LayoutLint do
   end
 
   # Вверх от `def` через пустые строки, комментарии и атрибуты блока до первой строки
-  # чужого уровня. Пустые строки считаются только до первого атрибута: они и есть разрыв
-  # между блоком и клаузами. `attached` — только те, что примыкают к `def` без комментария
-  # между: комментарий относится к телу функции, и пустая строка над ним не делает `def`
-  # оторванным от блока.
+  # чужого уровня. Список атрибутов — сверху вниз.
   defp described_block(def_line, code, module_line, ranges) do
-    scan_block(code, def_line - 1, module_line, ranges, %{
-      attrs: [],
-      blanks: 0,
-      attached: 0,
-      locked?: false,
-      commented?: false
-    })
+    scan_block(code, def_line - 1, module_line, ranges, [])
   end
 
   defp scan_block(_code, no, module_line, _ranges, acc) when no < module_line, do: acc
@@ -428,35 +416,31 @@ defmodule LayoutLint do
 
     cond do
       attr = Map.get(ranges, no) ->
-        scan_block(code, attr.line - 1, module_line, ranges, %{
-          acc
-          | attrs: [attr | acc.attrs],
-            locked?: true
-        })
+        scan_block(code, attr.line - 1, module_line, ranges, [attr | acc])
 
       String.trim(line) == "" ->
-        acc = if acc.locked?, do: acc, else: count_blank(acc)
         scan_block(code, no - 1, module_line, ranges, acc)
 
       Regex.match?(@candidate, line) ->
         acc
 
       String.starts_with?(String.trim_leading(line), "#") ->
-        scan_block(code, no - 1, module_line, ranges, %{acc | commented?: true})
+        scan_block(code, no - 1, module_line, ranges, acc)
 
       true ->
         acc
     end
   end
 
-  defp count_blank(%{commented?: true} = acc), do: %{acc | blanks: acc.blanks + 1}
+  defp block_errors([], _def_line, _code, _path), do: []
 
-  defp count_blank(acc), do: %{acc | blanks: acc.blanks + 1, attached: acc.attached + 1}
-
-  defp block_errors(%{attrs: []}, _def_line, _clauses, _path), do: []
-
-  defp block_errors(%{attrs: attrs, blanks: blanks, attached: attached}, def_line, clauses, path) do
-    order_errors(attrs, path) ++ blank_errors(attrs, blanks, attached, def_line, clauses, path)
+  # При нарушенном порядке `@spec` — не последний атрибут, и правило пустой строки противоречит
+  # правилу «внутри блока пустых строк нет»; сообщается только порядок.
+  defp block_errors(attrs, def_line, code, path) do
+    case order_errors(attrs, path) do
+      [] -> blank_errors(attrs, def_line, code, path)
+      errors -> errors
+    end
   end
 
   defp order_errors(attrs, path) do
@@ -475,43 +459,39 @@ defmodule LayoutLint do
     end)
   end
 
-  defp blank_errors(attrs, blanks, attached, def_line, clauses, path) do
-    spec = Enum.find(attrs, &(&1.kind == :spec))
-    multiline? = spec != nil and spec.end_line > spec.line
-    reason = blank_reason(multiline?, clauses)
+  # Ожидание — 1 при `@spec` в блоке, иначе 0. Считаются ведущие пустые строки сразу после
+  # последнего атрибута: комментарий обрывает их так же, как клауза.
+  defp blank_errors(attrs, def_line, code, path) do
+    expected = if Enum.any?(attrs, &(&1.kind == :spec)), do: 1, else: 0
+    blanks = leading_blanks(code, List.last(attrs).end_line + 1)
 
-    if multiline? or clauses > 1,
-      do: spaced_blank_errors(blanks, def_line, reason, path),
-      else: tight_blank_errors(attached, def_line, reason, path)
-  end
-
-  defp spaced_blank_errors(blanks, def_line, reason, path) do
     cond do
-      blanks == 0 ->
-        [err(path, def_line, "нет пустой строки после блока описания: #{reason} — #{block_ref()}")]
+      blanks == expected ->
+        []
 
-      blanks > 1 ->
-        message = "пустых строк после блока описания #{blanks}, ожидается 1: #{reason} — #{block_ref()}"
+      expected == 1 and blanks == 0 ->
+        [err(path, def_line, "нет пустой строки после `@spec`: между `@spec` и клаузами — ровно одна — #{block_ref()}")]
+
+      expected == 1 ->
+        message = "пустых строк после `@spec` #{blanks}, ожидается 1 — #{block_ref()}"
         [err(path, def_line, message)]
 
       true ->
-        []
+        [
+          err(
+            path,
+            def_line,
+            "лишняя пустая строка после блока описания: без `@spec` клауза прилипает к блоку — #{block_ref()}"
+          )
+        ]
     end
   end
 
-  defp tight_blank_errors(attached, _def_line, _reason, _path) when attached == 0, do: []
-
-  defp tight_blank_errors(_attached, def_line, reason, path) do
-    [err(path, def_line, "лишняя пустая строка после блока описания: #{reason} — #{block_ref()}")]
-  end
-
-  defp blank_reason(multiline?, clauses) do
-    case {multiline?, clauses > 1} do
-      {true, true} -> "многострочная `@spec` и больше одной клаузы"
-      {true, false} -> "`@spec` многострочная"
-      {false, true} -> "у функции больше одной клаузы"
-      {false, false} -> "однострочная `@spec` и одна клауза"
-    end
+  defp leading_blanks(code, from) do
+    from
+    |> Stream.iterate(&(&1 + 1))
+    |> Enum.take_while(&(Map.has_key?(code, &1) and String.trim(Map.get(code, &1)) == ""))
+    |> length()
   end
 
   defp block_ref, do: "#{rules()}, «Порядок блока»"

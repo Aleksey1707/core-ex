@@ -21,6 +21,7 @@ defmodule Core.External.PromEx do
   @doc false
   @impl true
   @spec event_metrics(keyword()) :: [Event.t()]
+
   def event_metrics(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app)
     metric_prefix = Keyword.get(opts, :metric_prefix, PromEx.metric_prefix(otp_app, :external))

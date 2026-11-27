@@ -57,14 +57,17 @@ defmodule Core.Repo do
 
   @doc false
   @spec known_methods() :: [atom()]
+
   def known_methods, do: @known_methods
 
   @doc false
   @spec read_methods() :: [atom()]
+
   def read_methods, do: @read_methods
 
   @doc false
   @spec write_methods() :: [atom()]
+
   def write_methods, do: @write_methods
 
   @doc false

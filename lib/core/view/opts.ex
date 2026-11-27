@@ -27,6 +27,7 @@ defmodule Core.View.Opts do
 
   @doc false
   @spec forms!(term()) :: [{atom(), [field()]}]
+
   def forms!(forms) do
     if not Keyword.keyword?(forms),
       do: Helper.Opts.reject!("#{@label}: forms", "ожидается keyword-список форм, получено #{inspect(forms)}")
@@ -39,6 +40,7 @@ defmodule Core.View.Opts do
 
   @doc false
   @spec fields!(term(), [atom()], String.t()) :: [field()]
+
   def fields!(fields, form_names, label \\ "fields") do
     if not Keyword.keyword?(fields) or fields == [] do
       Helper.Opts.reject!("#{@label}: #{label}", "ожидается непустой keyword-список полей, получено #{inspect(fields)}")
@@ -51,6 +53,7 @@ defmodule Core.View.Opts do
 
   @doc false
   @spec used_forms([field()]) :: MapSet.t(atom())
+
   def used_forms(fields) do
     Enum.reduce(fields, MapSet.new(), fn %ViewField{spec: spec}, acc ->
       collect_forms(spec, acc)

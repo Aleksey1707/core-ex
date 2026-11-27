@@ -24,10 +24,12 @@ defmodule Core.Web.Response do
 
   @doc "Успешный ответ без данных: `data` — пустой объект."
   @spec success() :: success()
+
   def success, do: success(%{})
 
   @doc "Успешный ответ с данными."
   @spec success(term()) :: success()
+
   def success(data), do: %{status: "ok", data: data}
 
   @doc """
@@ -43,11 +45,13 @@ defmodule Core.Web.Response do
 
   @doc "Ответ с ошибкой: код, текст для человека и пустой `data`."
   @spec error(atom(), String.t()) :: error()
+
   def error(code, message) when is_atom(code) and not is_boolean(code) and not is_nil(code) and is_binary(message),
     do: error(code, message, %{})
 
   @doc "Ответ с ошибкой и данными (состав множества ошибок — `%{errors: [...]}`)."
   @spec error(atom(), String.t(), map()) :: error()
+
   def error(code, message, data)
       when is_atom(code) and not is_boolean(code) and not is_nil(code) and is_binary(message) and is_map(data),
       do: %{status: "error", data: data, code: Atom.to_string(code), message: message}
@@ -60,6 +64,7 @@ defmodule Core.Web.Response do
   Пустой `message` у доменной ошибки не соберёт `Core.Error.domain/2`.
   """
   @spec error(Error.t()) :: error()
+
   def error(%Error{kind: :domain, message: message} = error),
     do: %{status: "error", data: data(error), code: code(error), message: message}
 

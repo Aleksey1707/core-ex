@@ -17,6 +17,7 @@ defmodule Core.Es.Store.Rows do
 
   @doc "Строки `es_events` из `{type, aggregate_id, version, tag, payload}`."
   @spec rows([{String.t(), binary(), pos_integer(), String.t(), term()}]) :: [Schema.t()]
+
   def rows(entries) do
     for {type, aggregate_id, version, tag, payload} <- entries do
       %Schema{
@@ -33,9 +34,11 @@ defmodule Core.Es.Store.Rows do
   end
 
   @spec writes_snapshots?() :: boolean()
+
   def writes_snapshots?, do: false
 
   @spec fetch(Config.t(), Plan.t(), keyword()) :: [Engine.entry()]
+
   def fetch(cfg, %Plan{streams: streams}, opts) do
     rows = Keyword.fetch!(opts, :rows)
     snapshots = Keyword.get(opts, :snapshots, [])

@@ -24,6 +24,7 @@ defmodule Core.EsFixture.Account.RacyRepo.Pg do
 
   @doc "Поставить гонку: перед следующими `count` `append` счёта `id` — конкурирующее событие."
   @spec race(Account.ID.t(), pos_integer()) :: :ok
+
   def race(%Account.ID{} = id, count) when is_integer(count) and count > 0 do
     if :ets.whereis(@table) == :undefined,
       do: :ets.new(@table, [:named_table, :public])
@@ -75,11 +76,13 @@ defmodule Core.EsFixture.Account.RacyRepo.Pg do
 
   @doc false
   @spec __es_read_cfg__() :: Core.Es.Aggregate.Repo.Pg.Config.t()
+
   defdelegate __es_read_cfg__(), to: Account.Repo.Pg
 
   @doc "Записать события; перед поставленной гонкой — конкурирующее событие."
   @impl true
   @spec append([Es.Event.t()], Context.t(), keyword()) :: Result.unit()
+
   def append(events, %Context{} = context, opts \\ []) when is_list(events) and is_list(opts) do
     :ok = compete(events, context)
     Account.Repo.Pg.append(events, context, opts)

@@ -36,6 +36,7 @@ defmodule Core.Es.Projection.Batch do
 
   @doc "Прогнать пачку проекции `projection` по её объявлению `declaration`."
   @spec run(module(), Projection.t(), pos_integer()) :: result()
+
   def run(projection, %{dao: dao} = declaration, batch_size)
       when is_atom(projection) and is_integer(batch_size) and batch_size > 0 do
     ensure_outside_transaction!(dao.in_transaction?(), declaration)

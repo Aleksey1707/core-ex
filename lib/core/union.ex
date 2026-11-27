@@ -92,6 +92,7 @@ defmodule Core.Union do
 
   @doc "Варианты семейства в порядке объявления; пустой список — модуль не объявлен через `use Core.Union`."
   @spec variants(module()) :: [Variant.t()]
+
   def variants(family) when is_atom(family) do
     if Helper.Module.exports?(family, :__core_variants__, 0),
       do: family.__core_variants__(),
@@ -100,6 +101,7 @@ defmodule Core.Union do
 
   @doc "Множество wire-тегов семейства по его вариантам."
   @spec types([Variant.t()]) :: MapSet.t(String.t())
+
   def types(variants) when is_list(variants) do
     MapSet.new(variants, fn %Variant{place: place} -> Variants.place_type(place) end)
   end

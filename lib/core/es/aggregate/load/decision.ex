@@ -31,6 +31,7 @@ defmodule Core.Es.Aggregate.Load.Decision do
   @doc false
   # Хвост потока после `state.version` и сверка `version` с головой.
   @spec tail(Config.t(), struct(), Version.expected(), keyword()) :: Result.t(struct())
+
   def tail(cfg, state, version, opts) do
     spec = Engine.spec(:refresh, [stream(state, version, false)], opts)
 

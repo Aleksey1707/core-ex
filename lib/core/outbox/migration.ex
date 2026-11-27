@@ -28,6 +28,7 @@ defmodule Core.Outbox.Migration do
 
   @doc "Создать таблицу очереди и её индексы."
   @spec up() :: :ok
+
   def up do
     create table(:outbox, primary_key: false) do
       add :id, :binary_id, primary_key: true
@@ -84,6 +85,7 @@ defmodule Core.Outbox.Migration do
 
   @doc "Удалить таблицу очереди; индексы уходят вместе с ней."
   @spec down() :: :ok
+
   def down do
     drop table(:outbox)
 

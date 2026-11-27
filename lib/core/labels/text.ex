@@ -62,16 +62,19 @@ defmodule Core.Labels.Text do
 
   @doc false
   @spec with!(term()) :: (struct() -> String.t())
+
   def with!(fun), do: Check.capture!(fun, 1, "#{@label}: with")
 
   # ===== интроспекция =====
 
   @doc false
   @spec declared?(module()) :: boolean()
+
   def declared?(module) when is_atom(module), do: Module.defines?(module, {:__label_text__, 0})
 
   @doc "Функция текста Prim или `nil`, если Prim её не объявляет."
   @spec find(module()) :: (struct() -> String.t()) | nil
+
   def find(module) when is_atom(module) do
     if Core.Helper.Module.exports?(module, :__label_text__, 0),
       do: module.__label_text__()

@@ -36,14 +36,17 @@ defmodule Core.Field.Meta do
 
   @doc false
   @spec registry() :: [module()]
+
   def registry, do: @handlers
 
   @doc false
   @spec keys() :: [atom()]
+
   def keys, do: Enum.map(@handlers, & &1.key())
 
   @doc false
   @spec fetch!(atom()) :: module()
+
   def fetch!(key) when is_atom(key) do
     Enum.find(@handlers, &(&1.key() == key)) ||
       raise ArgumentError, "нет обработчика метаданных поля #{inspect(key)}"
@@ -51,12 +54,14 @@ defmodule Core.Field.Meta do
 
   @doc false
   @spec allowed?(atom(), atom()) :: boolean()
+
   def allowed?(key, role) when is_atom(key) and is_atom(role), do: role in fetch!(key).roles()
 
   # ===== сборка поля =====
 
   @doc false
   @spec normalize!(map(), ctx()) :: map()
+
   def normalize!(field, ctx) when is_map(field) do
     Enum.reduce(@handlers, field, fn handler, ir ->
       slot = Map.fetch!(@field_keys, handler.key())
@@ -69,6 +74,7 @@ defmodule Core.Field.Meta do
 
   @doc false
   @spec read_type(map(), ctx()) :: :none | {:union, Macro.t()}
+
   def read_type(field, ctx) do
     case extras(@handlers, :read_extra, field, ctx) do
       [] -> :none
@@ -79,6 +85,7 @@ defmodule Core.Field.Meta do
 
   @doc false
   @spec write_reject?(map(), ctx()) :: String.t() | nil
+
   def write_reject?(field, ctx) do
     Enum.find_value(@handlers, fn handler ->
       case handler.write_reject(field, ctx) do
@@ -90,20 +97,24 @@ defmodule Core.Field.Meta do
 
   @doc false
   @spec plan([atom()], map(), ctx()) :: [map()]
+
   def plan(path, field, ctx), do: Enum.flat_map(@handlers, & &1.plan_extra(path, field, ctx))
 
   @doc false
   @spec personal?(map(), ctx()) :: boolean()
+
   def personal?(field, ctx), do: Core.Field.Meta.Personal.place?(field, ctx)
 
   @doc false
   @spec inspect_hidden([map()], ctx()) :: [atom()]
+
   def inspect_hidden(fields, ctx) do
     for %{name: name} = field <- fields, inspect_policy(field, ctx) == :hide_all, do: name
   end
 
   @doc false
   @spec inspect_policy(map(), ctx()) :: :keep | :hide_value | :hide_all
+
   def inspect_policy(field, ctx) do
     @handlers
     |> Enum.map(& &1.inspect_policy(field, ctx))

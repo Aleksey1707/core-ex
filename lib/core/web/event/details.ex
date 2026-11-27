@@ -60,6 +60,7 @@ defmodule Core.Web.Event.Details do
 
   @doc false
   @spec name!(Labels.Refs.t(), term(), String.t()) :: String.t() | nil
+
   def name!(refs, id, what) when is_map(refs) and is_binary(what) do
     case refs do
       %{^id => name} ->

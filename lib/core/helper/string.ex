@@ -7,6 +7,7 @@ defmodule Core.Helper.String do
 
   @doc "Первая непустая строка текста (после trim)."
   @spec first_line(String.t()) :: String.t()
+
   def first_line(text) when is_binary(text) do
     text
     |> String.trim()

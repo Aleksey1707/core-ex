@@ -316,6 +316,7 @@ defmodule Core.Struct do
 
   @doc false
   @spec inspect_struct(struct(), map(), Inspect.Opts.t()) :: term()
+
   def inspect_struct(%module{} = struct, places, opts) when is_map(places) do
     values =
       Enum.reduce(places, Map.from_struct(struct), fn {name, paths}, acc ->
@@ -330,6 +331,7 @@ defmodule Core.Struct do
 
   @doc false
   @spec read_type([Core.Field.t()], module() | nil) :: Macro.t()
+
   def read_type(fields, events) do
     entries = Core.Field.read_typespec(fields) ++ events_typespec(events)
 
@@ -340,6 +342,7 @@ defmodule Core.Struct do
 
   @doc false
   @spec write_type([Core.Field.t()], module() | nil) :: Macro.t()
+
   def write_type(fields, events) do
     if Core.Field.personal_places?(fields) do
       entries = Core.Field.write_typespec(fields) ++ events_typespec(events)
@@ -368,6 +371,7 @@ defmodule Core.Struct do
 
   @doc false
   @spec events_family(module()) :: module() | nil
+
   def events_family(module) when is_atom(module) do
     if Helper.Module.exports?(module, :__struct_events__, 0),
       do: module.__struct_events__()
@@ -376,6 +380,7 @@ defmodule Core.Struct do
   # Роль, чей модуль полем событий не владеет, отказывает `events:` на `@after_compile`.
   @doc false
   @spec reject_events!(Macro.Env.t(), String.t(), String.t()) :: :ok
+
   def reject_events!(%Macro.Env{module: module} = env, label, text) when is_binary(label) and is_binary(text) do
     if events_family(module) do
       raise CompileError,
@@ -391,6 +396,7 @@ defmodule Core.Struct do
 
   @doc false
   @spec fields!(term()) :: {[Core.Field.t()], %{{atom(), [atom()]} => boolean()}}
+
   def fields!(spec) do
     where = "#{@label}: fields"
     check_unique!(spec, where)
@@ -413,6 +419,7 @@ defmodule Core.Struct do
 
   @doc false
   @spec default!([Core.Field.t()], keyword()) :: [Core.Field.t()]
+
   def default!(fields, values) when is_list(fields) and is_list(values) do
     Enum.map(fields, fn %Core.Field{name: name} = field ->
       case Keyword.fetch(values, name) do
@@ -479,6 +486,7 @@ defmodule Core.Struct do
   defp expect!(false = _valid?, where, expected, value), do: mismatch!(where, expected, value)
 
   @spec mismatch!(String.t(), String.t(), term()) :: no_return()
+
   defp mismatch!(where, expected, value),
     do: Helper.Opts.reject!(where, "ожидается #{expected}, получено #{inspect(value)}")
 

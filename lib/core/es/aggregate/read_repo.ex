@@ -91,6 +91,7 @@ defmodule Core.Es.Aggregate.ReadRepo do
 
   @doc false
   @spec callbacks() :: keyword(arity())
+
   def callbacks, do: @callbacks
 
   # ---

@@ -10,6 +10,7 @@ defmodule Core.Helper.Map do
 
   @doc "Значение по atom- или одноимённому string-ключу."
   @spec fetch(map(), atom()) :: {:ok, term()} | :error
+
   def fetch(map, key) when is_map(map) and is_atom(key) do
     case Map.fetch(map, key) do
       {:ok, _} = ok -> ok
@@ -24,6 +25,7 @@ defmodule Core.Helper.Map do
   тем же ключом, что нашёлся, иначе map получит оба варианта.
   """
   @spec key(map(), atom()) :: {:ok, atom() | String.t()} | :error
+
   def key(map, key) when is_map(map) and is_atom(key) do
     string_key = Atom.to_string(key)
 
@@ -36,6 +38,7 @@ defmodule Core.Helper.Map do
 
   @doc "Значение поля map по atom- или string-ключу; иначе `nil`."
   @spec field(map(), atom()) :: term() | nil
+
   def field(map, key) when is_map(map) and is_atom(key) do
     case fetch(map, key) do
       {:ok, value} -> value
@@ -50,6 +53,7 @@ defmodule Core.Helper.Map do
   где ключи обязаны быть строками. Смена регистра — `Core.Helper.Keys`.
   """
   @spec stringify_keys(map()) :: map()
+
   def stringify_keys(map) when is_map(map) do
     Map.new(map, fn
       {key, value} when is_atom(key) -> {Atom.to_string(key), value}

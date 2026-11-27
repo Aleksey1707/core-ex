@@ -133,6 +133,7 @@ defmodule Core.Outbox.Repo.Pg do
   @doc "Удалить published-записи старше `before`; вернуть число удалённых."
   @impl true
   @spec delete_published_before(Outbox.PublishedAt.t(), Context.t()) :: non_neg_integer()
+
   def delete_published_before(%Outbox.PublishedAt{} = before, %Context{}) do
     before_utc = Config.codec().dump(before)
 
@@ -157,6 +158,7 @@ defmodule Core.Outbox.Repo.Pg do
   """
   @impl true
   @spec requeue_failed(:all | [Outbox.ID.t()], Context.t()) :: non_neg_integer()
+
   def requeue_failed(target, %Context{}) when target == :all or is_list(target) do
     {count, _} =
       from(r in Schema, where: r.status == :failed)
@@ -178,16 +180,19 @@ defmodule Core.Outbox.Repo.Pg do
   @doc "Число невыполненных записей по статусам `:new` / `:in_work` / `:failed`."
   @impl true
   @spec queue_counts() :: %{Outbox.Status.t() => non_neg_integer()}
+
   defdelegate queue_counts(), to: Stats
 
   @doc "Возраст самой старой записи статуса в секундах."
   @impl true
   @spec oldest_age_seconds(Outbox.Status.t()) :: non_neg_integer() | nil
+
   defdelegate oldest_age_seconds(status), to: Stats
 
   @doc "Число `:in_work` с истёкшим `locked_until`."
   @impl true
   @spec expired_lock_count() :: non_neg_integer()
+
   defdelegate expired_lock_count(), to: Stats
 
   # ---

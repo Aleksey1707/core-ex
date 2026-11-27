@@ -22,6 +22,7 @@ defmodule Core.EsFixture.Account.AtVersion.View do
 
   @doc "Состояние счёта → представление."
   @spec from_state(Account.t()) :: t()
+
   def from_state(%Account{} = state) do
     %__MODULE__{
       id: Prim.unwrap(state.id),

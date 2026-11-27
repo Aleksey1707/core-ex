@@ -253,6 +253,7 @@ defmodule Core.Enum do
 
   @doc false
   @spec declared_values(module()) :: [atom()] | nil
+
   def declared_values(module) when is_atom(module), do: Module.get_attribute(module, :enum_values)
 
   @doc """
@@ -261,6 +262,7 @@ defmodule Core.Enum do
   При необходимости загружает модуль (`Core.Helper.Module.exports?/3`).
   """
   @spec enum?(module()) :: boolean()
+
   def enum?(mod) when is_atom(mod) do
     Helper.Module.exports?(mod, :values, 0) and Helper.Module.exports?(mod, :name, 0)
   end
@@ -289,6 +291,7 @@ defmodule Core.Enum do
 
   @doc false
   @spec invalid(module(), String.t(), term()) :: {:error, Error.t()}
+
   def invalid(module, name, input) when is_binary(name) do
     {:error,
      Error.domain(module,

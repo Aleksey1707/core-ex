@@ -128,6 +128,7 @@ defmodule Core.Outbox.Poller do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: GenServer.on_start()
+
   def start_link(opts) when is_list(opts) do
     GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
   end
@@ -139,6 +140,7 @@ defmodule Core.Outbox.Poller do
   цикл дописывает результат доставки, и убивать его раньше нельзя.
   """
   @spec child_spec(keyword()) :: Supervisor.child_spec()
+
   def child_spec(opts) when is_list(opts),
     do: Core.Helper.StartOpts.child_spec(__MODULE__, opts, @start_opts_schema)
 
@@ -164,6 +166,7 @@ defmodule Core.Outbox.Poller do
 
   @doc "Выполнить один цикл (для тестов)."
   @spec run_once(GenServer.server()) :: cycle_result()
+
   def run_once(server) do
     GenServer.call(server, :run_once, 60_000)
   end
@@ -171,6 +174,7 @@ defmodule Core.Outbox.Poller do
   @doc false
   @impl true
   @spec init(keyword()) :: {:ok, t()}
+
   def init(opts) do
     # Цикл (reserve → publish → save_results) выполняется целиком в одном
     # handle_info: trap_exit даёт ему дописать результат, иначе пачка осталась бы
@@ -206,7 +210,6 @@ defmodule Core.Outbox.Poller do
 
   @doc false
   @impl true
-
   def handle_info(:tick, state) do
     _ = flush_wakes()
     state = cancel_timer(state)

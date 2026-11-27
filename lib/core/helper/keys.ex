@@ -40,6 +40,7 @@ defmodule Core.Helper.Keys do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec camelize(term(), keyword()) :: term()
+
   def camelize(term, opts \\ []), do: convert(term, &camelize_key/1, except(opts))
 
   @opts_schema @except_schema
@@ -51,6 +52,7 @@ defmodule Core.Helper.Keys do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec snakify(term(), keyword()) :: term()
+
   def snakify(term, opts \\ []), do: convert(term, &snakify_key/1, except(opts))
 
   @doc "Один ключ → camelCase-строка."
@@ -104,6 +106,7 @@ defmodule Core.Helper.Keys do
   defp convert(other, _fun, _except), do: other
 
   @spec except(keyword()) :: MapSet.t(String.t())
+
   defp except(opts) do
     opts
     |> Keyword.fetch!(:except)

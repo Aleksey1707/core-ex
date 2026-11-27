@@ -18,6 +18,7 @@ defmodule Core.Codec.Plugin.Opts do
 
   @doc false
   @spec types!(term()) :: [module()]
+
   def types!(types) do
     if not (is_list(types) and Enum.all?(types, &(is_atom(&1) and not is_nil(&1)))),
       do: Helper.Opts.reject!("#{@label}: types", "ожидается список модулей, получено #{inspect(types)}")
@@ -27,12 +28,14 @@ defmodule Core.Codec.Plugin.Opts do
 
   @doc false
   @spec declared!([module()]) :: [{module(), [map()]}]
+
   def declared!(types) when is_list(types) do
     for type <- types, fields = Core.Field.introspect(type), do: {type, fields}
   end
 
   @doc false
   @spec loadable!(keyword()) :: boolean()
+
   def loadable!(opts) do
     case Keyword.get(opts, :loadable, true) do
       loadable when is_boolean(loadable) -> loadable
@@ -42,6 +45,7 @@ defmodule Core.Codec.Plugin.Opts do
 
   @doc false
   @spec all_types!([[module()]]) :: [module()]
+
   def all_types!(groups) do
     all = Enum.concat(groups)
 
@@ -62,6 +66,7 @@ defmodule Core.Codec.Plugin.Opts do
 
   @doc false
   @spec union!(keyword(), boolean()) :: module() | nil
+
   def union!(opts, loadable?) do
     case Keyword.get(opts, :union) do
       nil -> nil

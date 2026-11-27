@@ -19,9 +19,11 @@ defmodule Core.EsFixture.Account.CodecRepo.Codec do
 
   @doc "Load значения — общим фасадом стенда."
   @spec load(module(), term()) :: Core.Result.t(struct())
+
   def load(module, value), do: Core.CodecFixture.Internal.load(module, value)
 
   @doc "Load значения с исключением — общим фасадом стенда."
   @spec load!(module(), term()) :: struct()
+
   def load!(module, value), do: Core.CodecFixture.Internal.load!(module, value)
 end

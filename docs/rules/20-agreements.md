@@ -351,14 +351,13 @@ end
 ### Порядок блока
 
 Блок описания функции: `@doc`/`@doc false` → `@deprecated` → `@since` → `@impl` → `@spec`.
-Пустая строка после последнего атрибута блока — только если `@spec` многострочная ИЛИ у функции
-больше одной исходной клаузы; иначе `def`/`defp` идёт впритык. Аргументы по умолчанию — одна
-исходная клауза.
+Между `@spec` и первой клаузой MUST стоять ровно одна пустая строка: spec — контракт, клауза —
+реализация. Блок без `@spec` MUST прилипать к первой клаузе. Внутри блока MUST NOT быть пустых
+строк.
 
-`@impl` MUST NOT опускаться ниже пустой строки. При наличии `@spec` он не прилипает к клаузам:
-стоит выше spec. Без spec и с одной клаузой — `@doc` → `@impl` → `def`; прилипание принято.
-Несколько клауз — `@impl` один раз, пустая строка по правилу выше. `defdelegate` колбэка — тот же
-порядок.
+`@impl` MUST NOT опускаться ниже пустой строки. При наличии `@spec` он стоит выше spec и не
+прилипает к клаузам; без spec — `@doc` → `@impl` → `def`, прилипание принято. Несколько клауз —
+`@impl` один раз; пустая строка — после `@spec`. `defdelegate` колбэка — тот же порядок.
 
 ```elixir
 # плохо — `@impl` ниже пустой строки, между ним и клаузами
@@ -368,7 +367,7 @@ end
 @impl true
 def handle_call(:get, _from, state), do: {:reply, state, state}
 
-# хорошо — `@impl` в блоке; несколько клауз — пустая строка после spec
+# хорошо — `@impl` в блоке, пустая строка после spec
 @doc "Обработать вызов."
 @impl true
 @spec handle_call(term(), GenServer.from(), term()) :: {:reply, term(), term()}
@@ -376,13 +375,15 @@ def handle_call(:get, _from, state), do: {:reply, state, state}
 def handle_call(:get, _from, state), do: {:reply, state, state}
 def handle_call({:put, value}, _from, _state), do: {:reply, :ok, value}
 
-# хорошо — без spec и с одной клаузой `@impl` впритык
+# хорошо — без spec блок прилипает, сколько бы клауз ни было
 @doc "Разобрать вход."
 @impl true
 def parse({:ok, data}), do: data
+def parse({:error, _reason}), do: nil
 
-# хорошо — одна клауза и однострочная spec: `def` впритык
+# хорошо — spec есть и у короткой функции: строка обязательна
 @spec count(t()) :: non_neg_integer()
+
 def count(%__MODULE__{} = agg), do: length(agg.items)
 ```
 

@@ -26,6 +26,7 @@ defmodule Core.Helper.AfterCommit do
   Вне транзакции вызывает `fun` сразу.
   """
   @spec register((-> any())) :: :ok
+
   def register(fun) when is_function(fun, 0) do
     if Config.dao().in_transaction?() do
       Process.put(@hooks_key, [fun | Process.get(@hooks_key, [])])
@@ -45,6 +46,7 @@ defmodule Core.Helper.AfterCommit do
   Вне транзакции — `fun.()` на каждый вызов.
   """
   @spec get_or_put_in_transaction(term(), (-> value)) :: value when value: var
+
   def get_or_put_in_transaction(key, fun) when is_function(fun, 0) do
     case Process.get(@depth_key, 0) do
       0 -> fun.()
@@ -74,6 +76,7 @@ defmodule Core.Helper.AfterCommit do
   Оборачивает `Repo.transact`: хуки только после outermost `{:ok, _}`.
   """
   @spec wrap((-> result)) :: result when result: var
+
   def wrap(transact_fun) when is_function(transact_fun, 0) do
     depth = Process.get(@depth_key, 0)
     Process.put(@depth_key, depth + 1)

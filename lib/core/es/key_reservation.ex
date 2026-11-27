@@ -298,6 +298,7 @@ defmodule Core.Es.KeyReservation do
   # Объявления модулей `key_reservations:`, сверенные с репозиторием; `label` — имя его builder'а.
   @doc false
   @spec declarations!(term(), module(), module(), String.t()) :: [declaration()]
+
   def declarations!(keys, aggregate, errors, label)
       when is_atom(aggregate) and is_atom(errors) and is_binary(label) do
     declarations =
@@ -358,6 +359,7 @@ defmodule Core.Es.KeyReservation do
 
   @doc false
   @spec find(declaration(), key(), Context.t()) :: struct() | nil
+
   def find(%{scope: scope, id: id} = declaration, key, %Context{}) do
     stored = stored_key!(declaration, parts(key))
     query = from(r in Schema, where: r.scope == ^scope and r.key == ^stored, select: r.aggregate_id)

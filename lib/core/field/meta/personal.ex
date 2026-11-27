@@ -4,9 +4,11 @@ defmodule Core.Field.Meta.Personal do
   alias Core.Helper.Opts
 
   @spec key() :: atom()
+
   def key, do: :personal
 
   @spec roles() :: [atom()]
+
   def roles, do: ~w(struct payload labels)a
 
   @spec normalize!(term(), map()) :: term()
@@ -18,6 +20,7 @@ defmodule Core.Field.Meta.Personal do
     do: Opts.reject!("#{where}: personal", "ожидается boolean, получено #{inspect(raw)}")
 
   @spec read_extra(map(), map()) :: :none | {:union, Macro.t()}
+
   def read_extra(field, ctx) do
     if place?(field, ctx),
       do: {:union, quote(do: Core.Es.Personal.Destroyed.t())},
@@ -25,12 +28,15 @@ defmodule Core.Field.Meta.Personal do
   end
 
   @spec write_reject(map(), map()) :: :ok | {:reject, String.t()}
+
   def write_reject(_field, _ctx), do: :ok
 
   @spec plan_extra([atom()], map(), map()) :: [map()]
+
   def plan_extra(_path, _field, _ctx), do: []
 
   @spec inspect_policy(map(), map()) :: :keep | :hide_value | :hide_all
+
   def inspect_policy(field, ctx) do
     cond do
       place?(field, ctx) -> :hide_all

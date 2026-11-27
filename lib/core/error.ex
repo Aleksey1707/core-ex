@@ -179,6 +179,7 @@ defmodule Core.Error do
 
   @doc false
   @spec __domain__(module(), keyword()) :: t()
+
   def __domain__(module, attrs) when is_atom(module) and is_list(attrs) do
     fields = take_attrs(attrs, @domain_required, @domain_optional)
 
@@ -189,12 +190,14 @@ defmodule Core.Error do
 
   @doc false
   @spec __app__(module(), keyword()) :: t()
+
   def __app__(module, attrs) when is_atom(module) and is_list(attrs) do
     build(:app, module, take_attrs(attrs, @app_required, @app_optional))
   end
 
   @doc false
   @spec __many__(module(), keyword()) :: t()
+
   def __many__(module, attrs) when is_atom(module) and is_list(attrs) do
     %{errors: errors} = fields = take_attrs(attrs, @many_required, @many_optional)
 
@@ -357,6 +360,7 @@ defmodule Core.Error do
 
   @doc "Вернуть parent (cause) или `nil`."
   @spec unwrap(t()) :: t() | nil
+
   def unwrap(%__MODULE__{parent: parent}), do: parent
 
   @doc "Корневая (самая внутренняя) ошибка цепочки."
@@ -367,6 +371,7 @@ defmodule Core.Error do
 
   @doc "Цепочка ошибок от outer к root."
   @spec chain(t()) :: [t()]
+
   def chain(%__MODULE__{} = error), do: do_chain(error, [])
 
   @doc """
@@ -379,6 +384,7 @@ defmodule Core.Error do
   Список критериев непустой: пустой совпал бы с любой ошибкой.
   """
   @spec has?(t(), filter()) :: boolean()
+
   def has?(%__MODULE__{} = error, [_ | _] = opts) do
     Enum.each(opts, &validate_filter_key!/1)
 
@@ -387,6 +393,7 @@ defmodule Core.Error do
 
   @doc "Первый узел цепочки, для которого `fun` истинно; иначе `nil`."
   @spec find(t(), (t() -> as_boolean(term()))) :: t() | nil
+
   def find(%__MODULE__{} = error, fun) when is_function(fun, 1),
     do: Enum.find(error, fun)
 
@@ -397,6 +404,7 @@ defmodule Core.Error do
   элемент состава — своей цепочкой причин. У ошибки с пустым `errors` вывод прежний.
   """
   @spec format_chain(t()) :: String.t()
+
   def format_chain(%__MODULE__{} = error),
     do: Enum.map_join(error, ": ", &format_node/1)
 
@@ -439,7 +447,6 @@ defmodule Core.Error do
 
   defimpl String.Chars do
     @impl true
-
     def to_string(%Core.Error{message: message}) when is_binary(message) and message != "",
       do: message
 

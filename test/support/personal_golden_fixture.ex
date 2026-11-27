@@ -21,22 +21,27 @@ defmodule Core.PersonalGoldenFixture do
 
   @doc "Идентификатор строки ключа субъекта."
   @spec key_id() :: String.t()
+
   def key_id, do: @key_id
 
   @doc "`$pd` фикстуры — base64 шифротекста поля `holder`."
   @spec pd() :: String.t()
+
   def pd, do: @pd
 
   @doc "Идентификатор события фикстуры — адрес шифротекста."
   @spec event_id() :: String.t()
+
   def event_id, do: @event_id
 
   @doc "Субъект фикстуры — владелец ключа."
   @spec subject() :: String.t()
+
   def subject, do: @subject
 
   @doc "Записать строку ключа субъекта в транзакции вызывающего."
   @spec put!(String.t()) :: :ok
+
   def put!(subject \\ @subject) do
     {:ok, key_id} = Ecto.UUID.dump(@key_id)
 
@@ -50,6 +55,7 @@ defmodule Core.PersonalGoldenFixture do
 
   @doc "Уничтожить ключ субъекта фикстуры."
   @spec destroy!() :: :ok
+
   def destroy! do
     {:ok, subject} = Account.ID.new(@subject)
     :ok = Personal.destroy_key(subject, UserID.new(), Context.new())

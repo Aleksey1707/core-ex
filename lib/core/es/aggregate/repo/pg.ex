@@ -310,6 +310,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
   # и процесс агрегата. Без `__es_read_cfg__/0` у реализации неоткуда взять `dao` и `codec` команды.
   @doc false
   @spec ensure_impl!(module(), module(), String.t()) :: module()
+
   def ensure_impl!(repo, behaviour, label) do
     unless Helper.Module.exports?(repo, :__es_read_cfg__, 0) do
       Helper.Opts.reject!(
@@ -418,6 +419,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
 
   @doc false
   @spec writes_snapshots?() :: boolean()
+
   def writes_snapshots?, do: true
 
   @doc false

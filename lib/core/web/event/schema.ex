@@ -28,6 +28,7 @@ if Code.ensure_loaded?(OpenApiSpex) do
 
     @doc false
     @spec event(String.t(), module() | nil, module() | nil) :: OpenApiSpex.Schema.t()
+
     def event(title, user, detail) when is_binary(title) and is_atom(user) and is_atom(detail) do
       properties = Map.merge(envelope(user), labels(detail))
 
@@ -79,6 +80,7 @@ if Code.ensure_loaded?(OpenApiSpex) do
 
     @doc false
     @spec detail(String.t(), keyword(module())) :: OpenApiSpex.Schema.t()
+
     def detail(title, variants) when is_binary(title) and is_list(variants) do
       OpenApiSpex.build_schema(
         %{
@@ -97,6 +99,7 @@ if Code.ensure_loaded?(OpenApiSpex) do
 
     @doc false
     @spec variant(String.t(), atom(), module() | nil) :: OpenApiSpex.Schema.t()
+
     def variant(title, kind, user) when is_binary(title) and kind in @variant_kinds and is_atom(user) do
       {_suffix, description} = Keyword.fetch!(@variants, kind)
 

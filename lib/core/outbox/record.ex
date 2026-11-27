@@ -125,6 +125,7 @@ defmodule Core.Outbox.Record do
 
   @doc "Отметить запись опубликованной."
   @spec mark_published(t(), Outbox.PublishedAt.t(), Outbox.UpdatedAt.t()) :: t()
+
   def mark_published(
         %__MODULE__{} = record,
         %Outbox.PublishedAt{} = published_at,
@@ -150,6 +151,7 @@ defmodule Core.Outbox.Record do
   фехтует им и обнуляет `lease_id` — там запись покидает обработку целиком.
   """
   @spec requeue(t(), Outbox.UpdatedAt.t()) :: t()
+
   def requeue(%__MODULE__{} = record, %Outbox.UpdatedAt{} = at) do
     %{record | status: :new, locked_until: nil, updated_at: at}
   end
@@ -162,6 +164,7 @@ defmodule Core.Outbox.Record do
   """
   @deprecated "Используйте requeue/2: возврат записи в очередь сохраняет токен аренды"
   @spec release(t(), Outbox.UpdatedAt.t()) :: t()
+
   def release(%__MODULE__{} = record, %Outbox.UpdatedAt{} = at), do: requeue(record, at)
 
   @doc """

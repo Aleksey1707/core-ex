@@ -152,6 +152,7 @@ defmodule Core.Outbox do
 
     @doc "Инкремент счётчика попыток."
     @spec inc(t()) :: Result.t(t())
+
     def inc(%__MODULE__{} = attempts), do: new(value(attempts) + 1)
   end
 
@@ -179,6 +180,7 @@ defmodule Core.Outbox do
 
     @doc "Создать сообщение с обрезкой до #{@max_len} символов."
     @spec create(String.t()) :: Result.t(t())
+
     def create(raw) when is_binary(raw) do
       trimmed = String.trim(raw)
 
@@ -277,6 +279,7 @@ defmodule Core.Outbox do
 
     @doc "Создать запись об ошибке."
     @spec new(Attempt.t(), ErrorMessage.t()) :: t()
+
     def new(%Attempt{} = attempt, %ErrorMessage{} = message) do
       %__MODULE__{attempt: attempt, message: message}
     end

@@ -64,10 +64,12 @@ defmodule Core.Config do
 
   @doc "OTP-приложение потребителя: где лежат его DI-ключи «behaviour → реализация»."
   @spec otp_app() :: atom()
+
   def otp_app, do: fetch!(:otp_app)
 
   @doc "Ecto-репозиторий приложения."
   @spec dao() :: module()
+
   def dao, do: fetch!(:dao)
 
   @doc false
@@ -78,6 +80,7 @@ defmodule Core.Config do
 
   @doc "Entity-фасад Codec для внутреннего wire (БД / outbox)."
   @spec codec() :: module()
+
   def codec, do: fetch!(:codec)
 
   @doc false
@@ -100,6 +103,7 @@ defmodule Core.Config do
   Модуль-реализация проверяется на компиляции — и выведенный по конвенции, и заданный ключом.
   """
   @spec repo!(Macro.t()) :: Macro.t()
+
   defmacro repo!(behaviour) do
     app = otp_app()
     module = Macro.expand_literals(behaviour, __CALLER__)
@@ -115,6 +119,7 @@ defmodule Core.Config do
 
   @doc false
   @spec ensure_repo!(module(), module(), atom()) :: module()
+
   def ensure_repo!(impl, behaviour, app) do
     case Code.ensure_compiled(impl) do
       {:module, module} ->
@@ -137,6 +142,7 @@ defmodule Core.Config do
   и ссылка отсюда замкнула бы цикл компиляции.
   """
   @spec outbox_repo() :: module()
+
   def outbox_repo, do: Application.get_env(@app, Core.Outbox.Repo, default_repo(Core.Outbox.Repo))
 
   @doc """
@@ -147,6 +153,7 @@ defmodule Core.Config do
   конфигурация не нужны.
   """
   @spec key_store() :: module()
+
   def key_store, do: Application.get_env(@app, Core.Es.Personal.KeyStore, default_repo(Core.Es.Personal.KeyStore))
 
   @doc """
@@ -156,14 +163,17 @@ defmodule Core.Config do
   строкой `config/test.exs` (`Core.Clock.Test`).
   """
   @spec clock() :: module()
+
   def clock, do: Application.get_env(@app, :clock, @default_clock)
 
   @doc "Часовой пояс приложения по умолчанию."
   @spec tz() :: String.t()
+
   def tz, do: Application.get_env(@app, :tz, @default_tz)
 
   @doc "Префикс имён telemetry-событий Core."
   @spec telemetry_prefix() :: [atom()]
+
   def telemetry_prefix do
     case Application.fetch_env(@app, :telemetry_prefix) do
       {:ok, prefix} when is_list(prefix) -> prefix
@@ -177,6 +187,7 @@ defmodule Core.Config do
   Читается на каждый вызов: сборке библиотеки конфигурация приложения не нужна.
   """
   @spec ecto_repos() :: [module()]
+
   def ecto_repos, do: Application.fetch_env!(otp_app(), :ecto_repos)
 
   @doc """
@@ -188,6 +199,7 @@ defmodule Core.Config do
   системе.
   """
   @spec validate!() :: :ok
+
   def validate! do
     _ = otp_app()
 

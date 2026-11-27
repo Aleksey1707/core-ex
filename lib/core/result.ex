@@ -125,6 +125,7 @@ defmodule Core.Result do
 
   @doc "Применить fun к каждому элементу; на первой ошибке — halt. Порядок сохраняется."
   @spec traverse([a], (a -> t(b, e))) :: t([b], e) when a: var, b: var, e: var
+
   def traverse(list, fun) when is_list(list) and is_function(fun, 1) do
     list
     |> Enum.reduce_while([], fn item, acc ->
@@ -156,6 +157,7 @@ defmodule Core.Result do
       end
   """
   @spec traverse_all([a], (a -> t(b))) :: t([b], [Error.t()]) when a: var, b: var
+
   def traverse_all(list, fun) when is_list(list) and is_function(fun, 1) do
     {values, errors} =
       Enum.reduce(list, {[], []}, fn item, {values, errors} ->
@@ -213,14 +215,17 @@ defmodule Core.Result do
 
   @doc "Unit-успех без значения (CQS-команда)."
   @spec ok() :: :ok
+
   def ok, do: :ok
 
   @doc "Успех со значением."
   @spec ok(a) :: {:ok, a} when a: var
+
   def ok(value), do: {:ok, value}
 
   @doc "Ошибка."
   @spec error(a) :: {:error, a} when a: var
+
   def error(reason), do: {:error, reason}
 
   @doc "Успех (`:ok` или `{:ok, _}`)?"

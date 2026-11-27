@@ -7,6 +7,7 @@ defmodule Core.EsFixture.Itinerary.Errors do
 
   @doc "Пространство имён ошибок маршрута."
   @spec ns() :: atom()
+
   def ns, do: :itinerary
 
   @doc "Доменная ошибка маршрута по коду."

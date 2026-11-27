@@ -55,10 +55,12 @@ defmodule Core.Codec.Plugin.Variants do
 
   @doc "Ключ тега тегированной формы."
   @spec tag_key() :: atom()
+
   def tag_key, do: @tag_key
 
   @doc "Ключ полей тегированной формы."
   @spec fields_key() :: atom()
+
   def fields_key, do: @fields_key
 
   # ===== спека =====
@@ -97,6 +99,7 @@ defmodule Core.Codec.Plugin.Variants do
 
   @doc false
   @spec check_places!([{module(), place()}], String.t()) :: :ok
+
   def check_places!(variants, where \\ @where) when is_list(variants) and is_binary(where) do
     forms = Enum.map(variants, fn {_mod, place} -> elem(place, 0) end)
 
@@ -165,6 +168,7 @@ defmodule Core.Codec.Plugin.Variants do
 
   @doc false
   @spec type_by_mod([variant()]) :: %{module() => String.t()}
+
   def type_by_mod(variants), do: Map.new(variants, fn {mod, _address, place, _source} -> {mod, place_type(place)} end)
 
   @doc false
@@ -323,14 +327,17 @@ defmodule Core.Codec.Plugin.Variants do
 
   @doc false
   @spec load_args(module()) :: [Macro.t()]
+
   def load_args(mod), do: [mod, wire_var(), codec_var()]
 
   @doc false
   @spec load_guard() :: Macro.t()
+
   def load_guard, do: quote(generated: true, do: is_atom(unquote(codec_var())))
 
   @doc false
   @spec load_body(variant()) :: Macro.t()
+
   def load_body({mod, _address, place, _fields}) do
     quote generated: true do
       case Core.Codec.Plugin.Variants.address_fields(unquote(wire_var()), unquote(Macro.escape(place)), unquote(mod)) do
@@ -342,6 +349,7 @@ defmodule Core.Codec.Plugin.Variants do
 
   @doc false
   @spec family_body(module(), index()) :: Macro.t()
+
   def family_body(family, index) do
     quote generated: true do
       case Core.Codec.Plugin.Variants.resolve(unquote(wire_var()), unquote(Macro.escape(index)), unquote(family)) do
@@ -412,6 +420,7 @@ defmodule Core.Codec.Plugin.Variants do
 
   @doc false
   @spec address_fields(term(), place(), module()) :: Result.t()
+
   def address_fields(wire, place, mod) when is_atom(mod) do
     if Prim.prim?(mod),
       do: prim_address_fields(wire, place, mod),

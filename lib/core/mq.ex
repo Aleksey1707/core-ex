@@ -152,12 +152,14 @@ defmodule Core.Mq do
 
     @doc "Найти заголовок или `nil`."
     @spec find_header(t(), HeaderKey.t()) :: String.t() | nil
+
     def find_header(%__MODULE__{headers: headers}, %HeaderKey{} = key) do
       Map.get(headers, HeaderKey.value(key))
     end
 
     @doc "Получить заголовок или доменную ошибку."
     @spec get_header(t(), HeaderKey.t()) :: Result.t(String.t())
+
     def get_header(%__MODULE__{} = message, %HeaderKey{} = key) do
       case find_header(message, key) do
         nil ->

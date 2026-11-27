@@ -26,10 +26,12 @@ if Code.ensure_loaded?(OpenApiSpex) do
 
     @doc "Схема успешного ответа без данных — тело `Core.Web.Response.success/0`: `data` — объект без объявленных свойств."
     @spec success() :: OpenApiSpex.Schema.t()
+
     def success, do: success(%OpenApiSpex.Schema{type: :object})
 
     @doc "Схема успешного ответа — тело `Core.Web.Response.success/1` с данными по схеме `data`."
     @spec success(module() | OpenApiSpex.Schema.t() | OpenApiSpex.Reference.t()) :: OpenApiSpex.Schema.t()
+
     def success(data)
         when is_atom(data) or is_struct(data, OpenApiSpex.Schema) or is_struct(data, OpenApiSpex.Reference) do
       %OpenApiSpex.Schema{
@@ -47,6 +49,7 @@ if Code.ensure_loaded?(OpenApiSpex) do
     `data` — `{items: [item], total}`.
     """
     @spec page(module() | OpenApiSpex.Schema.t() | OpenApiSpex.Reference.t()) :: OpenApiSpex.Schema.t()
+
     def page(item)
         when is_atom(item) or is_struct(item, OpenApiSpex.Schema) or is_struct(item, OpenApiSpex.Reference) do
       success(%OpenApiSpex.Schema{
@@ -61,6 +64,7 @@ if Code.ensure_loaded?(OpenApiSpex) do
 
     @doc "Схема ответа с ошибкой — модуль `ErrorResponse`, общий для всех статусов ошибки."
     @spec error() :: module()
+
     def error, do: __MODULE__.Error
   end
 end

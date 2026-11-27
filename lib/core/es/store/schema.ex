@@ -21,21 +21,25 @@ defmodule Core.Es.Store.Schema do
     @doc false
     @impl true
     @spec type() :: :map
+
     def type, do: :map
 
     @doc false
     @impl true
     @spec cast(term()) :: {:ok, term()}
+
     def cast(value), do: {:ok, value}
 
     @doc false
     @impl true
     @spec load(term()) :: {:ok, term()}
+
     def load(value), do: {:ok, value}
 
     @doc false
     @impl true
     @spec dump(term()) :: {:ok, term()}
+
     def dump(value), do: {:ok, value}
   end
 
@@ -59,6 +63,7 @@ defmodule Core.Es.Store.Schema do
 
   @doc "Строка → конверт события (`Core.Es.Event.Codec.from_fields/1`)."
   @spec to_wire(t()) :: Es.Event.Codec.wire()
+
   def to_wire(%__MODULE__{} = row) do
     Es.Event.Codec.from_fields(%{
       id: row.event_id,

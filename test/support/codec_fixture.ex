@@ -60,5 +60,6 @@ defmodule Core.CodecFixture do
 
   @doc "Плагины entity-фасадов."
   @spec plugins() :: [module()]
+
   def plugins, do: @plugins
 end

@@ -29,16 +29,19 @@ defmodule Core.Es.Projection.Registry do
 
   @doc "Спецификация для Supervisor: `Registry` с `keys: :duplicate` под именем модуля."
   @spec child_spec(keyword()) :: Supervisor.child_spec()
+
   def child_spec(opts) when is_list(opts),
     do: Registry.child_spec(keys: :duplicate, name: __MODULE__)
 
   @doc false
   @spec register([String.t()]) :: :ok
+
   def register(types) when is_list(types),
     do: Enum.each(types, &register_key({:written, &1}))
 
   @doc false
   @spec register_projection(String.t()) :: :ok
+
   def register_projection(name) when is_binary(name), do: register_key({:awaited, name})
 
   # ---
@@ -52,6 +55,7 @@ defmodule Core.Es.Projection.Registry do
 
   @doc false
   @spec subscribe_checkpoint(String.t()) :: reference()
+
   def subscribe_checkpoint(name) when is_binary(name) do
     subscription = Process.alias()
     :ok = register_subscription(name, subscription)
@@ -60,6 +64,7 @@ defmodule Core.Es.Projection.Registry do
 
   @doc false
   @spec receive_checkpoint(reference(), non_neg_integer()) :: :signal | :timeout
+
   def receive_checkpoint(subscription, timeout)
       when is_reference(subscription) and is_integer(timeout) and timeout >= 0 do
     receive do
@@ -71,6 +76,7 @@ defmodule Core.Es.Projection.Registry do
 
   @doc false
   @spec unsubscribe_checkpoint(String.t(), reference()) :: :ok
+
   def unsubscribe_checkpoint(name, subscription)
       when is_binary(name) and is_reference(subscription) do
     :ok = unregister_subscription(name)
@@ -107,14 +113,17 @@ defmodule Core.Es.Projection.Registry do
 
   @doc false
   @spec wake(String.t()) :: :ok
+
   def wake(type) when is_binary(type), do: dispatch({:written, type}, &send_wake/1)
 
   @doc false
   @spec wake_projection(String.t()) :: :ok
+
   def wake_projection(name) when is_binary(name), do: dispatch({:awaited, name}, &send_wake/1)
 
   @doc false
   @spec signal_checkpoint(String.t()) :: :ok
+
   def signal_checkpoint(name) when is_binary(name),
     do: dispatch({:checkpoint, name}, &send_checkpoint/1)
 

@@ -130,6 +130,7 @@ defmodule Core.Codec.Plugin.Clauses do
   # своих типов, она ломает вызовы сгенерированных, и сборка этого не видит — только Dialyzer.
   @doc false
   @spec raise_specs!(Macro.Env.t(), [{atom(), arity()}], String.t()) :: :ok
+
   def raise_specs!(env, funs, reason) do
     case manual_specs(env.module, funs) do
       [] ->

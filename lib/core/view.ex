@@ -116,6 +116,7 @@ defmodule Core.View do
 
   @doc false
   @spec check_keys!(module(), keyword(), [atom()]) :: :ok
+
   def check_keys!(view, opts, declared) do
     case Enum.uniq(Keyword.keys(opts)) -- declared do
       [] ->

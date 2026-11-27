@@ -74,6 +74,7 @@ defmodule Mix.Tasks.Es.Personal.Rewrap do
   `--batch-size` — положительное целое.
   """
   @spec parse_opts!([String.t()]) :: keyword()
+
   def parse_opts!(argv) when is_list(argv) do
     {opts, _rest} = OptionParser.parse!(argv, strict: @switches)
 

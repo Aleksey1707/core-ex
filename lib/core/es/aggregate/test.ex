@@ -34,6 +34,7 @@ defmodule Core.Es.Aggregate.Test do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec given(struct(), [Es.Aggregate.result()], keyword()) :: struct()
+
   def given(%aggregate{} = state, results, opts) when is_list(results) and is_list(opts) do
     by = Keyword.fetch!(opts, :by)
     at = Keyword.fetch!(opts, :at)

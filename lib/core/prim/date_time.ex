@@ -104,10 +104,12 @@ defmodule Core.Prim.DateTime do
 
   @doc false
   @spec precisions() :: [atom()]
+
   def precisions, do: @precisions
 
   @doc "Проверить значения опций-литералов билдера при раскрытии `use`."
   @spec validate_opts!(keyword()) :: :ok
+
   def validate_opts!(opts) do
     Prim.Opts.struct_bounds!(opts, :after, :before, DateTime, label())
     Prim.Opts.tz!(opts, :tz, label())

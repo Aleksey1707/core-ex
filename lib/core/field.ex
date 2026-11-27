@@ -80,6 +80,7 @@ defmodule Core.Field do
 
   @doc false
   @spec normalize!([t()], role(), String.t()) :: [t()]
+
   def normalize!(fields, role, where) when is_list(fields) and is_binary(where) do
     by_name = Map.new(fields, &{&1.name, &1})
 
@@ -92,6 +93,7 @@ defmodule Core.Field do
 
   @doc false
   @spec apply_personal!([t()], %{{atom(), [atom()]} => boolean()}) :: [t()]
+
   def apply_personal!(fields, personal) when is_list(fields) and is_map(personal),
     do: wrap_personal!(fields, personal)
 
@@ -258,43 +260,53 @@ defmodule Core.Field do
 
   @doc false
   @spec kinds() :: [atom()]
+
   def kinds, do: Spec.kinds()
 
   @doc false
   @spec kinds(atom()) :: [atom()]
+
   def kinds(host) when is_atom(host), do: Spec.kinds(host)
 
   @doc false
   @spec value_module_kinds() :: [atom()]
+
   def value_module_kinds, do: Spec.value_module_kinds()
 
   @doc false
   @spec group_kinds() :: [atom()]
+
   def group_kinds, do: Spec.group_kinds()
 
   @doc false
   @spec kind_key!(keyword(), atom(), String.t()) :: {atom(), term()}
+
   def kind_key!(opts, host, where) when is_list(opts) and is_atom(host) and is_binary(where),
     do: Spec.kind_key!(opts, host, where)
 
   @doc false
   @spec struct_module!(module(), String.t()) :: :ok
+
   def struct_module!(mod, where) when is_atom(mod) and is_binary(where), do: Spec.struct_module!(mod, where)
 
   @doc false
   @spec value_spec(module(), String.t()) :: spec()
+
   def value_spec(mod, where) when is_atom(mod) and is_binary(where), do: Spec.value_spec(mod, where)
 
   @doc false
   @spec map_opts!(term(), String.t()) :: {keyword(), keyword()}
+
   def map_opts!(inner, where) when is_binary(where), do: Spec.map_opts!(inner, where)
 
   @doc false
   @spec check_map_key!(term(), keyword(), String.t()) :: :ok
+
   def check_map_key!(spec, key_opts, where) when is_binary(where), do: Spec.check_map_key!(spec, key_opts, where)
 
   @doc false
   @spec union_type([Macro.t()]) :: Macro.t()
+
   def union_type(types) when is_list(types), do: Spec.union_type(types)
 
   @doc false
@@ -312,6 +324,7 @@ defmodule Core.Field do
 
   @doc false
   @spec introspect(module()) :: [t()] | nil
+
   def introspect(module) when is_atom(module) do
     if Helper.Module.exports?(module, :__core_fields__, 0),
       do: module.__core_fields__(),
@@ -345,10 +358,12 @@ defmodule Core.Field do
 
   @doc false
   @spec read_typespec([t()]) :: keyword(Macro.t())
+
   def read_typespec(fields) when is_list(fields), do: typespec(fields, :read)
 
   @doc false
   @spec write_typespec([t()]) :: keyword(Macro.t())
+
   def write_typespec(fields) when is_list(fields), do: typespec(fields, :write)
 
   @doc false
@@ -363,6 +378,7 @@ defmodule Core.Field do
 
   @doc false
   @spec personal_places?([t()]) :: boolean()
+
   def personal_places?(fields) when is_list(fields), do: personal_places(fields) != []
 
   # ---
@@ -480,6 +496,7 @@ defmodule Core.Field do
 
   @doc false
   @spec inspect_hidden([t()]) :: [atom()]
+
   def inspect_hidden(fields) when is_list(fields) do
     Meta.inspect_hidden(fields, %{role: nil, name: nil, where: nil, spec: nil, fields: %{}})
   end
@@ -504,6 +521,7 @@ defmodule Core.Field do
 
   @doc false
   @spec hide_personal(term(), [[step()]]) :: term()
+
   def hide_personal(value, paths) when is_list(paths), do: Enum.reduce(paths, value, &hide_place(&2, &1))
 
   # ---
@@ -551,6 +569,7 @@ defmodule Core.Field do
 
   @doc false
   @spec walk(spec(), acc, (spec(), acc -> acc)) :: acc when acc: term()
+
   def walk(spec, acc, fun) when is_function(fun, 2) do
     acc = fun.(spec, acc)
 

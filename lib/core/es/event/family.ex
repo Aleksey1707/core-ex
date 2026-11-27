@@ -125,6 +125,7 @@ defmodule Core.Es.Event.Family do
   # `raise` здесь уронил бы процесс проверки, а под `mix run` не напечатал бы кириллицу.
   @doc false
   @spec __after_verify__(module()) :: :ok
+
   def __after_verify__(family) when is_atom(family) do
     family
     |> problems(family.__es_aggregate__(), family.__es_codec__())

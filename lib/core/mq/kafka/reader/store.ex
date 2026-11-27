@@ -42,6 +42,7 @@ defmodule Core.Mq.Kafka.Reader.Store do
 
   @doc "Новый fencing-токен: нода берёт им аренду, которой не владеет."
   @spec new_lease() :: lease()
+
   def new_lease, do: Lease.new_token()
 
   @doc """
@@ -51,6 +52,7 @@ defmodule Core.Mq.Kafka.Reader.Store do
   срока, если её никто не перехватил: исключительность владения при этом не прерывалась.
   """
   @spec acquire(Ecto.Repo.t(), String.t(), String.t(), lease(), pos_integer()) :: :ok | :taken
+
   def acquire(repo, subscriber, topic, <<_::128>> = lease, ttl_ms)
       when is_atom(repo) and is_binary(subscriber) and is_binary(topic) and is_integer(ttl_ms) and ttl_ms > 0 do
     case Ecto.Adapters.SQL.query!(repo, @acquire_sql, [subscriber, topic, lease, ttl_ms]) do
@@ -61,6 +63,7 @@ defmodule Core.Mq.Kafka.Reader.Store do
 
   @doc "Отдать аренду сразу: следующая нода берёт её, не дожидаясь срока. Чужой токен — без эффекта."
   @spec release(Ecto.Repo.t(), String.t(), String.t(), lease()) :: :ok
+
   def release(repo, subscriber, topic, <<_::128>> = lease)
       when is_atom(repo) and is_binary(subscriber) and is_binary(topic) do
     _ = Ecto.Adapters.SQL.query!(repo, @release_sql, [subscriber, topic, lease])
@@ -71,6 +74,7 @@ defmodule Core.Mq.Kafka.Reader.Store do
 
   @doc "Следующие смещения партиций топика подписчика; партиции без строки в map нет."
   @spec offsets(Ecto.Repo.t(), String.t(), String.t()) :: %{non_neg_integer() => non_neg_integer()}
+
   def offsets(repo, subscriber, topic) when is_atom(repo) and is_binary(subscriber) and is_binary(topic) do
     %{rows: rows} = Ecto.Adapters.SQL.query!(repo, @offsets_sql, [subscriber, topic])
     Map.new(rows, fn [partition, next_offset] -> {partition, next_offset} end)

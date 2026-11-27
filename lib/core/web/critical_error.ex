@@ -41,6 +41,7 @@ if Code.ensure_loaded?(Sentry) do
     не отменяет: вызов о нём не узнаёт.
     """
     @spec report(term(), Exception.stacktrace() | nil) :: String.t() | nil
+
     def report(reason, stacktrace) do
       event = event(reason, stacktrace)
 
