@@ -31,7 +31,9 @@ defmodule Core.Mq.Kafka.Partitioner do
   def murmur2(data) when is_binary(data) do
     hash = finalize(blocks(data, bxor(@seed, byte_size(data))))
 
-    if hash >= 0x80000000, do: hash - 0x100000000, else: hash
+    if hash >= 0x80000000,
+      do: hash - 0x100000000,
+      else: hash
   end
 
   # ---

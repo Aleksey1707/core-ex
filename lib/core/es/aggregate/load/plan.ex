@@ -75,7 +75,11 @@ defmodule Core.Es.Aggregate.Load.Plan do
       aggregate_id: cfg.codec.dump(spec.state.id),
       after_version: after_version,
       to_version: to_version(spec),
-      snapshot_to: if(snapshot?, do: snapshot_to(spec), else: after_version)
+      snapshot_to:
+        if(snapshot?,
+          do: snapshot_to(spec),
+          else: after_version
+        )
     }
   end
 

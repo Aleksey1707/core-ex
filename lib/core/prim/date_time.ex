@@ -81,17 +81,18 @@ defmodule Core.Prim.DateTime do
       @spec from(term()) :: Core.Result.t(t())
 
       def from(%mod{value: %DateTime{}} = prim) when is_atom(mod) do
-        if Prim.prim?(mod),
-          do: new(mod.value(prim)),
-          else:
-            {:error,
-             Prim.wrap_error(
-               __MODULE__,
-               name(),
-               :invalid_datetime,
-               "невалидное значение",
-               prim
-             )}
+        if Prim.prim?(mod) do
+          new(mod.value(prim))
+        else
+          {:error,
+           Prim.wrap_error(
+             __MODULE__,
+             name(),
+             :invalid_datetime,
+             "невалидное значение",
+             prim
+           )}
+        end
       end
 
       @doc "Собрать из другого datetime-Prim; при ошибке — raise."

@@ -14,11 +14,9 @@ defmodule Core.Validator.UUID do
       {:ok, info} ->
         version = Keyword.get(info, :version)
 
-        if is_nil(expected_version) or version == expected_version do
-          :ok
-        else
-          {:error, {:version, "неверная версия UUID (ожидалась #{expected_version})"}}
-        end
+        if is_nil(expected_version) or version == expected_version,
+          do: :ok,
+          else: {:error, {:version, "неверная версия UUID (ожидалась #{expected_version})"}}
 
       {:error, _} ->
         {:error, {:invalid_uuid, "невалидное значение"}}

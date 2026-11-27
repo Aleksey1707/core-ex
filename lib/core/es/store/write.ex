@@ -43,9 +43,8 @@ defmodule Core.Es.Store.Write do
     with {:ok, records} <- outbox.from_events(events),
          :ok <- Es.Store.append(event_codec, events, context, mismatch, write_opts(plan)),
          :ok <- reserve(plan, events, context),
-         {:ok, records} <- Es.Personal.Wire.seal_records(records) do
-      Config.outbox_repo().append(records, context, opts)
-    end
+         {:ok, records} <- Es.Personal.Wire.seal_records(records),
+         do: Config.outbox_repo().append(records, context, opts)
   end
 
   # ---

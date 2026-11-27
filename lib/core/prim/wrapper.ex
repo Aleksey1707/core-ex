@@ -75,7 +75,9 @@ defmodule Core.Prim.Wrapper do
   defp atoms!(opts, key) do
     case Keyword.get(opts, key, []) do
       keys when is_list(keys) ->
-        if Enum.all?(keys, &is_atom/1), do: keys, else: atoms_error!(key, keys)
+        if Enum.all?(keys, &is_atom/1),
+          do: keys,
+          else: atoms_error!(key, keys)
 
       keys ->
         atoms_error!(key, keys)

@@ -264,7 +264,11 @@ defmodule Core.Codec.Facade do
   @spec load_clauses(module(), module(), :load | :load!) :: [Macro.t()]
 
   def load_clauses(plugin, mod, fun) when is_atom(plugin) and is_atom(mod) and fun in [:load, :load!] do
-    types = if mod == plugin.__codec_union__(), do: plugin.__codec_types__(), else: [mod]
+    types =
+      if mod == plugin.__codec_union__(),
+        do: plugin.__codec_types__(),
+        else: [mod]
+
     patterns = Enum.map(types, &plugin.__codec_pattern__/1)
 
     Enum.flat_map(patterns, &ok_clause(&1, fun)) ++ error_clause(fun)
@@ -307,8 +311,7 @@ defmodule Core.Codec.Facade do
   defp ensure_plugin!(plugin) do
     Helper.Opts.module!([plugins: plugin], :plugins, @label)
 
-    if not Helper.Module.exports?(plugin, :__codec_types__, 0) do
-      Helper.Opts.reject!("#{@label}: plugins", "плагин #{inspect(plugin)} должен реализовывать Codec.Plugin")
-    end
+    if not Helper.Module.exports?(plugin, :__codec_types__, 0),
+      do: Helper.Opts.reject!("#{@label}: plugins", "плагин #{inspect(plugin)} должен реализовывать Codec.Plugin")
   end
 end

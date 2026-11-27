@@ -353,11 +353,9 @@ defmodule Core.Mq.PromEx do
 
   defp reader_module(_entry, pid) do
     with {:dictionary, dictionary} <- Process.info(pid, :dictionary),
-         {_, {module, _fun, _arity}} <- List.keyfind(dictionary, :"$initial_call", 0) do
-      module
-    else
-      _ -> nil
-    end
+         {_, {module, _fun, _arity}} <- List.keyfind(dictionary, :"$initial_call", 0),
+         do: module,
+         else: (_ -> nil)
   end
 
   defp sample(component, name, %{

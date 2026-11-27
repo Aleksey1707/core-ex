@@ -119,11 +119,9 @@ defmodule Core.Enum do
       @enum_value_by_code Map.new(@enum_code_by_value, fn {value, code} -> {code, value} end)
 
       @typedoc "Внешний код значения enum."
-      if @enum_code_kind == :integer do
-        @type code :: integer()
-      else
-        @type code :: String.t()
-      end
+      if @enum_code_kind == :integer,
+        do: @type(code :: integer()),
+        else: @type(code :: String.t())
 
       @doc "Карта `значение => внешний код`."
       @spec codes() :: %{t() => code()}
@@ -194,13 +192,11 @@ defmodule Core.Enum do
     do: Helper.Opts.reject!("#{@label}: values", "не задаётся вместе с codes: — выводится из ключей карты")
 
   defp validate_values!(values) do
-    unless is_list(values) and values != [] and Elixir.Enum.all?(values, &is_atom/1) do
-      Helper.Opts.reject!("#{@label}: values", "ожидается непустой список атомов, получено #{inspect(values)}")
-    end
+    unless is_list(values) and values != [] and Elixir.Enum.all?(values, &is_atom/1),
+      do: Helper.Opts.reject!("#{@label}: values", "ожидается непустой список атомов, получено #{inspect(values)}")
 
-    unless length(values) == length(Elixir.Enum.uniq(values)) do
-      Helper.Opts.reject!("#{@label}: values", "не должен содержать дублей")
-    end
+    unless length(values) == length(Elixir.Enum.uniq(values)),
+      do: Helper.Opts.reject!("#{@label}: values", "не должен содержать дублей")
 
     values
   end
@@ -241,9 +237,8 @@ defmodule Core.Enum do
       |> Map.values()
       |> Elixir.Enum.uniq()
 
-    unless length(unique) == map_size(codes) do
-      Helper.Opts.reject!("#{@label}: codes", "не должен содержать повторяющихся кодов")
-    end
+    unless length(unique) == map_size(codes),
+      do: Helper.Opts.reject!("#{@label}: codes", "не должен содержать повторяющихся кодов")
 
     :ok
   end

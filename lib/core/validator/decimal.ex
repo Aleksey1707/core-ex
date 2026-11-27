@@ -11,9 +11,8 @@ defmodule Core.Validator.Decimal do
   @doc "Проверить decimal по опциям `:min` / `:max` / `:scale`."
   @impl true
   def validate(%Decimal{} = value, opts) do
-    with :ok <- check_bounds(value, Keyword.get(opts, :min), Keyword.get(opts, :max)) do
-      check_scale(value, Keyword.get(opts, :scale))
-    end
+    with :ok <- check_bounds(value, Keyword.get(opts, :min), Keyword.get(opts, :max)),
+         do: check_scale(value, Keyword.get(opts, :scale))
   end
 
   # ---
@@ -60,11 +59,9 @@ defmodule Core.Validator.Decimal do
   defp check_scale(_value, nil), do: :ok
 
   defp check_scale(value, scale) when is_integer(scale) and scale >= 0 do
-    if Decimal.eq?(value, Decimal.round(value, scale)) do
-      :ok
-    else
-      {:error, {:scale, "неверный масштаб (#{scale})"}}
-    end
+    if Decimal.eq?(value, Decimal.round(value, scale)),
+      do: :ok,
+      else: {:error, {:scale, "неверный масштаб (#{scale})"}}
   end
 
   defp to_decimal(%Decimal{} = d), do: d

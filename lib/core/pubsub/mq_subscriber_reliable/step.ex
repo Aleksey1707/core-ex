@@ -145,7 +145,8 @@ defmodule Core.PubSub.MqSubscriberReliable.Step do
   defp message_id(%Message{key: key}) do
     value = Mq.Key.value(key)
 
-    if String.valid?(value), do: value
+    if String.valid?(value),
+      do: value
   end
 
   defp decode(step, raw, fun) do

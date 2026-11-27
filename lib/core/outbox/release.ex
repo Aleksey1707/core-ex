@@ -154,11 +154,9 @@ defmodule Core.Outbox.Release do
 
   defp append_chunk(rows, {:ok, counts}, topics) do
     with {:ok, records} <- Result.traverse(rows, &record(&1, topics)),
-         :ok <- Config.outbox_repo().append(records, Context.new()) do
-      {:cont, {:ok, Enum.reduce(records, counts, &count/2)}}
-    else
-      {:error, error} -> {:halt, {:error, error}}
-    end
+         :ok <- Config.outbox_repo().append(records, Context.new()),
+         do: {:cont, {:ok, Enum.reduce(records, counts, &count/2)}},
+         else: ({:error, error} -> {:halt, {:error, error}})
   end
 
   defp record(row, topics), do: Es.Outbox.record(Map.fetch!(topics, row.aggregate_type), Es.Store.Schema.to_wire(row))

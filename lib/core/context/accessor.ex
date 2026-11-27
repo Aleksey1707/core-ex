@@ -39,8 +39,15 @@ defmodule Core.Context.Accessor do
     opts = Helper.Opts.literal!(opts, @expression_keys, @label)
 
     key = Helper.Opts.atom!(opts, :key, @label)
-    type = if Keyword.has_key?(opts, :type), do: Helper.Opts.module!(opts, :type, @label)
-    value = if is_nil(type), do: quote(do: term()), else: quote(do: unquote(type).t())
+
+    type =
+      if Keyword.has_key?(opts, :type),
+        do: Helper.Opts.module!(opts, :type, @label)
+
+    value =
+      if is_nil(type),
+        do: quote(do: term()),
+        else: quote(do: unquote(type).t())
 
     quote do
       alias Core.Context

@@ -131,9 +131,8 @@ defmodule Core.DurationParser do
 
   def to_duration(str, opts \\ []) when is_binary(str) do
     with {:ok, {num, den}} <- string_to_ns(str),
-         {:ok, us} <- divide(num, den * @ns_per_us, Keyword.fetch!(opts, :rounding), str, :us) do
-      {:ok, microseconds_to_duration(us)}
-    end
+         {:ok, us} <- divide(num, den * @ns_per_us, Keyword.fetch!(opts, :rounding), str, :us),
+         do: {:ok, microseconds_to_duration(us)}
   end
 
   @doc "Как `to_duration/2`, но поднимает исключение при ошибке."

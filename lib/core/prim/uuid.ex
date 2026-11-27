@@ -238,7 +238,9 @@ defmodule Core.Prim.UUID do
   # ---
 
   defp normalize(uuid) do
-    if canonical?(uuid), do: uuid, else: convert(uuid, :full)
+    if canonical?(uuid),
+      do: uuid,
+      else: convert(uuid, :full)
   end
 
   defp convert(uuid, fmt) do

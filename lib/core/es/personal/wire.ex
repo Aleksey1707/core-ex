@@ -34,8 +34,12 @@ defmodule Core.Es.Personal.Wire do
       end)
 
     case items do
-      [] -> {:ok, payloads}
-      items -> with {:ok, sealed} <- Port.seal(items), do: {:ok, put_sealed(payloads, sealed)}
+      [] ->
+        {:ok, payloads}
+
+      items ->
+        with {:ok, sealed} <- Port.seal(items),
+             do: {:ok, put_sealed(payloads, sealed)}
     end
   end
 
@@ -45,9 +49,8 @@ defmodule Core.Es.Personal.Wire do
   def seal_records(records) when is_list(records) do
     entries = Enum.map(records, &{event_id(&1.payload), Map.fetch!(&1.payload, "payload")})
 
-    with {:ok, payloads} <- seal_payloads(entries) do
-      {:ok, Enum.zip_with(records, payloads, &%{&1 | payload: Map.put(&1.payload, "payload", &2)})}
-    end
+    with {:ok, payloads} <- seal_payloads(entries),
+         do: {:ok, Enum.zip_with(records, payloads, &%{&1 | payload: Map.put(&1.payload, "payload", &2)})}
   end
 
   # ---

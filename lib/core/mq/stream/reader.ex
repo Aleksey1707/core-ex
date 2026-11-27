@@ -420,7 +420,8 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     end
 
     defp remonitor(%__MODULE__{conn_ref: ref} = state) do
-      if is_reference(ref), do: Process.demonitor(ref, [:flush])
+      if is_reference(ref),
+        do: Process.demonitor(ref, [:flush])
 
       case GenServer.whereis(state.connection) do
         nil -> %{state | conn_ref: nil}
@@ -478,9 +479,8 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
       with :ok <- state.connection.connect(),
            :ok <- ensure_stream(state.connection, state.topic_name),
            offset <- resolve_offset(state, state.initial_offset),
-           {:ok, id} <- state.connection.subscribe(state.topic_name, self(), offset, state.credit) do
-        Mq.Stream.accept_id_or_restart(conn_pid, :subscription, id)
-      end
+           {:ok, id} <- state.connection.subscribe(state.topic_name, self(), offset, state.credit),
+           do: Mq.Stream.accept_id_or_restart(conn_pid, :subscription, id)
     catch
       :exit, reason -> {:error, {:exit, reason}}
     end
@@ -532,7 +532,9 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     end
 
     defp reserve(%__MODULE__{ready_request: {owner, _ref}} = state, pid) do
-      if Process.alive?(owner), do: {:error, :busy}, else: reserve(%{state | ready_request: nil}, pid)
+      if Process.alive?(owner),
+        do: {:error, :busy},
+        else: reserve(%{state | ready_request: nil}, pid)
     end
 
     defp ready?(%__MODULE__{subscription_id: nil}), do: false

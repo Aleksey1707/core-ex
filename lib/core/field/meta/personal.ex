@@ -18,7 +18,9 @@ defmodule Core.Field.Meta.Personal do
 
   @spec read_extra(map(), map()) :: :none | {:union, Macro.t()}
   def read_extra(field, ctx) do
-    if place?(field, ctx), do: {:union, quote(do: Core.Es.Personal.Destroyed.t())}, else: :none
+    if place?(field, ctx),
+      do: {:union, quote(do: Core.Es.Personal.Destroyed.t())},
+      else: :none
   end
 
   @spec write_reject(map(), map()) :: :ok | {:reject, String.t()}

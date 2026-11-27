@@ -249,7 +249,9 @@ defmodule Core.Web.ErrorMapper do
     end
 
     defp keep(%Cast.Error{path: path} = error, owners, composite_paths) do
-      if Enum.any?(composite_paths, &List.starts_with?(path, &1)), do: {[], owners}, else: {[error], owners}
+      if Enum.any?(composite_paths, &List.starts_with?(path, &1)),
+        do: {[], owners},
+        else: {[error], owners}
     end
 
     defp under?(path, prefix), do: path != prefix and List.starts_with?(path, prefix)

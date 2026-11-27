@@ -52,7 +52,9 @@ defmodule Core.Codec.Plugin.Fields.Kind do
     value = var(name)
     spec = Core.Field.wire_spec(field.spec)
 
-    if field.optional?, do: value, else: pattern!(tag(spec, :pattern), spec, value)
+    if field.optional?,
+      do: value,
+      else: pattern!(tag(spec, :pattern), spec, value)
   end
 
   @doc false
@@ -101,8 +103,15 @@ defmodule Core.Codec.Plugin.Fields.Kind do
     else
       expr = dump!(tag(spec, :dump), %{field | spec: spec}, value)
 
+      quoted =
+        quote generated: true do
+          if is_nil(unquote(value)),
+            do: nil,
+            else: unquote(expr)
+        end
+
       if field.optional?,
-        do: quote(generated: true, do: if(is_nil(unquote(value)), do: nil, else: unquote(expr))),
+        do: quoted,
         else: expr
     end
   end

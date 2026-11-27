@@ -174,7 +174,9 @@ defmodule Core.Labels.Walk do
   end
 
   defp payload_spec(payload) do
-    if Core.Prim.prim?(payload), do: {:prim, payload}, else: {:entity, payload}
+    if Core.Prim.prim?(payload),
+      do: {:prim, payload},
+      else: {:entity, payload}
   end
 
   defp visit(owner, field, {kind, module}, acc, _families) when kind in @leaf_kinds,

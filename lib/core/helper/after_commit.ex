@@ -80,7 +80,9 @@ defmodule Core.Helper.AfterCommit do
   def wrap(transact_fun) when is_function(transact_fun, 0) do
     depth = Process.get(@depth_key, 0)
     Process.put(@depth_key, depth + 1)
-    if depth == 0, do: start_outermost()
+
+    if depth == 0,
+      do: start_outermost()
 
     try do
       result = transact_fun.()
@@ -88,7 +90,10 @@ defmodule Core.Helper.AfterCommit do
       # Depth сбрасывается до запуска хуков (и повторно в `after` — для пути с
       # исключением): хук вправе открыть свою транзакцию и должен видеть outermost.
       Process.put(@depth_key, depth)
-      if depth == 0 and match?({:ok, _}, result), do: drain_hooks()
+
+      if depth == 0 and match?({:ok, _}, result),
+        do: drain_hooks()
+
       result
     after
       Process.put(@depth_key, depth)

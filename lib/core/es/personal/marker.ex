@@ -26,7 +26,10 @@ defimpl Inspect, for: Core.Es.Personal.Marker do
   @doc false
   @impl true
   def inspect(%Core.Es.Personal.Marker{subject: subject, destroyed: destroyed}, opts) do
-    state = if destroyed, do: ", destroyed", else: ""
+    state =
+      if destroyed,
+        do: ", destroyed",
+        else: ""
 
     Inspect.Algebra.concat(["#Core.Es.Personal.Marker<subject: ", Inspect.Algebra.to_doc(subject, opts), state, ">"])
   end

@@ -8,9 +8,8 @@ defmodule Core.Validator.Date do
   @doc "Проверить дату по опциям `:after` / `:before`."
   @impl true
   def validate(%Date{} = value, opts) do
-    with :ok <- check_after(value, Keyword.get(opts, :after)) do
-      check_before(value, Keyword.get(opts, :before))
-    end
+    with :ok <- check_after(value, Keyword.get(opts, :after)),
+         do: check_before(value, Keyword.get(opts, :before))
   end
 
   # ---

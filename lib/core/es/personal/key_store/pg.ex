@@ -157,7 +157,8 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   end
 
   defp create_keys(subjects, missing, config, retries) do
-    with :ok <- insert(missing, config), do: resolve_keys(subjects, config, retries - 1)
+    with :ok <- insert(missing, config),
+         do: resolve_keys(subjects, config, retries - 1)
   end
 
   defp destroyed_subject(subjects, found) do
@@ -179,7 +180,8 @@ defmodule Core.Es.Personal.KeyStore.Pg do
     ids = Enum.map(subjects, fn _subject -> Ecto.UUID.bingenerate() end)
     wrapped = Enum.map(ids, &wrap(&1, :crypto.strong_rand_bytes(@key_size), kek, config.current))
 
-    with {:ok, _rows} <- query(@insert, [ids, subjects, wrapped, config.current, NaiveDateTime.utc_now()]), do: :ok
+    with {:ok, _rows} <- query(@insert, [ids, subjects, wrapped, config.current, NaiveDateTime.utc_now()]),
+         do: :ok
   end
 
   defp encrypt({id, key}, aad, plaintext) do
@@ -204,9 +206,8 @@ defmodule Core.Es.Personal.KeyStore.Pg do
     ids = for({:sealed, id, _header, _nonce, _ct, _tag, _aad} <- parsed, uniq: true, do: id)
 
     with {:ok, rows} <- query(@select_by_id, [ids]),
-         {:ok, keys} <- open_keys(rows, config) do
-      {:ok, Enum.map(parsed, &decrypt(&1, keys))}
-    end
+         {:ok, keys} <- open_keys(rows, config),
+         do: {:ok, Enum.map(parsed, &decrypt(&1, keys))}
   end
 
   # ---
@@ -281,7 +282,8 @@ defmodule Core.Es.Personal.KeyStore.Pg do
     _config = config!()
     now = NaiveDateTime.utc_now()
 
-    with {:ok, _rows} <- query(@destroy, [Ecto.UUID.bingenerate(), subject, now]), do: :ok
+    with {:ok, _rows} <- query(@destroy, [Ecto.UUID.bingenerate(), subject, now]),
+         do: :ok
   end
 
   # ===== перевёртка =====
@@ -350,9 +352,8 @@ defmodule Core.Es.Personal.KeyStore.Pg do
 
     with {:ok, rows} <- query(@select_stale, [config.current, batch_size]),
          {:ok, rewrapped} <- Result.traverse(rows, &rewrap_key(&1, kek, config)),
-         :ok <- update_wrapped(rewrapped, config.current) do
-      {:ok, length(rewrapped)}
-    end
+         :ok <- update_wrapped(rewrapped, config.current),
+         do: {:ok, length(rewrapped)}
   end
 
   defp rewrap_key([id, subject, wrapped, version], kek, config) do
@@ -368,7 +369,8 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   defp update_wrapped(rewrapped, version) do
     {ids, wrapped} = Enum.unzip(rewrapped)
 
-    with {:ok, _rows} <- query(@rewrap, [ids, wrapped, version]), do: :ok
+    with {:ok, _rows} <- query(@rewrap, [ids, wrapped, version]),
+         do: :ok
   end
 
   # ===== статус =====
@@ -397,7 +399,8 @@ defmodule Core.Es.Personal.KeyStore.Pg do
     keks = keks!(Keyword.get(env, :keks))
     current = Keyword.get(env, :current_kek)
 
-    if not is_map_key(keks, current), do: config_error!("current_kek: #{inspect(current)} нет в keks:")
+    if not is_map_key(keks, current),
+      do: config_error!("current_kek: #{inspect(current)} нет в keks:")
 
     %{keks: keks, current: current, index_secret: secret!(Keyword.get(env, :index_secret), "index_secret:")}
   end
@@ -405,7 +408,8 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   defp keks!(keks) when (is_map(keks) or is_list(keks)) and keks != [] and keks != %{} do
     versions = Enum.map(keks, &kek_version!/1)
 
-    if versions != Enum.uniq(versions), do: config_error!("keks: версии повторяются")
+    if versions != Enum.uniq(versions),
+      do: config_error!("keks: версии повторяются")
 
     Map.new(keks, fn {version, kek} -> {version, secret!(kek, "keks: версия #{version}")} end)
   end

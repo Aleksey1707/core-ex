@@ -67,9 +67,8 @@ defmodule Core.Labels.Check do
   @spec keyword!(term(), String.t()) :: keyword()
 
   def keyword!(list, where) when is_binary(where) do
-    if not (is_list(list) and list != [] and Keyword.keyword?(list)) do
-      Helper.Opts.reject!(where, "ожидается непустой keyword-список, получено #{inspect(list)}")
-    end
+    if not (is_list(list) and list != [] and Keyword.keyword?(list)),
+      do: Helper.Opts.reject!(where, "ожидается непустой keyword-список, получено #{inspect(list)}")
 
     FieldCheck.unique!(Keyword.keys(list), where)
 

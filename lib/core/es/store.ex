@@ -224,7 +224,8 @@ defmodule Core.Es.Store do
     rows = to_rows(events, event_codec)
     ensure_ordered!(rows, continuous?)
 
-    with {:ok, rows} <- seal_rows(rows), do: write(rows, type, continuous?, mismatch, dao)
+    with {:ok, rows} <- seal_rows(rows),
+         do: write(rows, type, continuous?, mismatch, dao)
   end
 
   # ---
@@ -435,9 +436,8 @@ defmodule Core.Es.Store do
       )
       |> Config.dao().all()
 
-    with {:ok, events} <- load_rows(rows, event_codec, codec) do
-      {:ok, Pagination.Result.new(events, Config.dao().aggregate(scope, :count))}
-    end
+    with {:ok, events} <- load_rows(rows, event_codec, codec),
+         do: {:ok, Pagination.Result.new(events, Config.dao().aggregate(scope, :count))}
   end
 
   # ---
@@ -626,7 +626,8 @@ defmodule Core.Es.Store do
           Result.t([loaded()])
 
   def load_wires(entries, load) when is_list(entries) and is_function(load, 2) do
-    with {:ok, {loaded, []}} <- load_entries(entries, load, []), do: {:ok, loaded}
+    with {:ok, {loaded, []}} <- load_entries(entries, load, []),
+         do: {:ok, loaded}
   end
 
   # Событие грузит кодек событий потока, фасад приходит ему только для вложенных значений: поток

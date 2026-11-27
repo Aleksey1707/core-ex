@@ -174,7 +174,9 @@ if Code.ensure_loaded?(OpenApiSpex) do
       do: unseen(module, seen, &schema_fields(module.schema(), spec, &1))
 
     defp unseen(key, seen, fun) do
-      if MapSet.member?(seen, key), do: [], else: fun.(MapSet.put(seen, key))
+      if MapSet.member?(seen, key),
+        do: [],
+        else: fun.(MapSet.put(seen, key))
     end
 
     defp component(%OpenApi{components: nil}, _kind, _name), do: nil

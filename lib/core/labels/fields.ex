@@ -282,7 +282,9 @@ defmodule Core.Labels.Fields do
   def value!(value) do
     where = "#{@label}: value"
 
-    if text?(value), do: text_spec!(value, where), else: declared!([value: value], @label).value
+    if text?(value),
+      do: text_spec!(value, where),
+      else: declared!([value: value], @label).value
   end
 
   # ---
@@ -335,8 +337,13 @@ defmodule Core.Labels.Fields do
 
   def host(module) when is_atom(module) do
     case Core.Field.introspect(module) do
-      nil -> if Module.defines?(module, {:__struct__, 0}), do: :struct, else: :none
-      fields -> {:declared, fields}
+      nil ->
+        if Module.defines?(module, {:__struct__, 0}),
+          do: :struct,
+          else: :none
+
+      fields ->
+        {:declared, fields}
     end
   end
 
@@ -417,9 +424,8 @@ defmodule Core.Labels.Fields do
   def __after_compile__(env, _bytecode) do
     module = env.module
 
-    if not Module.defines?(module, {:__struct__, 0}) do
-      fail!(env, "не struct — `fields:` подписывает поля struct'а")
-    end
+    if not Module.defines?(module, {:__struct__, 0}),
+      do: fail!(env, "не struct — `fields:` подписывает поля struct'а")
 
     events = events_field(module)
     fields = Map.keys(module.__struct__()) -- [:__struct__ | events]
@@ -456,7 +462,11 @@ defmodule Core.Labels.Fields do
   # ---
 
   # Поле событий `events:` структуры по полям — вне её спеки: подписи его не видят.
-  defp events_field(module), do: if(Struct.events_family(module), do: [:events], else: [])
+  defp events_field(module) do
+    if Struct.events_family(module),
+      do: [:events],
+      else: []
+  end
 
   defp ensure_labels!(env, fields, events) do
     module = env.module
@@ -535,8 +545,11 @@ defmodule Core.Labels.Fields do
   defp foreign_kind({kind, inner}, allowed) when kind in ~w(list set)a, do: foreign_kind(inner, allowed)
   defp foreign_kind({:map, key, value}, allowed), do: foreign_kind(key, allowed) || foreign_kind(value, allowed)
 
-  defp foreign_kind({kind, value}, allowed) when is_atom(kind),
-    do: if(kind in allowed, do: nil, else: {kind, value})
+  defp foreign_kind({kind, value}, allowed) when is_atom(kind) do
+    if kind in allowed,
+      do: nil,
+      else: {kind, value}
+  end
 
   defp foreign_kind(_spec, _allowed), do: nil
 

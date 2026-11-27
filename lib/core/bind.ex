@@ -182,7 +182,11 @@ defmodule Core.Bind do
     end
   end
 
-  defp replace_placeholder(arg, callback), do: if(placeholder?(arg), do: callback, else: arg)
+  defp replace_placeholder(arg, callback) do
+    if placeholder?(arg),
+      do: callback,
+      else: arg
+  end
 
   defp placeholder?({:_, _meta, context}) when is_atom(context), do: true
   defp placeholder?(_arg), do: false

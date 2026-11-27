@@ -74,7 +74,10 @@ defmodule Core.Es.Check do
   defp last_segments([segment | rest], room) do
     Enum.reduce_while(rest, String.slice(segment, -room, room), fn segment, tail ->
       joined = segment <> "." <> tail
-      if String.length(joined) <= room, do: {:cont, joined}, else: {:halt, tail}
+
+      if String.length(joined) <= room,
+        do: {:cont, joined},
+        else: {:halt, tail}
     end)
   end
 

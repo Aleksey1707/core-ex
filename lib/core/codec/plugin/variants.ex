@@ -144,9 +144,8 @@ defmodule Core.Codec.Plugin.Variants do
   def check_wire_clash!(wires, {key, _value}, where) when is_list(wires) do
     wire = Atom.to_string(key)
 
-    if wire in wires do
-      Helper.Opts.reject!(where, "wire-ключ #{inspect(wire)} занят дискриминатором")
-    end
+    if wire in wires,
+      do: Helper.Opts.reject!(where, "wire-ключ #{inspect(wire)} занят дискриминатором")
 
     :ok
   end
@@ -228,9 +227,8 @@ defmodule Core.Codec.Plugin.Variants do
   defp check_shared!(_tag, [_single], _where), do: :ok
 
   defp check_shared!(tag, members, where) do
-    if Enum.any?(members, &is_nil(disc(elem(&1, 1)))) do
-      Helper.Opts.reject!(where, "тег #{inspect(tag)} общий у #{names(members)} без дискриминатора у каждого")
-    end
+    if Enum.any?(members, &is_nil(disc(elem(&1, 1)))),
+      do: Helper.Opts.reject!(where, "тег #{inspect(tag)} общий у #{names(members)} без дискриминатора у каждого")
 
     check_discs!(members, "#{where}: #{inspect(tag)}")
   end
@@ -240,9 +238,8 @@ defmodule Core.Codec.Plugin.Variants do
 
     keys = Enum.map(discs, &elem(&1, 0))
 
-    if length(Enum.uniq(keys)) > 1 do
-      Helper.Opts.reject!(where, "разные ключи дискриминатора у #{names(members)}: #{inspect(discs)}")
-    end
+    if length(Enum.uniq(keys)) > 1,
+      do: Helper.Opts.reject!(where, "разные ключи дискриминатора у #{names(members)}: #{inspect(discs)}")
 
     values = Enum.map(discs, &string(elem(&1, 1)))
 
@@ -474,7 +471,9 @@ defmodule Core.Codec.Plugin.Variants do
   defp resolve_target(mod, fields, _family) when is_map(fields), do: {:ok, mod, fields}
 
   defp resolve_target(mod, fields, family) do
-    if Prim.prim?(mod), do: {:ok, mod, fields}, else: {:error, invalid(family)}
+    if Prim.prim?(mod),
+      do: {:ok, mod, fields},
+      else: {:error, invalid(family)}
   end
 
   defp pick(fields, key, by_value, tag, module) do

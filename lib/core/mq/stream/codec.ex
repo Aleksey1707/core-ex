@@ -116,9 +116,8 @@ defmodule Core.Mq.Stream.Codec do
          {:ok, body} <- decode_body(map["body"]),
          {:ok, topic} <- decode_topic(map["topic"]),
          {:ok, key} <- decode_key(map["key"]),
-         {:ok, headers} <- decode_headers(map["headers"]) do
-      Message.new(topic, headers, body, key)
-    end
+         {:ok, headers} <- decode_headers(map["headers"]),
+         do: Message.new(topic, headers, body, key)
   end
 
   # ---

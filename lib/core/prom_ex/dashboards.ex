@@ -273,7 +273,9 @@ defmodule Core.PromEx.Dashboards do
   @spec render(module(), dashboard_name()) :: String.t()
 
   def render(prom_ex, name) when is_atom(prom_ex) and (name in @names or name in @standard_names) do
-    if name in @standard_names, do: render_standard(prom_ex, name), else: render_subsystem(prom_ex, name)
+    if name in @standard_names,
+      do: render_standard(prom_ex, name),
+      else: render_subsystem(prom_ex, name)
   end
 
   # ---
@@ -627,8 +629,16 @@ defmodule Core.PromEx.Dashboards do
     %{
       "lineWidth" => Map.get(panel, "linewidth", 1),
       "fillOpacity" => Map.get(panel, "fill", 0) * 10,
-      "drawStyle" => if(Map.get(panel, "bars", false), do: "bars", else: "line"),
-      "showPoints" => if(Map.get(panel, "points", false), do: "always", else: "never")
+      "drawStyle" =>
+        if(Map.get(panel, "bars", false),
+          do: "bars",
+          else: "line"
+        ),
+      "showPoints" =>
+        if(Map.get(panel, "points", false),
+          do: "always",
+          else: "never"
+        )
     }
   end
 
@@ -685,7 +695,8 @@ defmodule Core.PromEx.Dashboards do
   # ---
 
   defp decode_file(file) do
-    with {:ok, json} <- File.read(file), do: Jason.decode(json)
+    with {:ok, json} <- File.read(file),
+         do: Jason.decode(json)
   end
 
   defp stale_message(exports, prom_ex, dir) do
@@ -862,7 +873,11 @@ defmodule Core.PromEx.Dashboards do
   defp form_message(violations) do
     lines =
       for %{dashboard: dashboard, panel: panel, rule: rule, labels: labels} <- violations do
-        labels = if labels == [], do: "", else: " (#{Enum.join(labels, ", ")})"
+        labels =
+          if labels == [],
+            do: "",
+            else: " (#{Enum.join(labels, ", ")})"
+
         "  #{dashboard}: #{panel} — #{rule}#{labels}: #{Keyword.fetch!(@form_rules, rule)}"
       end
 
@@ -922,7 +937,10 @@ defmodule Core.PromEx.Dashboards do
     do: Enum.flat_map(Map.get(dashboard, "panels", []), &[&1 | Map.get(&1, "panels", [])])
 
   defp growing(expr, format, fixed) do
-    fixed = if system?(expr), do: fixed ++ @conditional_fixed_labels, else: fixed
+    fixed =
+      if system?(expr),
+        do: fixed ++ @conditional_fixed_labels,
+        else: fixed
 
     (legend_labels(format) ++ group_labels(expr))
     |> Enum.uniq()

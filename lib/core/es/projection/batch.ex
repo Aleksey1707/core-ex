@@ -101,7 +101,8 @@ defmodule Core.Es.Projection.Batch do
         "from_version=#{inspect(checkpoint && checkpoint.version)} to_version=#{declaration.version}"
     )
 
-    if target == nil, do: log_reached(declaration)
+    if target == nil,
+      do: log_reached(declaration)
   end
 
   defp advance(projection, declaration, checkpoint, batch_size) do
@@ -147,7 +148,10 @@ defmodule Core.Es.Projection.Batch do
          :ok <- project_each(projection, declaration, Enum.zip(rows, loaded)),
          :ok <- Checkpoint.move(declaration, checkpoint, to) do
       :ok = Listener.notify(declaration)
-      if reached?(checkpoint, to), do: log_reached(declaration)
+
+      if reached?(checkpoint, to),
+        do: log_reached(declaration)
+
       {:ok, to}
     end
   end

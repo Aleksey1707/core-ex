@@ -104,11 +104,9 @@ if Code.ensure_loaded?(:brod) do
       value = %{value: message.body || "", headers: Map.to_list(message.headers)}
 
       with {:ok, count} <- :brod.get_partitions_count_safe(client, topic),
-           :ok <- :brod.produce_sync(client, topic, Partitioner.partition(key, count), key || "", value) do
-        :ok
-      else
-        {:error, reason} -> {:error, normalize_brod_reason(reason)}
-      end
+           :ok <- :brod.produce_sync(client, topic, Partitioner.partition(key, count), key || "", value),
+           do: :ok,
+           else: ({:error, reason} -> {:error, normalize_brod_reason(reason)})
     rescue
       exception -> {:error, Exception.message(exception)}
     end

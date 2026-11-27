@@ -163,9 +163,8 @@ defmodule Core.Repo.Pg.StateStored do
 
             with {:ok, _} <- Core.Repo.Pg.insert(@pg, written, context, opts),
                  :ok <- Core.Repo.Pg.Children.insert(@pg, @es_children, written, opts),
-                 :ok <- flush_events(entity, context, opts) do
-              {:ok, written}
-            end
+                 :ok <- flush_events(entity, context, opts),
+                 do: {:ok, written}
           end,
           opts
         )
@@ -185,9 +184,8 @@ defmodule Core.Repo.Pg.StateStored do
             with {:ok, _} <- Core.Repo.Pg.update(@pg, written, context, opts),
                  :ok <-
                    Core.Repo.Pg.Children.sync(@pg, @es_children, written, baseline, opts),
-                 :ok <- flush_events(entity, context, opts) do
-              {:ok, written}
-            end
+                 :ok <- flush_events(entity, context, opts),
+                 do: {:ok, written}
           end,
           opts
         )
@@ -324,9 +322,8 @@ defmodule Core.Repo.Pg.StateStored do
     callbacks = behaviour.behaviour_info(:callbacks)
     missing = Enum.reject(@required_callbacks, &List.keymember?(callbacks, &1, 0))
 
-    if missing != [] do
-      Helper.Opts.reject!("#{@label}: behaviour", "#{inspect(behaviour)} должен объявлять #{inspect(missing)}")
-    end
+    if missing != [],
+      do: Helper.Opts.reject!("#{@label}: behaviour", "#{inspect(behaviour)} должен объявлять #{inspect(missing)}")
 
     behaviour
   end

@@ -69,9 +69,8 @@ defmodule Core.Web.Params do
 
   def page(map, opts \\ []) when is_map(map) and is_list(opts) do
     with {:ok, limit} <- parse_limit(map, opts),
-         {:ok, offset} <- parse_offset(map, opts) do
-      {:ok, {limit, offset}}
-    end
+         {:ok, offset} <- parse_offset(map, opts),
+         do: {:ok, {limit, offset}}
   end
 
   @doc false

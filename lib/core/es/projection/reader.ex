@@ -251,7 +251,9 @@ defmodule Core.Es.Projection.Reader do
   defp apply_outcome({:processed, events}, state), do: {:processed, events, recovered(state)}
 
   defp apply_outcome(:outdated, %__MODULE__{result: previous} = state) do
-    if previous != :outdated, do: log_outdated(state)
+    if previous != :outdated,
+      do: log_outdated(state)
+
     {:outdated, 0, recovered(state)}
   end
 

@@ -406,13 +406,11 @@ defmodule Core.Repo.Pg do
   end
 
   defp validate_encoder!(opts, true) do
-    if Keyword.has_key?(opts, :to_view) do
-      Helper.Opts.reject!("#{@label}: to_view", "недопустим для behaviour с insert/update/save")
-    end
+    if Keyword.has_key?(opts, :to_view),
+      do: Helper.Opts.reject!("#{@label}: to_view", "недопустим для behaviour с insert/update/save")
 
-    unless Keyword.has_key?(opts, :to_model) do
-      Helper.Opts.reject!("#{@label}: to_model", "обязателен для behaviour с insert/update/save")
-    end
+    unless Keyword.has_key?(opts, :to_model),
+      do: Helper.Opts.reject!("#{@label}: to_model", "обязателен для behaviour с insert/update/save")
 
     :ok
   end
@@ -433,9 +431,8 @@ defmodule Core.Repo.Pg do
   @spec normalize_constraint_errors!(term()) :: %{{atom(), atom()} => atom()}
 
   def normalize_constraint_errors!(raw) when is_list(raw) do
-    unless Keyword.keyword?(raw) do
-      Helper.Opts.reject!("#{@label}: constraint_errors", "ожидается keyword [type: [field: code]]")
-    end
+    unless Keyword.keyword?(raw),
+      do: Helper.Opts.reject!("#{@label}: constraint_errors", "ожидается keyword [type: [field: code]]")
 
     Enum.reduce(raw, %{}, &put_constraint_type/2)
   end
@@ -524,9 +521,8 @@ defmodule Core.Repo.Pg do
 
     key = {Map.fetch!(@error_types, type), field}
 
-    if Map.has_key?(acc, key) do
-      Helper.Opts.reject!("#{@label}: constraint_errors", "дубликат #{inspect({type, field})}")
-    end
+    if Map.has_key?(acc, key),
+      do: Helper.Opts.reject!("#{@label}: constraint_errors", "дубликат #{inspect({type, field})}")
 
     Map.put(acc, key, code)
   end

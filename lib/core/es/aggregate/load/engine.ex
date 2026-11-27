@@ -72,9 +72,8 @@ defmodule Core.Es.Aggregate.Load.Engine do
   @spec read(Config.t(), Plan.t(), spec()) :: Result.t(loaded())
 
   def read(cfg, plan, request) do
-    with {:ok, restored} <- restore(cfg, plan, request) do
-      {:ok, %{restored: restored, result: verify(cfg, request, restored)}}
-    end
+    with {:ok, restored} <- restore(cfg, plan, request),
+         do: {:ok, %{restored: restored, result: verify(cfg, request, restored)}}
   end
 
   @doc false

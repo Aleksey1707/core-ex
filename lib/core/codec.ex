@@ -162,9 +162,9 @@ defmodule Core.Codec do
     Enum.each(@allowed_fmts, fn {key, allowed} ->
       value = fetch_fmt(opts, key)
 
-      if value not in allowed,
-        do:
-          Helper.Opts.reject!("#{@label}: #{key}", "ожидается одно из #{inspect(allowed)}, получено #{inspect(value)}")
+      if value not in allowed do
+        Helper.Opts.reject!("#{@label}: #{key}", "ожидается одно из #{inspect(allowed)}, получено #{inspect(value)}")
+      end
     end)
 
     validate_datetime_tz!(Keyword.fetch!(opts, :datetime_tz))
@@ -180,7 +180,8 @@ defmodule Core.Codec do
   defp validate_datetime_tz!(:app), do: :ok
 
   defp validate_datetime_tz!(tz) when is_binary(tz) do
-    if not valid_tz?(tz), do: Helper.Opts.reject!("#{@label}: datetime_tz", "неизвестная зона #{inspect(tz)}")
+    if not valid_tz?(tz),
+      do: Helper.Opts.reject!("#{@label}: datetime_tz", "неизвестная зона #{inspect(tz)}")
 
     :ok
   end
@@ -391,11 +392,9 @@ defmodule Core.Codec do
 
   defp normalize_raw(:datetime, value, type_opts) do
     with {:ok, datetime} <- Prim.DateTime.cast(value),
-         {:ok, shifted} <- Prim.DateTime.mutate(datetime, type_opts) do
-      {:ok, shifted}
-    else
-      {:error, _} -> :error
-    end
+         {:ok, shifted} <- Prim.DateTime.mutate(datetime, type_opts),
+         do: {:ok, shifted},
+         else: ({:error, _} -> :error)
   end
 
   defp normalize_raw(:date, value, _type_opts), do: normalized(Prim.Date.cast(value))

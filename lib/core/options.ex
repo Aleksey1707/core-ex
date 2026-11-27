@@ -244,7 +244,8 @@ defmodule Core.Options do
         body
 
       %{} = entry ->
-        if problem, do: Helper.Opts.reject!(where, problem)
+        if problem,
+          do: Helper.Opts.reject!(where, problem)
 
         checked(generated(var), entry, "#{inspect(module)}.#{name}/#{arity}", body, where)
     end
@@ -421,8 +422,16 @@ defmodule Core.Options do
 
   defp undocumented(schema, path) do
     Enum.flat_map(schema, fn {key, spec} ->
-      own = if is_binary(spec[:doc]), do: [], else: [key_path(path, key)]
-      nested = if is_list(spec[:keys]), do: undocumented(spec[:keys], path ++ [key]), else: []
+      own =
+        if is_binary(spec[:doc]),
+          do: [],
+          else: [key_path(path, key)]
+
+      nested =
+        if is_list(spec[:keys]),
+          do: undocumented(spec[:keys], path ++ [key]),
+          else: []
+
       own ++ nested
     end)
   end

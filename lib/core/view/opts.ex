@@ -29,9 +29,8 @@ defmodule Core.View.Opts do
   @spec forms!(term()) :: [{atom(), [field()]}]
 
   def forms!(forms) do
-    if not Keyword.keyword?(forms) do
-      Helper.Opts.reject!("#{@label}: forms", "ожидается keyword-список форм, получено #{inspect(forms)}")
-    end
+    if not Keyword.keyword?(forms),
+      do: Helper.Opts.reject!("#{@label}: forms", "ожидается keyword-список форм, получено #{inspect(forms)}")
 
     names = Keyword.keys(forms)
     FieldCheck.unique!(names, "#{@label}: forms")
@@ -69,18 +68,16 @@ defmodule Core.View.Opts do
   end
 
   defp spec_field!(name, opts, form_names, path) when is_atom(name) do
-    if not Keyword.keyword?(opts) do
-      Helper.Opts.reject!(path, "ожидается keyword-спека, получено #{inspect(opts)}")
-    end
+    if not Keyword.keyword?(opts),
+      do: Helper.Opts.reject!(path, "ожидается keyword-спека, получено #{inspect(opts)}")
 
     reject_foreign!(opts, path)
 
     {kind_key, value} = Spec.kind_key!(opts, :view, path)
     optional? = Keyword.get(opts, :optional, false)
 
-    if not is_boolean(optional?) do
-      Helper.Opts.reject!("#{path}: optional", "ожидается boolean, получено #{inspect(optional?)}")
-    end
+    if not is_boolean(optional?),
+      do: Helper.Opts.reject!("#{path}: optional", "ожидается boolean, получено #{inspect(optional?)}")
 
     {name, spec!(kind_key, value, name, form_names, path), optional?}
   end
@@ -146,17 +143,15 @@ defmodule Core.View.Opts do
     at = "#{path}: view"
     FieldCheck.module!(mod, at)
 
-    if not Core.Helper.Module.exports?(mod, :__view__, 0) do
-      Helper.Opts.reject!(at, "#{inspect(mod)} не Core.View")
-    end
+    if not Core.Helper.Module.exports?(mod, :__view__, 0),
+      do: Helper.Opts.reject!(at, "#{inspect(mod)} не Core.View")
 
     {:view, mod}
   end
 
   defp spec!(:form, form_name, _name, form_names, path) do
-    if form_name not in form_names do
-      Helper.Opts.reject!("#{path}: form", "форма #{inspect(form_name)} не объявлена в forms:")
-    end
+    if form_name not in form_names,
+      do: Helper.Opts.reject!("#{path}: form", "форма #{inspect(form_name)} не объявлена в forms:")
 
     {:form, form_name}
   end
@@ -217,9 +212,8 @@ defmodule Core.View.Opts do
 
     {^name, spec, optional?} = spec_field!(name, inner, form_names, path)
 
-    if optional? do
-      Helper.Opts.reject!("#{path}: #{label}", "optional: задаётся у самого поля, не в #{label}:")
-    end
+    if optional?,
+      do: Helper.Opts.reject!("#{path}: #{label}", "optional: задаётся у самого поля, не в #{label}:")
 
     spec
   end

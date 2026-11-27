@@ -81,9 +81,8 @@ defmodule Core.Outbox.Delivery.Mq do
   def to_message(%Record{} = record) do
     with {:ok, topic} <- Mq.Topic.new(Outbox.Topic.value(record.topic)),
          {:ok, key} <- Mq.Key.new(Outbox.Key.value(record.key)),
-         {:ok, body} <- encode_body(record.payload) do
-      Message.new(topic, headers(record), body, key)
-    end
+         {:ok, body} <- encode_body(record.payload),
+         do: Message.new(topic, headers(record), body, key)
   end
 
   # ---

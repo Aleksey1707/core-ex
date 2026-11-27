@@ -516,7 +516,10 @@ if Code.ensure_loaded?(:brod) do
 
         {:error, reason} ->
           lease_failed(state, reason)
-          if leased?(state), do: state, else: lose_lease(state)
+
+          if leased?(state),
+            do: state,
+            else: lose_lease(state)
       end
     end
 
@@ -765,7 +768,9 @@ if Code.ensure_loaded?(:brod) do
     end
 
     defp reserve(%__MODULE__{ready_request: {owner, _ref}} = state, pid) do
-      if Process.alive?(owner), do: {:error, :busy}, else: reserve(%{state | ready_request: nil}, pid)
+      if Process.alive?(owner),
+        do: {:error, :busy},
+        else: reserve(%{state | ready_request: nil}, pid)
     end
 
     defp ready?(state) do
@@ -819,9 +824,8 @@ if Code.ensure_loaded?(:brod) do
     end
 
     defp to_message(state, partition, kafka_message(offset: offset, key: key, value: value, headers: headers)) do
-      with {:ok, key} <- key(key) do
-        Message.new(state.topic, headers, value(value), key, %Mq.Position{partition: partition, offset: offset})
-      end
+      with {:ok, key} <- key(key),
+           do: Message.new(state.topic, headers, value(value), key, %Mq.Position{partition: partition, offset: offset})
     end
 
     defp key(""), do: {:ok, nil}

@@ -165,7 +165,9 @@ defmodule Core.Labels.Description do
 
   # Не-Prim struct — не лист для словаря ссылок: значение и правило вида Prim не считаются.
   defp inferred(entry, %module{} = value, :refs) do
-    if Core.Prim.prim?(module), do: prim(entry, module, value, :refs), else: plain(entry, :text, nil)
+    if Core.Prim.prim?(module),
+      do: prim(entry, module, value, :refs),
+      else: plain(entry, :text, nil)
   end
 
   defp plain(entry, kind, value), do: %{label: entry.label, kind: kind, entity: nil, value: value, refs: []}

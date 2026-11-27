@@ -98,9 +98,8 @@ defmodule Core.Prim.Integer do
 
   def cast(value, pipeline_opts) when is_binary(value) do
     with :ok <-
-           Prim.check_byte_limit(value, Keyword.get(pipeline_opts, :sec_max_len), :invalid_integer) do
-      parse(value)
-    end
+           Prim.check_byte_limit(value, Keyword.get(pipeline_opts, :sec_max_len), :invalid_integer),
+         do: parse(value)
   end
 
   def cast(_value, _pipeline_opts), do: invalid()

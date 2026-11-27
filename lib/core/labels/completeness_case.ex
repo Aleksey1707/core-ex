@@ -280,7 +280,8 @@ defmodule Core.Labels.CompletenessCase do
   end
 
   defp union(plugin) do
-    if Helper.Module.exports?(plugin, :__codec_union__, 0), do: plugin.__codec_union__()
+    if Helper.Module.exports?(plugin, :__codec_union__, 0),
+      do: plugin.__codec_union__()
   end
 
   defp variant_fields(variant) do

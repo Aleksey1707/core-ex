@@ -54,9 +54,8 @@ defmodule Core.Helper.FieldCheck do
   def prim!(mod, where) do
     module!(mod, where)
 
-    if not Prim.prim?(mod) do
-      Opts.reject!(where, "#{inspect(mod)} не Prim")
-    end
+    if not Prim.prim?(mod),
+      do: Opts.reject!(where, "#{inspect(mod)} не Prim")
 
     :ok
   end
@@ -67,9 +66,8 @@ defmodule Core.Helper.FieldCheck do
   def enum!(mod, where) do
     module!(mod, where)
 
-    if not Core.Enum.enum?(mod) do
-      Opts.reject!(where, "#{inspect(mod)} не Core.Enum")
-    end
+    if not Core.Enum.enum?(mod),
+      do: Opts.reject!(where, "#{inspect(mod)} не Core.Enum")
 
     :ok
   end

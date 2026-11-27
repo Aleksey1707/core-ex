@@ -64,9 +64,8 @@ defmodule Core.Es.Aggregate.Process.Execution do
          {:ok, {events, executed}} <- decided(cfg, call, cached),
          :ok <- cfg.repo.append(events, call.context),
          :ok <- callback(call.fun, events),
-         :ok <- in_time(target, :commit) do
-      {:ok, executed}
-    end
+         :ok <- in_time(target, :commit),
+         do: {:ok, executed}
   end
 
   # Незаведённый агрегат перечитывается `get_decision`: явная версия на пустом потоке сверяется

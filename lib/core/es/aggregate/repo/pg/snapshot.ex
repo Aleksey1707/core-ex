@@ -245,7 +245,8 @@ defmodule Core.Es.Aggregate.Repo.Pg.Snapshot do
   end
 
   defp insert(cfg, plan, states) do
-    with {:ok, rows} <- rows(cfg, plan, states), do: {:ok, insert_all!(cfg, rows)}
+    with {:ok, rows} <- rows(cfg, plan, states),
+         do: {:ok, insert_all!(cfg, rows)}
   rescue
     exception -> {:error, exception}
   end

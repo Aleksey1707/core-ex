@@ -103,7 +103,9 @@ defmodule Core.Repo.Sc do
   @spec drop_dead_key(:ets.tid(), Context.t()) :: Context.t()
 
   defp drop_dead_key(tid, context) do
-    if alive?(tid), do: context, else: Context.delete(context, @context_key)
+    if alive?(tid),
+      do: context,
+      else: Context.delete(context, @context_key)
   end
 
   defp alive?(table), do: :ets.info(table) != :undefined
@@ -161,10 +163,8 @@ defmodule Core.Repo.Sc do
     tid = Context.find(context, @context_key)
 
     with true <- is_reference(tid),
-         true <- :ets.info(tid, :owner) == self() do
-      tid
-    else
-      _ -> nil
-    end
+         true <- :ets.info(tid, :owner) == self(),
+         do: tid,
+         else: (_ -> nil)
   end
 end

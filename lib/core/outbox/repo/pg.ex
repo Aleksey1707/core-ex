@@ -79,11 +79,9 @@ defmodule Core.Outbox.Repo.Pg do
            lease_id: Outbox.LeaseID.new(),
            updated_at: updated_at
          },
-         {:ok, records} <- reserve_batch(batch_size, now_utc, topics, lease) do
-      records
-    else
-      {:error, %Error{} = error} -> raise Exc, error
-    end
+         {:ok, records} <- reserve_batch(batch_size, now_utc, topics, lease),
+         do: records,
+         else: ({:error, %Error{} = error} -> raise Exc, error)
   end
 
   @doc """
@@ -290,7 +288,8 @@ defmodule Core.Outbox.Repo.Pg do
     topics = MapSet.new(records, fn record -> Outbox.Topic.value(record.topic) end)
 
     Enum.each(Mark.pollers(), fn {name, filter} ->
-      if Outbox.topics_match?(topics, filter), do: Poller.wake(name)
+      if Outbox.topics_match?(topics, filter),
+        do: Poller.wake(name)
     end)
   end
 
@@ -307,9 +306,8 @@ defmodule Core.Outbox.Repo.Pg do
   end
 
   defp reserve_row(row, lease) do
-    with {:ok, entity} <- Schema.to_entity(row) do
-      Record.reserve(entity, lease.locked_until, lease.lease_id, lease.updated_at)
-    end
+    with {:ok, entity} <- Schema.to_entity(row),
+         do: Record.reserve(entity, lease.locked_until, lease.lease_id, lease.updated_at)
   end
 
   # Строка, которую не разобрать кодеком, при halt на первой ошибке откатывала бы

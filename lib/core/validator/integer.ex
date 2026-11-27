@@ -30,19 +30,15 @@ defmodule Core.Validator.Integer do
   end
 
   defp check_bounds(value, min, nil) when is_integer(min) do
-    if value >= min do
-      :ok
-    else
-      {:error, {:min, "минимум #{min}"}}
-    end
+    if value >= min,
+      do: :ok,
+      else: {:error, {:min, "минимум #{min}"}}
   end
 
   defp check_bounds(value, nil, max) when is_integer(max) do
-    if value <= max do
-      :ok
-    else
-      {:error, {:max, "максимум #{max}"}}
-    end
+    if value <= max,
+      do: :ok,
+      else: {:error, {:max, "максимум #{max}"}}
   end
 
   defp check_bounds(_value, nil, nil), do: :ok

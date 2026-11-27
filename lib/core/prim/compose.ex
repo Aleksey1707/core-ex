@@ -104,9 +104,8 @@ defmodule Core.Prim.Compose do
   # ---
 
   defp ensure_base!(base) do
-    if not Prim.prim?(base) do
-      Helper.Opts.reject!("#{label()}: of", "ожидается Prim-модуль, получено #{inspect(base)}")
-    end
+    if not Prim.prim?(base),
+      do: Helper.Opts.reject!("#{label()}: of", "ожидается Prim-модуль, получено #{inspect(base)}")
 
     :ok
   end

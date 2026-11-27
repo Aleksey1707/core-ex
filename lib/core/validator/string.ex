@@ -8,9 +8,8 @@ defmodule Core.Validator.String do
   @doc "Проверить строку по опциям `:min_len` / `:max_len` / `:re`."
   @impl true
   def validate(value, opts) when is_binary(value) do
-    with :ok <- check_bounds(value, Keyword.get(opts, :min_len), Keyword.get(opts, :max_len)) do
-      check_re(value, Keyword.get(opts, :re))
-    end
+    with :ok <- check_bounds(value, Keyword.get(opts, :min_len), Keyword.get(opts, :max_len)),
+         do: check_re(value, Keyword.get(opts, :re))
   end
 
   # ---
@@ -34,19 +33,15 @@ defmodule Core.Validator.String do
   end
 
   defp check_bounds(value, min_len, nil) when is_integer(min_len) do
-    if String.length(value) >= min_len do
-      :ok
-    else
-      {:error, {:min_len, "минимум #{with_symbols(min_len)}"}}
-    end
+    if String.length(value) >= min_len,
+      do: :ok,
+      else: {:error, {:min_len, "минимум #{with_symbols(min_len)}"}}
   end
 
   defp check_bounds(value, nil, max_len) when is_integer(max_len) do
-    if String.length(value) <= max_len do
-      :ok
-    else
-      {:error, {:max_len, "максимум #{with_symbols(max_len)}"}}
-    end
+    if String.length(value) <= max_len,
+      do: :ok,
+      else: {:error, {:max_len, "максимум #{with_symbols(max_len)}"}}
   end
 
   defp check_bounds(_value, nil, nil), do: :ok
@@ -54,11 +49,9 @@ defmodule Core.Validator.String do
   defp check_re(_value, nil), do: :ok
 
   defp check_re(value, %Regex{} = re) do
-    if Regex.match?(re, value) do
-      :ok
-    else
-      {:error, {:re, "неверный формат"}}
-    end
+    if Regex.match?(re, value),
+      do: :ok,
+      else: {:error, {:re, "неверный формат"}}
   end
 
   defp with_symbols(count), do: "#{count} #{symbols(count)}"

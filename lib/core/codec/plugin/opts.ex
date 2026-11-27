@@ -20,9 +20,8 @@ defmodule Core.Codec.Plugin.Opts do
   @spec types!(term()) :: [module()]
 
   def types!(types) do
-    if not (is_list(types) and Enum.all?(types, &(is_atom(&1) and not is_nil(&1)))) do
-      Helper.Opts.reject!("#{@label}: types", "ожидается список модулей, получено #{inspect(types)}")
-    end
+    if not (is_list(types) and Enum.all?(types, &(is_atom(&1) and not is_nil(&1)))),
+      do: Helper.Opts.reject!("#{@label}: types", "ожидается список модулей, получено #{inspect(types)}")
 
     types
   end
@@ -84,8 +83,17 @@ defmodule Core.Codec.Plugin.Opts do
     declared = Enum.map(Module.get_attribute(mod, :codec_declared), &elem(&1, 0))
     variant_types = Enum.map(variants, &elem(&1, 0))
     dumped = declared ++ variant_types
-    loaded = if loadable?, do: dumped ++ family(union, variants), else: []
-    generated = if loadable?, do: [dump: dumped, load: loaded], else: [dump: dumped]
+
+    loaded =
+      if loadable?,
+        do: dumped ++ family(union, variants),
+        else: []
+
+    generated =
+      if loadable?,
+        do: [dump: dumped, load: loaded],
+        else: [dump: dumped]
+
     funs = Enum.map(generated, fn {name, _types} -> {name, arity(name)} end)
 
     if dumped != [] do
@@ -108,9 +116,8 @@ defmodule Core.Codec.Plugin.Opts do
     reason = "их нет ни в types: с __core_fields__/0, ни в ручных клаузах, ни в реестре семейства union:"
     check_covered!(env, {:dump, 2}, types, dumped, reason)
 
-    if loadable? do
-      check_covered!(env, {:load, 3}, types ++ List.wrap(union), loaded, reason)
-    end
+    if loadable?,
+      do: check_covered!(env, {:load, 3}, types ++ List.wrap(union), loaded, reason)
 
     manual = for {variant, _address, _place, :manual} <- variants, do: variant
     check_covered!(env, {:dump_variant, 2}, manual, [], "ручной вариант без колбэка")
@@ -144,7 +151,11 @@ defmodule Core.Codec.Plugin.Opts do
   # Ручная клауза с первым аргументом не литералом типа может принять любой тип плагина.
   defp check_covered!(env, {name, arity} = fun, required, generated, reason) do
     targets = Enum.map(Clauses.manual_targets(env.module, fun, length(generated), form(name)), &elem(&1, 1))
-    uncovered = if :any in targets, do: [], else: (required -- generated) -- targets
+
+    uncovered =
+      if :any in targets,
+        do: [],
+        else: (required -- generated) -- targets
 
     if uncovered != [] do
       raise CompileError,

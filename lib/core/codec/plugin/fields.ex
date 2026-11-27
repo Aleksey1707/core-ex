@@ -197,9 +197,8 @@ defmodule Core.Codec.Plugin.Fields do
       personal = Core.Es.Personal.Plan.under(unquote(entries), unquote(wire_key(field.wire)))
 
       with {:ok, unquote(raw_var)} <-
-             Core.Es.Personal.Plan.load(unquote(raw), personal, unquote(type), unquote(field.name)) do
-        Core.Es.Event.Payload.redacted_result(unquote(Kind.load(field, type, raw_var)), personal != [])
-      end
+             Core.Es.Personal.Plan.load(unquote(raw), personal, unquote(type), unquote(field.name)),
+           do: Core.Es.Event.Payload.redacted_result(unquote(Kind.load(field, type, raw_var)), personal != [])
     end
   end
 

@@ -58,15 +58,18 @@ defmodule Core.Helper.Opts do
   @spec expand!(Macro.t(), Macro.Env.t(), String.t(), [atom()]) :: keyword()
 
   def expand!(opts, %Macro.Env{} = caller, label, refs \\ []) when is_list(refs) do
-    unless Keyword.keyword?(opts) do
-      reject!(label, "ожидается литеральный keyword, получено #{Macro.to_string(opts)}")
-    end
+    unless Keyword.keyword?(opts),
+      do: reject!(label, "ожидается литеральный keyword, получено #{Macro.to_string(opts)}")
 
     # Контекст функции, а не тела модуля: ссылка на алиас даёт runtime-ребро xref.
     ref_env = %{caller | function: {:__ref__, 0}}
 
     Enum.map(opts, fn {key, value} ->
-      env = if key in refs, do: ref_env, else: caller
+      env =
+        if key in refs,
+          do: ref_env,
+          else: caller
+
       {key, expand_value(Macro.expand_literals(value, env), env)}
     end)
   end
@@ -129,7 +132,8 @@ defmodule Core.Helper.Opts do
 
     missing = Enum.reject(required, &Keyword.has_key?(opts, &1))
 
-    if missing != [], do: reject!(label, "нет обязательных опций: #{inspect(missing)}")
+    if missing != [],
+      do: reject!(label, "нет обязательных опций: #{inspect(missing)}")
 
     :ok
   end
@@ -143,7 +147,8 @@ defmodule Core.Helper.Opts do
       |> List.wrap()
       |> Enum.reject(&(&1 in allowed))
 
-    if unknown != [], do: reject!(label, "неизвестные #{subject}: #{inspect(unknown)}")
+    if unknown != [],
+      do: reject!(label, "неизвестные #{subject}: #{inspect(unknown)}")
 
     :ok
   end
@@ -274,12 +279,17 @@ defmodule Core.Helper.Opts do
   end
 
   defp entry_value!(entry, inner_keys, where) do
-    if Keyword.keyword?(entry),
-      do:
-        Enum.map(entry, fn {key, value} ->
-          {key, if(key in inner_keys, do: value, else: literal_value!(value, where))}
-        end),
-      else: literal_value!(entry, where)
+    if Keyword.keyword?(entry) do
+      Enum.map(entry, fn {key, value} ->
+        {key,
+         if(key in inner_keys,
+           do: value,
+           else: literal_value!(value, where)
+         )}
+      end)
+    else
+      literal_value!(entry, where)
+    end
   end
 
   defp literal_value!(value, where) do
@@ -308,9 +318,8 @@ defmodule Core.Helper.Opts do
   end
 
   defp ensure_module!(value, label, exports) when is_atom(value) and not is_nil(value) do
-    with {:error, reason} <- Code.ensure_compiled(value) do
-      reject!(label, "модуль #{inspect(value)} недоступен (#{reason})")
-    end
+    with {:error, reason} <- Code.ensure_compiled(value),
+         do: reject!(label, "модуль #{inspect(value)} недоступен (#{reason})")
 
     Enum.each(exports, &ensure_exported!(value, &1, label))
     value
@@ -321,14 +330,12 @@ defmodule Core.Helper.Opts do
   end
 
   defp ensure_exported!(module, {name, arity}, label) do
-    unless Core.Helper.Module.exports?(module, name, arity) do
-      reject!(label, "модуль #{inspect(module)} должен экспортировать #{name}/#{arity}")
-    end
+    unless Core.Helper.Module.exports?(module, name, arity),
+      do: reject!(label, "модуль #{inspect(module)} должен экспортировать #{name}/#{arity}")
   end
 
   defp keyword!(opts, label) do
-    unless Keyword.keyword?(opts) do
-      reject!(label, "ожидается keyword opts, получено #{inspect(opts)}")
-    end
+    unless Keyword.keyword?(opts),
+      do: reject!(label, "ожидается keyword opts, получено #{inspect(opts)}")
   end
 end

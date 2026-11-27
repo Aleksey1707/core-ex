@@ -136,9 +136,8 @@ defmodule Core.Error do
   Литеральный keyword-список — проверка ключей на compile-time.
   """
   defmacro app(module, attrs) do
-    if literal_keyword_ast?(attrs) do
-      validate_factory_opts!(attrs, @app_required, @app_optional, __CALLER__)
-    end
+    if literal_keyword_ast?(attrs),
+      do: validate_factory_opts!(attrs, @app_required, @app_optional, __CALLER__)
 
     quote do
       unquote(__MODULE__).__app__(unquote(module), unquote(attrs))
@@ -170,9 +169,8 @@ defmodule Core.Error do
   Литеральный keyword-список — проверка ключей на compile-time.
   """
   defmacro many(module, attrs) do
-    if literal_keyword_ast?(attrs) do
-      validate_factory_opts!(attrs, @many_required, @many_optional, __CALLER__)
-    end
+    if literal_keyword_ast?(attrs),
+      do: validate_factory_opts!(attrs, @many_required, @many_optional, __CALLER__)
 
     quote do
       unquote(__MODULE__).__many__(unquote(module), unquote(attrs))
@@ -229,7 +227,8 @@ defmodule Core.Error do
       |> Enum.uniq()
       |> Enum.reject(&(&1 in allowed))
 
-    if unknown != [], do: raise(ArgumentError, "неизвестные опции: #{inspect(unknown)}")
+    if unknown != [],
+      do: raise(ArgumentError, "неизвестные опции: #{inspect(unknown)}")
   end
 
   defp build(kind, module, %{code: code, ns: ns, message: message} = fields) do
@@ -287,9 +286,8 @@ defmodule Core.Error do
   defp literal_keyword_ast?(_attrs), do: false
 
   defp validate_literal_message!(attrs, caller) do
-    if Keyword.get(attrs, :message) in [nil, ""] do
-      raise CompileError, file: caller.file, line: caller.line, description: @empty_message
-    end
+    if Keyword.get(attrs, :message) in [nil, ""],
+      do: raise(CompileError, file: caller.file, line: caller.line, description: @empty_message)
 
     :ok
   end

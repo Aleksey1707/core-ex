@@ -311,9 +311,8 @@ defmodule Core.Es.Event.Codec do
           when is_map_key(@es_tag_by_mod, mod) and is_map(data) and is_atom(codec) do
         with {:ok, header} <-
                Core.Es.Event.Codec.load_header(data, @es_aggregate_id, @es_by, __MODULE__),
-             {:ok, payload} <- es_load_payload(mod, field(data, :payload), codec) do
-          {:ok, Core.Es.Event.Codec.build(mod, payload, header)}
-        end
+             {:ok, payload} <- es_load_payload(mod, field(data, :payload), codec),
+             do: {:ok, Core.Es.Event.Codec.build(mod, payload, header)}
       end
 
       @es_derived Core.Es.Event.Codec.derived(@es_tag_by_mod)
@@ -430,8 +429,11 @@ defmodule Core.Es.Event.Codec do
 
   def payload_entries(_payload, {:fields, fields}), do: Core.Es.Personal.Plan.entries(fields)
 
-  def payload_entries(payload, :prim),
-    do: if(payload.__domain_personal__(), do: [%{path: [], subject: :aggregate_id}], else: [])
+  def payload_entries(payload, :prim) do
+    if payload.__domain_personal__(),
+      do: [%{path: [], subject: :aggregate_id}],
+      else: []
+  end
 
   def payload_entries(payload, :plugin) do
     case Core.Field.introspect(payload) do
@@ -519,7 +521,12 @@ defmodule Core.Es.Event.Codec do
         Core.Es.Personal.Plan.assert_writable!(
           unquote(value),
           unquote(Macro.escape(runtime)),
-          aggregate_id: unquote(if aggregate?, do: aggregate_id, else: :unknown)
+          aggregate_id:
+            unquote(
+              if aggregate?,
+                do: aggregate_id,
+                else: :unknown
+            )
         )
 
         unquote(dumped)
@@ -629,9 +636,8 @@ defmodule Core.Es.Event.Codec do
       when is_map(data) and is_map(mod_by_tag) and is_map(upcasts) do
     with {:ok, tag} <- fetch_tag(data, module),
          {tag, data} = upcast_chain(tag, data, upcasts, module),
-         {:ok, mod} <- fetch_mod(mod_by_tag, tag, module) do
-      module.load(mod, data, codec)
-    end
+         {:ok, mod} <- fetch_mod(mod_by_tag, tag, module),
+         do: module.load(mod, data, codec)
   end
 
   # Из брокера приходит `Jason.decode!/1` чего угодно: не-map — это сообщение не того

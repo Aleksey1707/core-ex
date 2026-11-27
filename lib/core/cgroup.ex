@@ -98,17 +98,20 @@ defmodule Core.Cgroup do
 
   def memory_max(opts \\ []) when is_list(opts) do
     case Keyword.get(opts, :max_path) do
-      path when is_binary(path) -> read_limit(path)
-      nil -> with :unavailable <- read_limit(path_for(opts, @v2_max)), do: v1_limit(opts)
+      path when is_binary(path) ->
+        read_limit(path)
+
+      nil ->
+        with :unavailable <- read_limit(path_for(opts, @v2_max)),
+             do: v1_limit(opts)
     end
   end
 
   # ---
 
   defp read_first(opts, v2_file, v1_file, reader) do
-    with :unavailable <- reader.(path_for(opts, v2_file)) do
-      reader.(path_for(opts, v1_file))
-    end
+    with :unavailable <- reader.(path_for(opts, v2_file)),
+         do: reader.(path_for(opts, v1_file))
   end
 
   defp read_anon(path) do
@@ -194,11 +197,9 @@ defmodule Core.Cgroup do
 
     with {:ok, contents} <- read_raw(path),
          [_ | _] = lines <- String.split(contents, "\n", trim: true),
-         relative when is_binary(relative) <- v2_relative_path(lines) do
-      {:ok, String.trim_leading(relative, "/")}
-    else
-      _ -> :unavailable
-    end
+         relative when is_binary(relative) <- v2_relative_path(lines),
+         do: {:ok, String.trim_leading(relative, "/")},
+         else: (_ -> :unavailable)
   end
 
   defp v2_relative_path(lines) do

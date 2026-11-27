@@ -35,7 +35,8 @@ defmodule Core.Es.Personal.Port do
   def open(items) when is_list(items) do
     result = call(:open, fn store -> store.open(items) end)
 
-    with {:ok, outcomes} <- result, do: emit_outcomes(outcomes)
+    with {:ok, outcomes} <- result,
+         do: emit_outcomes(outcomes)
 
     result
   end

@@ -146,7 +146,8 @@ defmodule Core.Es.Event.Family do
   end
 
   defp aggregate_problem(aggregate) do
-    unless Code.ensure_loaded?(aggregate), do: "aggregate: #{inspect(aggregate)} не найден"
+    unless Code.ensure_loaded?(aggregate),
+      do: "aggregate: #{inspect(aggregate)} не найден"
   end
 
   defp codec_problem(family, codec) do

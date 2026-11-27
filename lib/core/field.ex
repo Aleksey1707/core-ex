@@ -192,7 +192,9 @@ defmodule Core.Field do
   defp split_entry(entry, _meta, _path, acc), do: {entry, acc}
 
   defp split_spec(spec, meta, path, acc) when is_list(spec) do
-    if Keyword.keyword?(spec), do: split_nested(spec, meta, path, acc), else: {spec, acc}
+    if Keyword.keyword?(spec),
+      do: split_nested(spec, meta, path, acc),
+      else: {spec, acc}
   end
 
   defp split_spec(spec, _meta, _path, acc), do: {spec, acc}
@@ -335,7 +337,9 @@ defmodule Core.Field do
   # Реестр вариантов читается протоколом, а не модулем `Core.Union`: обратная ссылка замкнула бы
   # граф сборки (`make xref`).
   def union_variants(family) when is_atom(family) do
-    if Helper.Module.exports?(family, :__core_variants__, 0), do: family.__core_variants__(), else: []
+    if Helper.Module.exports?(family, :__core_variants__, 0),
+      do: family.__core_variants__(),
+      else: []
   end
 
   # ---
@@ -344,7 +348,8 @@ defmodule Core.Field do
   # `__core_fields__/0` в его же теле вызвать нельзя. Параллельная сборка может закрыть модуль между
   # проверкой и чтением атрибута — тогда декларации ещё нет.
   defp under_compilation(module) do
-    if Module.open?(module), do: Module.get_attribute(module, :core_fields)
+    if Module.open?(module),
+      do: Module.get_attribute(module, :core_fields)
   rescue
     ArgumentError -> nil
   end
@@ -383,7 +388,15 @@ defmodule Core.Field do
   defp typespec(fields, mode) do
     Enum.map(fields, fn %__MODULE__{name: name, spec: spec, optional?: optional?} = field ->
       type = place_type(spec, type_places(field), [], mode)
-      {name, Spec.union_type([type | if(optional?, do: [nil], else: [])])}
+
+      {name,
+       Spec.union_type([
+         type
+         | if(optional?,
+             do: [nil],
+             else: []
+           )
+       ])}
     end)
   end
 
@@ -396,7 +409,9 @@ defmodule Core.Field do
   defp place_type(spec, places, path, :read) do
     type = spec_type(spec, places, path, :read)
 
-    if path in places, do: Spec.union_type([type, quote(do: Core.Es.Personal.Destroyed.t())]), else: type
+    if path in places,
+      do: Spec.union_type([type, quote(do: Core.Es.Personal.Destroyed.t())]),
+      else: type
   end
 
   defp place_type(spec, places, path, :write), do: spec_type(spec, places, path, :write)
@@ -497,7 +512,9 @@ defmodule Core.Field do
       paths =
         for %{path: [_wire | rest]} <- personal_places([field]), runtime_path?(field.spec, rest), uniq: true, do: rest
 
-      if paths == [], do: [], else: [{field.name, paths}]
+      if paths == [],
+        do: [],
+        else: [{field.name, paths}]
     end)
     |> Map.new()
   end
@@ -660,7 +677,9 @@ defmodule Core.Field do
         mod.__domain_personal__()
 
       %Core.Union.Variant{kind: :domain, module: mod} ->
-        if fields = introspect(mod), do: personal_places?(fields), else: false
+        if fields = introspect(mod),
+          do: personal_places?(fields),
+          else: false
 
       _variant ->
         false

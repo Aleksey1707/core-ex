@@ -94,7 +94,9 @@ defmodule Core.Union do
   @spec variants(module()) :: [Variant.t()]
 
   def variants(family) when is_atom(family) do
-    if Helper.Module.exports?(family, :__core_variants__, 0), do: family.__core_variants__(), else: []
+    if Helper.Module.exports?(family, :__core_variants__, 0),
+      do: family.__core_variants__(),
+      else: []
   end
 
   @doc "Множество wire-тегов семейства по его вариантам."

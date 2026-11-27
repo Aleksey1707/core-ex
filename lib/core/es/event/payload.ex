@@ -151,7 +151,8 @@ defmodule Core.Es.Event.Payload do
   end
 
   defp under_compilation(module) do
-    if Module.open?(module), do: Module.get_attribute(module, :core_payload_role)
+    if Module.open?(module),
+      do: Module.get_attribute(module, :core_payload_role)
   rescue
     ArgumentError -> nil
   end
@@ -301,7 +302,11 @@ defmodule Core.Es.Event.Payload do
 
       entries ->
         allow = for %Core.Field{name: name, subject: subject} <- fields, not is_nil(subject), do: [name]
-        aggregate_id = if aggregate_subject?(fields), do: aggregate_id_var(), else: quote(do: :unknown)
+
+        aggregate_id =
+          if aggregate_subject?(fields),
+            do: aggregate_id_var(),
+            else: quote(do: :unknown)
 
         quote generated: true do
           Core.Es.Personal.Plan.assert_writable!(
@@ -408,7 +413,9 @@ defmodule Core.Es.Event.Payload do
   @spec mark_payload(term(), [Core.Es.Personal.Plan.entry()], String.t() | nil) :: term()
 
   def mark_payload(wire, [%{path: [], subject: :aggregate_id}], aggregate_id) when is_binary(aggregate_id) do
-    if is_nil(wire), do: nil, else: %Core.Es.Personal.Marker{subject: aggregate_id, value: wire}
+    if is_nil(wire),
+      do: nil,
+      else: %Core.Es.Personal.Marker{subject: aggregate_id, value: wire}
   end
 
   def mark_payload(wire, entries, aggregate_id) when is_map(wire),
@@ -456,9 +463,8 @@ defmodule Core.Es.Event.Payload do
                  unquote(Macro.escape(places)),
                  unquote(type),
                  unquote(name)
-               ) do
-          Core.Es.Event.Payload.redacted_result(unquote(value), unquote(places != []))
-        end
+               ),
+             do: Core.Es.Event.Payload.redacted_result(unquote(value), unquote(places != []))
     end
   end
 

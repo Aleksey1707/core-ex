@@ -86,9 +86,8 @@ defmodule Core.Prim.Date do
                  mod,
                  prim,
                  @tz || Core.Config.tz()
-               ) do
-          new(date)
-        end
+               ),
+             do: new(date)
       end
 
       @doc "Собрать из другого date/datetime-Prim; при ошибке — raise."
@@ -139,7 +138,9 @@ defmodule Core.Prim.Date do
   # ---
 
   defp ensure_prim(mod) do
-    if Prim.prim?(mod), do: :ok, else: invalid()
+    if Prim.prim?(mod),
+      do: :ok,
+      else: invalid()
   end
 
   defp to_date(%Date{} = date, _tz), do: {:ok, date}

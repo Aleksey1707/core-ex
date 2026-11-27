@@ -434,9 +434,8 @@ defmodule Core.PubSub.MqSubscriberReliable do
   defp publish_to_dlq(%__MODULE__{} = state, %Message{} = raw, error, reason) do
     with {:ok, topic} <- Mq.Topic.new(state.dlq_topic),
          {:ok, message} <-
-           Message.new(topic, dlq_headers(state, raw, error, reason), raw.body, raw.key, raw.position) do
-      state.dlq_writer.put(state.dlq_handle, message)
-    end
+           Message.new(topic, dlq_headers(state, raw, error, reason), raw.body, raw.key, raw.position),
+         do: state.dlq_writer.put(state.dlq_handle, message)
   rescue
     exception -> {:error, dlq_publish_error(exception)}
   catch

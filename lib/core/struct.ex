@@ -239,13 +239,14 @@ defmodule Core.Struct do
   end
 
   defp family!(module) do
-    if Helper.Module.exports?(module, :__es_codec__, 0),
-      do: module,
-      else:
-        Helper.Opts.reject!(
-          "#{@label}: events",
-          "ожидается семейство событий (use Core.Es.Event.Family), получено #{inspect(module)}"
-        )
+    if Helper.Module.exports?(module, :__es_codec__, 0) do
+      module
+    else
+      Helper.Opts.reject!(
+        "#{@label}: events",
+        "ожидается семейство событий (use Core.Es.Event.Family), получено #{inspect(module)}"
+      )
+    end
   end
 
   defp reject_events_field!(fields, family) do
@@ -269,17 +270,28 @@ defmodule Core.Struct do
   end
 
   defp split_defaults(fields) do
-    if Keyword.keyword?(fields),
-      do:
-        {Enum.map(fields, &without_default/1),
-         for({name, spec} <- fields, {:ok, ast} <- [default(spec)], do: {name, ast})},
-      else: {fields, []}
+    if Keyword.keyword?(fields) do
+      {Enum.map(fields, &without_default/1),
+       for({name, spec} <- fields, {:ok, ast} <- [default(spec)], do: {name, ast})}
+    else
+      {fields, []}
+    end
   end
 
-  defp without_default({name, spec}),
-    do: {name, if(Keyword.keyword?(spec), do: Keyword.delete(spec, :default), else: spec)}
+  defp without_default({name, spec}) do
+    value =
+      if Keyword.keyword?(spec),
+        do: Keyword.delete(spec, :default),
+        else: spec
 
-  defp default(spec), do: if(Keyword.keyword?(spec), do: Keyword.fetch(spec, :default), else: :error)
+    {name, value}
+  end
+
+  defp default(spec) do
+    if Keyword.keyword?(spec),
+      do: Keyword.fetch(spec, :default),
+      else: :error
+  end
 
   # ===== Inspect =====
 
@@ -360,8 +372,10 @@ defmodule Core.Struct do
   @doc false
   @spec events_family(module()) :: module() | nil
 
-  def events_family(module) when is_atom(module),
-    do: if(Helper.Module.exports?(module, :__struct_events__, 0), do: module.__struct_events__())
+  def events_family(module) when is_atom(module) do
+    if Helper.Module.exports?(module, :__struct_events__, 0),
+      do: module.__struct_events__()
+  end
 
   # Роль, чей модуль полем событий не владеет, отказывает `events:` на `@after_compile`.
   @doc false

@@ -262,13 +262,13 @@ defmodule Core.Es.Personal.Plan do
   end
 
   defp walk_spec({:union, mod}, declared, _root, _path, _plan, _uuid_prim, where) do
-    if is_nil(declared) do
-      Opts.reject!(where, "семейство #{inspect(mod)} — укажите personal: true или personal: false")
-    end
+    if is_nil(declared),
+      do: Opts.reject!(where, "семейство #{inspect(mod)} — укажите personal: true или personal: false")
   end
 
   defp walk_spec({:type, :map}, declared, _root, _path, _plan, _uuid_prim, where) do
-    if is_nil(declared), do: Opts.reject!(where, "вид type: :map — укажите personal: true или personal: false")
+    if is_nil(declared),
+      do: Opts.reject!(where, "вид type: :map — укажите personal: true или personal: false")
   end
 
   defp walk_spec({kind, inner}, declared, root, path, plan, uuid_prim, where) when kind in ~w(list set)a do
@@ -301,7 +301,9 @@ defmodule Core.Es.Personal.Plan do
   defp payload_places(payload, key) do
     cond do
       Core.Prim.prim?(payload) ->
-        if payload.__domain_personal__(), do: [%{path: [], subject: :aggregate_id}], else: []
+        if payload.__domain_personal__(),
+          do: [%{path: [], subject: :aggregate_id}],
+          else: []
 
       fields = Field.introspect(payload) ->
         Field.personal_places(fields, [], key: key)
@@ -416,11 +418,9 @@ defmodule Core.Es.Personal.Plan do
   # ---
 
   defp check_place(values, %{path: path, subject: subject}, aggregate_id, allow) do
-    if Enum.any?(allow, &List.starts_with?(path, &1)) do
-      :ok
-    else
-      each_place(values, path, [], %{[] => values}, subject, aggregate_id)
-    end
+    if Enum.any?(allow, &List.starts_with?(path, &1)),
+      do: :ok,
+      else: each_place(values, path, [], %{[] => values}, subject, aggregate_id)
   end
 
   defp each_place(value, [], prefix, ancestors, subject, aggregate_id),
@@ -462,9 +462,8 @@ defmodule Core.Es.Personal.Plan do
   defp check_value(_value, _path, _ancestors, :aggregate_id, :unknown), do: :ok
 
   defp check_value(_value, path, ancestors, subject, aggregate_id) do
-    if is_nil(subject_value(subject, aggregate_id, ancestors)) do
-      raise ArgumentError, "ПДн-место #{label(path)}: непустое ПДн-значение без субъекта"
-    end
+    if is_nil(subject_value(subject, aggregate_id, ancestors)),
+      do: raise(ArgumentError, "ПДн-место #{label(path)}: непустое ПДн-значение без субъекта")
 
     :ok
   end

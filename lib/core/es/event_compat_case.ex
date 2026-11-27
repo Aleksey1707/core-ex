@@ -293,11 +293,9 @@ defmodule Core.Es.EventCompatCase do
   # Незагруженную фикстуру показывает `check_fixtures_load/3`: здесь она не дублируется.
   defp personal_failure(path, event_codec, codec) do
     with {:ok, event} <- load_fixture(path, event_codec, codec),
-         [_ | _] = paths <- personal_paths(event, event_codec) do
-      [{path, %{personal: paths}}]
-    else
-      _ -> []
-    end
+         [_ | _] = paths <- personal_paths(event, event_codec),
+         do: [{path, %{personal: paths}}],
+         else: (_ -> [])
   end
 
   defp personal_paths(%mod{payload: payload} = event, _event_codec) do
@@ -359,11 +357,9 @@ defmodule Core.Es.EventCompatCase do
 
   defp destroyed_failure(path, event_codec, codec) do
     with {:ok, event} <- load_fixture(path, event_codec, codec),
-         :ok <- check_destroyed(event, tag(path), event_codec) do
-      []
-    else
-      {:error, reason} -> [{path, reason}]
-    end
+         :ok <- check_destroyed(event, tag(path), event_codec),
+         do: [],
+         else: ({:error, reason} -> [{path, reason}])
   end
 
   # Апкаст MAY удалить или переложить поле: у источника уничтоженное значение в результате не
@@ -449,9 +445,8 @@ defmodule Core.Es.EventCompatCase do
   defp load_fixture(path, event_codec, codec) do
     with {:ok, body} <- File.read(path),
          {:ok, data} <- Jason.decode(body),
-         :ok <- check_type(data, tag(path)) do
-      event_codec.load(event_codec.__es_family__(), data, codec)
-    end
+         :ok <- check_type(data, tag(path)),
+         do: event_codec.load(event_codec.__es_family__(), data, codec)
   end
 
   # Модуль выбирает тег конверта, а не имя файла: фикстура источника, перезаписанная текущим

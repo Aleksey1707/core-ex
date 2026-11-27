@@ -77,7 +77,11 @@ defmodule Core.Es.Personal.Test do
   defp root(%{path: []}), do: :payload
   defp root(%{path: [step | _rest]}), do: step
 
-  defp destroy_at(value, []), do: if(is_nil(value), do: nil, else: %Destroyed{})
+  defp destroy_at(value, []) do
+    if is_nil(value),
+      do: nil,
+      else: %Destroyed{}
+  end
 
   defp destroy_at(list, [:each | rest]) when is_list(list),
     do: Enum.map(list, &destroy_at(&1, rest))
@@ -108,7 +112,9 @@ defmodule Core.Es.Personal.Test do
   def fixtures(%mod{} = event) do
     wire = Config.codec().dump(event)
 
-    destroyed = if plan(mod) != [], do: through_json(walk(wire, &destroyed_value/1))
+    destroyed =
+      if plan(mod) != [],
+        do: through_json(walk(wire, &destroyed_value/1))
 
     %{open: through_json(walk(wire, &open_value/1)), destroyed: destroyed}
   end

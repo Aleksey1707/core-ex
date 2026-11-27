@@ -437,8 +437,12 @@ defmodule Core.Es.KeyReservation do
   # Индексы ключей из ПДн пачки — одним вызовом порта до записи; отказ — на всю пачку.
   defp index(steps) do
     case for({%{personal: true, scope: scope}, _event, {:reserve, key}} <- steps, do: {scope, key}) do
-      [] -> {:ok, steps}
-      items -> with {:ok, indexes} <- Port.index(items), do: {:ok, indexed(steps, indexes)}
+      [] ->
+        {:ok, steps}
+
+      items ->
+        with {:ok, indexes} <- Port.index(items),
+             do: {:ok, indexed(steps, indexes)}
     end
   end
 

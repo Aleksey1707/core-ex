@@ -37,8 +37,7 @@ defmodule Core.PubSub.MqPublisher do
   def publish(%__MODULE__{} = publisher, message, metadata, %Context{}) do
     :ok = Transact.warn_in_transaction("публикация в MQ")
 
-    with {:ok, mq_message} <- publisher.to_message.(message, metadata) do
-      publisher.writer_module.put(publisher.writer, mq_message)
-    end
+    with {:ok, mq_message} <- publisher.to_message.(message, metadata),
+         do: publisher.writer_module.put(publisher.writer, mq_message)
   end
 end

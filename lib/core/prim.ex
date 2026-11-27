@@ -78,9 +78,8 @@ defmodule Core.Prim do
 
       @enforce_keys ~w(value)a
 
-      if @redacted do
-        @derive {Inspect, except: ~w(value)a}
-      end
+      if @redacted,
+        do: @derive({Inspect, except: ~w(value)a})
 
       defstruct ~w(value)a
 
@@ -323,13 +322,14 @@ defmodule Core.Prim do
   @spec unwrap(struct()) :: term()
 
   def unwrap(%mod{value: value}) when is_atom(mod) do
-    if not prim?(mod) do
-      raise ArgumentError, "ожидается struct Prim, получено: #{inspect(mod)}"
-    end
+    if not prim?(mod),
+      do: raise(ArgumentError, "ожидается struct Prim, получено: #{inspect(mod)}")
 
     case value do
       %inner{} = nested ->
-        if prim?(inner), do: unwrap(nested), else: value
+        if prim?(inner),
+          do: unwrap(nested),
+          else: value
 
       other ->
         other

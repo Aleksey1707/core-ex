@@ -49,7 +49,10 @@ defmodule Core.Labels.Event do
     Helper.Opts.validate!(opts, @required_keys, @optional_keys, @label)
     opts = Helper.Opts.literal!(opts, @expression_keys, @label)
     title = Check.text!(opts[:title], "#{@label}: title")
-    payload = if Keyword.has_key?(opts, :payload), do: Check.text!(opts[:payload], "#{@label}: payload")
+
+    payload =
+      if Keyword.has_key?(opts, :payload),
+        do: Check.text!(opts[:payload], "#{@label}: payload")
 
     quote do
       Core.Labels.Event.host!(__MODULE__)
@@ -115,7 +118,9 @@ defmodule Core.Labels.Event do
   defp payload_kind(nil), do: :none
 
   defp payload_kind(payload) when is_atom(payload) do
-    if Core.Prim.prim?(payload), do: :prim, else: :struct
+    if Core.Prim.prim?(payload),
+      do: :prim,
+      else: :struct
   end
 
   defp ensure_fields!(env, payload) do

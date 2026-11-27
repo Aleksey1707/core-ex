@@ -46,7 +46,12 @@ defmodule Core.Codec.Plugin.Redump do
     fields = Module.get_attribute(plugin, :codec_declared)
     variants = Module.get_attribute(plugin, :codec_variants)
     union = Module.get_attribute(plugin, :codec_union)
-    {unions, manual_unions} = if variants == [], do: {[], List.wrap(union)}, else: {[union], []}
+
+    {unions, manual_unions} =
+      if variants == [],
+        do: {[], List.wrap(union)},
+        else: {[union], []}
+
     field_types = Enum.map(fields, &elem(&1, 0))
     derived = field_types ++ for {mod, _address, _place, source} <- variants, source_spec(mod, source) != nil, do: mod
 
@@ -120,11 +125,12 @@ defmodule Core.Codec.Plugin.Redump do
   defp fields_redump({type, fields}), do: {:spec, type, Macro.escape(fields_spec(fields))}
 
   defp variant_redump({mod, _address, place, :manual}, covered?) do
-    if covered?.(mod),
-      do:
-        {:spec, mod,
-         quote(do: Core.Codec.Plugin.Redump.variant_spec(unquote(Macro.escape(place)), redump_spec(unquote(mod))))},
-      else: {:missing, mod, mod}
+    if covered?.(mod) do
+      {:spec, mod,
+       quote(do: Core.Codec.Plugin.Redump.variant_spec(unquote(Macro.escape(place)), redump_spec(unquote(mod))))}
+    else
+      {:missing, mod, mod}
+    end
   end
 
   defp variant_redump({mod, _address, place, source}, _covered?) do
@@ -241,7 +247,8 @@ defmodule Core.Codec.Plugin.Redump do
   defp family([]), do: {:ok, {:map, %{}}}
 
   defp family([{_mod, {:inline, _disc}, _spec} | _rest] = entries) do
-    with {:ok, fields} <- merge(entries, nil), do: {:ok, {:map, fields}}
+    with {:ok, fields} <- merge(entries, nil),
+         do: {:ok, {:map, fields}}
   end
 
   defp family(entries) do
@@ -262,7 +269,8 @@ defmodule Core.Codec.Plugin.Redump do
   defp tag_spec(_tag, [{_mod, _place, spec}]), do: {:ok, spec}
 
   defp tag_spec(tag, members) do
-    with {:ok, fields} <- merge(members, tag), do: {:ok, {:map, fields}}
+    with {:ok, fields} <- merge(members, tag),
+         do: {:ok, {:map, fields}}
   end
 
   # Владелец ключа — первый вариант, который его объявил: его и называет конфликт.
@@ -283,7 +291,10 @@ defmodule Core.Codec.Plugin.Redump do
   end
 
   defp conflict({tag, key, mods}) do
-    where = if tag, do: "под тегом #{inspect(tag)}", else: "в форме без обёртки"
+    where =
+      if tag,
+        do: "под тегом #{inspect(tag)}",
+        else: "в форме без обёртки"
 
     "variants: — wire-ключ #{inspect(Atom.to_string(key))} с разной спекой redump у вариантов " <>
       "#{Enum.map_join(mods, ", ", &inspect/1)} #{where}; слитые варианты делят спеку ключа"

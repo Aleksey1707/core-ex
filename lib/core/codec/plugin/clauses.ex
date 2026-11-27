@@ -88,7 +88,9 @@ defmodule Core.Codec.Plugin.Clauses do
   end
 
   defp in_guard({{:., _, [:erlang, :orelse]}, _, [left, right]}, var) do
-    with {:ok, l} <- in_guard(left, var), {:ok, r} <- in_guard(right, var), do: {:ok, l ++ r}
+    with {:ok, l} <- in_guard(left, var),
+         {:ok, r} <- in_guard(right, var),
+         do: {:ok, l ++ r}
   end
 
   defp in_guard({{:., _, [:erlang, :andalso]}, _, [left, right]}, var) do

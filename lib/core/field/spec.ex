@@ -139,8 +139,12 @@ defmodule Core.Field.Spec do
 
   defp gaps_text(missing, extra) do
     [
-      if(missing != [], do: "нет обработки для видов #{inspect(missing)}"),
-      if(extra != [], do: "виды вне allowlist: #{inspect(extra)}")
+      if(missing != [],
+        do: "нет обработки для видов #{inspect(missing)}"
+      ),
+      if(extra != [],
+        do: "виды вне allowlist: #{inspect(extra)}"
+      )
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join("; ")
@@ -186,9 +190,8 @@ defmodule Core.Field.Spec do
   def struct_module!(mod, where) do
     FieldCheck.module!(mod, where)
 
-    if not Core.Helper.Module.exports?(mod, :__struct__, 0) do
-      Helper.Opts.reject!(where, "#{inspect(mod)} не struct")
-    end
+    if not Core.Helper.Module.exports?(mod, :__struct__, 0),
+      do: Helper.Opts.reject!(where, "#{inspect(mod)} не struct")
 
     :ok
   end
@@ -210,9 +213,8 @@ defmodule Core.Field.Spec do
   @spec map_opts!(term(), String.t()) :: {keyword(), keyword()}
 
   def map_opts!(inner, where) when is_binary(where) do
-    if not Keyword.keyword?(inner) or Enum.sort(Keyword.keys(inner)) != @map_keys do
-      Helper.Opts.reject!(where, "map: ожидается [key: спека, value: спека], получено #{inspect(inner)}")
-    end
+    if not Keyword.keyword?(inner) or Enum.sort(Keyword.keys(inner)) != @map_keys,
+      do: Helper.Opts.reject!(where, "map: ожидается [key: спека, value: спека], получено #{inspect(inner)}")
 
     {Keyword.fetch!(inner, :key), Keyword.fetch!(inner, :value)}
   end
@@ -226,9 +228,8 @@ defmodule Core.Field.Spec do
   end
 
   defp spec_fields!(spec, mode, where) do
-    if not Keyword.keyword?(spec) or spec == [] do
-      Helper.Opts.reject!(where, "ожидается непустой keyword-список полей, получено #{inspect(spec)}")
-    end
+    if not Keyword.keyword?(spec) or spec == [],
+      do: Helper.Opts.reject!(where, "ожидается непустой keyword-список полей, получено #{inspect(spec)}")
 
     FieldCheck.unique!(Keyword.keys(spec), where)
     fields = Enum.map(spec, fn {name, opts} -> field!(name, opts, mode, "#{where}: #{name}") end)
@@ -238,13 +239,17 @@ defmodule Core.Field.Spec do
   end
 
   defp field!(name, opts, mode, where) do
-    if not Keyword.keyword?(opts) do
-      Helper.Opts.reject!(where, "ожидается keyword-спека, получено #{inspect(opts)}")
-    end
+    if not Keyword.keyword?(opts),
+      do: Helper.Opts.reject!(where, "ожидается keyword-спека, получено #{inspect(opts)}")
 
     reject_destroyable!(opts, where)
 
-    extra = @extra_keys ++ if(mode in ~w(payload struct)a, do: [:subject], else: []) ++ personal_keys(mode)
+    extra =
+      @extra_keys ++
+        if(mode in ~w(payload struct)a,
+          do: [:subject],
+          else: []
+        ) ++ personal_keys(mode)
 
     case Keyword.keys(opts) -- (@kinds ++ extra) do
       [] -> :ok
@@ -338,13 +343,11 @@ defmodule Core.Field.Spec do
   end
 
   defp element_spec!(label, role, inner, mode, where) do
-    if not Keyword.keyword?(inner) do
-      Helper.Opts.reject!(where, "#{label}: ожидается keyword-спека #{role}, получено #{inspect(inner)}")
-    end
+    if not Keyword.keyword?(inner),
+      do: Helper.Opts.reject!(where, "#{label}: ожидается keyword-спека #{role}, получено #{inspect(inner)}")
 
-    if Keyword.has_key?(inner, :optional) do
-      Helper.Opts.reject!(where, "optional: задаётся у самого поля, не в #{label}:")
-    end
+    if Keyword.has_key?(inner, :optional),
+      do: Helper.Opts.reject!(where, "optional: задаётся у самого поля, не в #{label}:")
 
     allowed = kinds!(mode)
 

@@ -32,8 +32,7 @@ defmodule Core.PubSub.OutboxPublisher do
 
   @impl true
   def publish(%__MODULE__{} = publisher, message, metadata, %Context{} = context) do
-    with {:ok, record} <- publisher.to_record.(message, metadata) do
-      publisher.repo.append([record], context)
-    end
+    with {:ok, record} <- publisher.to_record.(message, metadata),
+         do: publisher.repo.append([record], context)
   end
 end

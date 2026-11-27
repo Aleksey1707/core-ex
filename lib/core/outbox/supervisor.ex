@@ -474,7 +474,10 @@ defmodule Core.Outbox.Supervisor do
   # Незаданное значение (`nil` из пустого env) — то же, что отсутствие: выключенному дереву оно не
   # нужно, а включённому его недостаёт. У `cluster_query:` `nil` — значение, поэтому только наличие.
   defp required!(opts, label) do
-    query = if Keyword.has_key?(opts, :cluster_query), do: [], else: [:cluster_query]
+    query =
+      if Keyword.has_key?(opts, :cluster_query),
+        do: [],
+        else: [:cluster_query]
 
     case query ++ Enum.filter(@required_when_enabled, &is_nil(Keyword.get(opts, &1))) do
       [] -> :ok

@@ -379,7 +379,8 @@ defmodule Core.Es.Aggregate.Repo.Pg do
           Result.t(struct())
 
   def get(cfg, id, version, %Context{}, opts) when is_version(version) and is_list(opts) do
-    with {:ok, [state]} <- Load.run(cfg, Request.get(cfg, id, version, opts)), do: {:ok, state}
+    with {:ok, [state]} <- Load.run(cfg, Request.get(cfg, id, version, opts)),
+         do: {:ok, state}
   end
 
   @doc false

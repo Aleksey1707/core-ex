@@ -193,18 +193,16 @@ defmodule Core.Es.ProjectionCase do
   def check_clear(projection, fixtures) when is_atom(projection) and is_binary(fixtures) do
     %{dao: dao} = declaration = projection.__es_projection__()
 
-    with {:ok, loaded} <- load_fixtures(declaration, fixtures) do
-      rolled_back(dao, fn -> check_tables(projection, dao, loaded) end)
-    end
+    with {:ok, loaded} <- load_fixtures(declaration, fixtures),
+         do: rolled_back(dao, fn -> check_tables(projection, dao, loaded) end)
   end
 
   # ---
 
   defp check_tables(projection, dao, loaded) do
     with {:ok, tables} <- written_tables(projection, dao, loaded),
-         :ok <- check_clear_result(projection.clear()) do
-      check_empty(dao, tables)
-    end
+         :ok <- check_clear_result(projection.clear()),
+         do: check_empty(dao, tables)
   end
 
   defp written_tables(projection, dao, loaded) do
@@ -524,9 +522,8 @@ defmodule Core.Es.ProjectionCase do
   defp load_fixture(path, tag, event_codec, codec) do
     with {:ok, body} <- File.read(path),
          {:ok, data} <- Jason.decode(body),
-         :ok <- check_type(data, tag) do
-      load_through_store(event_codec, data, codec)
-    end
+         :ok <- check_type(data, tag),
+         do: load_through_store(event_codec, data, codec)
   end
 
   # Тот же шаг, что у пути чтения: расшифровка всех `$pd` конверта одним вызовом `open`, затем

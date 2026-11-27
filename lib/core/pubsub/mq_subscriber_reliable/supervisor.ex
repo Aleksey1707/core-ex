@@ -169,7 +169,10 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
   end
 
   defp start(%{topics: topics, name: name, component: component} = options) do
-    start_opts = if name, do: [name: name], else: []
+    start_opts =
+      if name,
+        do: [name: name],
+        else: []
 
     with {:ok, _pid} = started <- Supervisor.start_link(__MODULE__, options, start_opts) do
       Logger.info("супервизор подписчиков: запущен: subscribers=#{names(topics)} component=#{component}")
@@ -385,7 +388,11 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
   end
 
   defp process_names(%{dlq_writer: dlq_writer, topics: topics}) do
-    dlq = if dlq_writer, do: [dlq_writer.name], else: []
+    dlq =
+      if dlq_writer,
+        do: [dlq_writer.name],
+        else: []
+
     dlq ++ Enum.flat_map(topics, &[&1.reader.name, &1.subscriber.name])
   end
 

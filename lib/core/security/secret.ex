@@ -130,7 +130,8 @@ defmodule Core.Security.Secret do
   end
 
   defp decode_key(key) do
-    with :error <- Base.decode64(key), do: Base.url_decode64(key)
+    with :error <- Base.decode64(key),
+         do: Base.url_decode64(key)
   end
 
   defp secret_key, do: Application.fetch_env!(:core, __MODULE__)[:secret_key]

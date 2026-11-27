@@ -43,7 +43,13 @@ defmodule Core.Prim.Opts do
   @spec quoted(keyword(), [atom()]) :: Macro.t()
 
   def quoted(opts, expression_keys) when is_list(opts) and is_list(expression_keys) do
-    Enum.map(opts, fn {key, value} -> {key, if(key in expression_keys, do: value, else: Macro.escape(value))} end)
+    Enum.map(opts, fn {key, value} ->
+      {key,
+       if(key in expression_keys,
+         do: value,
+         else: Macro.escape(value)
+       )}
+    end)
   end
 
   @doc "Проверить boolean-опции (`nil` — опция не задана)."
@@ -123,9 +129,8 @@ defmodule Core.Prim.Opts do
   @spec allowed!(keyword(), atom(), [term()], String.t()) :: :ok
 
   def allowed!(opts, key, allowed, label) do
-    if Keyword.has_key?(opts, key) and Keyword.get(opts, key) not in allowed do
-      bad!(label, key, "одно из #{inspect(allowed)}", Keyword.get(opts, key))
-    end
+    if Keyword.has_key?(opts, key) and Keyword.get(opts, key) not in allowed,
+      do: bad!(label, key, "одно из #{inspect(allowed)}", Keyword.get(opts, key))
 
     :ok
   end
@@ -225,9 +230,8 @@ defmodule Core.Prim.Opts do
     Enum.each(keys, fn key ->
       value = Keyword.get(opts, key)
 
-      if not is_nil(value) and not valid?.(value) do
-        bad!(label, key, expected, value)
-      end
+      if not is_nil(value) and not valid?.(value),
+        do: bad!(label, key, expected, value)
     end)
   end
 

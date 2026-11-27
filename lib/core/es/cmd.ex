@@ -94,7 +94,9 @@ defmodule Core.Es.Cmd do
   end
 
   defp stamp_hint(module) do
-    if Field.introspect(module), do: "полями без default:", else: "в @enforce_keys"
+    if Field.introspect(module),
+      do: "полями без default:",
+      else: "в @enforce_keys"
   end
 
   defp reject_personal!(env) do
@@ -156,7 +158,9 @@ defmodule Core.Es.Cmd do
     %Core.Field{spec: spec} = Enum.find(fields, &(&1.name == name))
     text = [Atom.to_string(name) | text]
 
-    if rest == [], do: {module, Enum.reverse(text)}, else: place_in(module, spec, rest, text)
+    if rest == [],
+      do: {module, Enum.reverse(text)},
+      else: place_in(module, spec, rest, text)
   end
 
   defp place_in(module, {:entity, _entity}, [], text), do: {module, Enum.reverse(text)}

@@ -113,7 +113,8 @@ defmodule Core.Repo.Pg.Children do
     rows = rows(spec, entity)
 
     guarded(pg, spec, fn ->
-      with :ok <- prune(pg, spec, entity, rows, opts), do: upsert(pg, spec, rows, opts)
+      with :ok <- prune(pg, spec, entity, rows, opts),
+           do: upsert(pg, spec, rows, opts)
     end)
   end
 
@@ -223,7 +224,8 @@ defmodule Core.Repo.Pg.Children do
   defp index(spec, rows) do
     indexed = Map.new(rows, &{key(spec, &1), &1})
 
-    if map_size(indexed) != length(rows), do: raise_duplicate_key(spec)
+    if map_size(indexed) != length(rows),
+      do: raise_duplicate_key(spec)
 
     indexed
   end
