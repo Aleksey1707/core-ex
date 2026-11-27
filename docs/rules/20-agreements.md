@@ -218,17 +218,22 @@ end)
 load/save дают запись по устаревшей копии, немой пропуск `update`
 (`Sc.find(context, Entity, id) == entity`) и невидимую в одном месте границу транзакции.
 
-## Context — последний из данных
+## Context — субъект первым, окружение последним
 
-У функций, принимающих `%Context{}`, context MUST быть последним из данных: за ним MAY стоять
-только колбэк и `opts \\ []`, ровно в таком порядке — `…, context, fun, opts \\ []`.
+Аргументы читаются по принципу: субъект первым, окружение (ambient) последним. `%Context{}` —
+окружение, поэтому у функций, которые его принимают, context MUST быть последним из данных: за ним
+MAY стоять только колбэк и `opts \\ []`, ровно в таком порядке — `…, context, fun, opts \\ []`.
 
-Исключение — модули, основная цель которых — работа с контекстом (`Context.Accessor` и производные
-вроде `CurrentUser`; также `Repo.Sc`).
+Когда контекст и есть субъект — `Core.Context`, `Context.Accessor` и производные вроде
+`CurrentUser`, `Repo.Sc` — он первый и MAY быть единственным.
 
 Колбэк идёт сразу за контекстом: он читается как продолжение вызова, а `fn ... end` в середине
 списка прячет остальные аргументы за своим многострочным телом. `opts \\ []` замыкает сигнатуру —
-аргумент со значением по умолчанию перед обязательным дал бы две арности с разным хвостом.
+аргумент со значением по умолчанию перед обязательным дал бы две арности с разным хвостом. Отсюда
+компромисс `context, fun, opts \\ []`: он держится ради `opts \\ []`, а не ради самого колбэка.
+
+`Core.Bind` с `_` — штатный обход порядка: `Transact.run(DAO, _, timeout: :infinity)` («Вложенные
+колбэки: `bind`»).
 
 ```elixir
 # плохо — колбэк в середине, хвост вызова не виден за телом функции
@@ -236,6 +241,10 @@ with_lock(id, fn -> ... end, context, opts)
 
 # хорошо — так же устроен `Core.Helper.Transact.run/3`
 with_lock(id, context, fn -> ... end, opts)
+
+# хорошо — контекст и есть субъект: он первый и единственный
+Context.put(context, :trace_id, trace_id)
+Repo.Sc.find(context, Entity, id)
 ```
 
 ## Наименование читающих функций: `find` / `get` / `get!`
@@ -290,25 +299,141 @@ end
 - Доменные guards типа вне Guard — у источника типа (например `Version.is_version/1` для
   `t() | :current`).
 
+## Identity-клаузы
+
+Identity-клауза возвращает вход, не меняя его форму: `{:error, _} = error -> error` (pass-through).
+В рукописном коде pass-through SHOULD возвращать связанный терм; реконструкция
+(`{:error, reason} -> {:error, reason}`) остаётся только там, где меняет форму результата:
+оборачивает, нормализует или отбрасывает поля.
+
+В генерируемом коде (`quote`) pass-through MUST писаться связкой; реконструкция — только при смене
+формы результата. С Elixir 1.21 связка сохраняет форму результата; на 1.20 точность вывода временно
+ниже — принятая цена (ADR-0014, `docs/adr/0014-consumer-type-safety-by-inference.md`).
+
+`case`, все клаузы которого возвращают вход, SHOULD быть удалён: вместо него — сам вызов.
+
+```elixir
+# плохо — обе клаузы пересобирают тот же тапл
+case Repo.get(id, context) do
+  {:ok, entity} -> {:ok, entity}
+  {:error, reason} -> {:error, reason}
+end
+
+# хорошо — pass-through возвращает связанный терм
+case Repo.get(id, context) do
+  {:ok, _} = ok -> ok
+  {:error, _} = error -> error
+end
+
+# хорошо — все клаузы identity: `case` удалён, остался вызов
+Repo.get(id, context)
+```
+
+```elixir
+# хорошо — связка в генерируемой клаузе
+quote generated: true do
+  case Core.Es.Aggregate.apply_decision(__MODULE__, state, command, decide(command, state)) do
+    {:ok, {events, %__MODULE__{} = executed}} when is_list(events) -> {:ok, {events, executed}}
+    {:error, _} = error -> error
+  end
+end
+```
+
+Проверяется: `make consumer-check` (`fixtures/consumer`) — генерируемый код.
+
 ## Документация
 
-У каждого публичного модуля и публичной функции должны быть `@moduledoc` / `@doc`.
+Документация — часть контракта: публичная поверхность MUST быть описана, а блок атрибутов функции
+имеет фиксированный порядок. Док пишется по-русски, термины — по `CONTEXT.md`, код — в backticks,
+первая строка — summary в одно предложение. Ссылки — `Module.fun/2`, `t:Type.t/0`, `c:callback/1`.
+
+### Порядок блока
+
+Блок описания функции: `@doc`/`@doc false` → `@deprecated` → `@since` → `@impl` → `@spec`.
+Пустая строка после последнего атрибута блока — только если `@spec` многострочная ИЛИ у функции
+больше одной исходной клаузы; иначе `def`/`defp` идёт впритык. Аргументы по умолчанию — одна
+исходная клауза.
+
+`@impl` MUST NOT опускаться ниже пустой строки. При наличии `@spec` он не прилипает к клаузам:
+стоит выше spec. Без spec и с одной клаузой — `@doc` → `@impl` → `def`; прилипание принято.
+Несколько клауз — `@impl` один раз, пустая строка по правилу выше. `defdelegate` колбэка — тот же
+порядок.
+
+```elixir
+# плохо — `@impl` ниже пустой строки, между ним и клаузами
+@doc "Обработать вызов."
+@spec handle_call(term(), GenServer.from(), term()) :: {:reply, term(), term()}
+
+@impl true
+def handle_call(:get, _from, state), do: {:reply, state, state}
+
+# хорошо — `@impl` в блоке; несколько клауз — пустая строка после spec
+@doc "Обработать вызов."
+@impl true
+@spec handle_call(term(), GenServer.from(), term()) :: {:reply, term(), term()}
+
+def handle_call(:get, _from, state), do: {:reply, state, state}
+def handle_call({:put, value}, _from, _state), do: {:reply, :ok, value}
+
+# хорошо — без spec и с одной клаузой `@impl` впритык
+@doc "Разобрать вход."
+@impl true
+def parse({:ok, data}), do: data
+
+# хорошо — одна клауза и однострочная spec: `def` впритык
+@spec count(t()) :: non_neg_integer()
+def count(%__MODULE__{} = agg), do: length(agg.items)
+```
+
+Проверяется: `make layout-check` (`scripts/layout_lint.exs`) — порядок и пустая строка.
+
+### `@impl`
+
+`@impl` MUST стоять на каждой реализации колбэка. `@impl true` — когда behaviour один;
+`@impl Behaviour` — когда их несколько или колбэк неоднозначен.
+
+`@spec` и `@doc` у реализации MAY отсутствовать: контракт задаёт `@callback`. Реализация MAY нести
+короткую заметку в `@doc`, внутренняя — `@doc false`; источником описания для `@impl` остаётся
+`@callback`, а не `@doc` функции.
+
+### `@doc` и `@moduledoc`
+
+- API-модуль MUST иметь настоящий `@moduledoc`; API-функции — настоящий `@doc`.
+- Внутренние публичные функции — `@doc false`.
+- Internal-модуль (`@moduledoc false`) — `@doc false` или без доков; `false` MUST быть осознанным
+  маркером, а не забывчивостью.
 
 `Core.Enum` — строже: в `@moduledoc` MUST быть таблица с описанием **каждого** значения
 (`11-domain.md`, «Описание значений в `@moduledoc`»).
 
+### Типы и колбэки
+
+Публичные `@type`/`@opaque` MUST иметь `@typedoc`; `@typep` требования не имеет. `@callback` MUST
+иметь `@doc`. Док стоит впритык к объявлению, без пустой строки; на объявления правило пустой
+строки не распространяется.
+
+### Примеры
+
+Пример с `iex>` MUST быть покрыт `doctest` модуля; остальные примеры MUST идти в блоке с языком
+`text` — они не исполняются.
+
+### `@shortdoc`, `@deprecated`, `@since`
+
+- `@shortdoc` MUST стоять у каждой Mix task в `lib/mix/tasks/**`.
+- `@deprecated` MUST стоять при снятии публичного API: с заменой и доком, иначе миграция
+  невозможна.
+- `@since` MAY, в блоке описания после `@deprecated`.
+
+Проверяется: `mix credo --strict` (`CredoChecks.Shortdoc`, Mix tasks) — `@shortdoc`.
+
 ## Спецификации типов
 
-Каждая публичная функция MUST иметь `@spec`. `any()` и чрезмерно широкий `term()` — SHOULD NOT.
+Покрытие спек: `def` — MUST, `@impl` — MAY отсутствовать (контракт — `@callback`), `defmacro` и
+`defdelegate` — SHOULD, `defguard` — нет. `@spec` реализации MUST NOT сужать `@callback`: спека
+либо повторяет контракт, либо опускается. `any()` и чрезмерно широкий `term()` — SHOULD NOT.
 
 Роль `@spec`: в первую очередь документация сигнатуры, во вторую — Dialyzer. Домен допустимых
 аргументов на этапе компиляции задают **clauses** / `when` (см. «Домен функции…»), не `@spec`.
-
-Исключение — функции, которые генерирует макрос внутри `quote` под `@impl true`
-(`Core.Repo.Pg`, `Core.Repo.Pg.StateStored`, `Core.Es.Aggregate.Repo.Pg`): источник типов
-там — `@callback` соответствующего behaviour, а `@spec` пришлось бы собирать `unquote`-ом
-из опций `use`. Обычный (не генерируемый) модуль с `@impl` от этого не освобождён —
-`@spec` пишется как везде.
 
 Исключение — функция, часть клауз которой генерирует сборка: `dump/2` / `load/3` плагина с
 `fields:`. Спека ручной клаузы стала бы контрактом и сгенерированных, поэтому `@spec` там MUST NOT —
@@ -318,26 +443,6 @@ end
 
 Исключение — экшены контроллера: их контракт описывает `operation/2`
 (`deps/core/docs/rules/app/15-web-api.md`, «Controller»).
-
-Визуально: после блока `@doc`/`@spec` — пустая строка, затем `def`/`defp` (или `@impl` + `def`).
-`@doc` и `@spec` без пустой строки между собой. `@impl` остаётся рядом с функцией (разрыв между
-`@spec` и `@impl`). Правило едино для одно- и многострочных спек.
-
-```elixir
-@doc "…"
-@spec name(...) :: ...
-
-def name(...) when ... do
-  ...
-end
-
-@spec foo(...) :: ...
-
-@impl true
-def foo(...) do
-  ...
-end
-```
 
 ### Форма результата
 
@@ -407,8 +512,7 @@ def parse({:ok, data}, opts), do: do_parse(data, opts)
 - Результат из библиотеки MUST сужаться паттерном в той же функции, код сужения — в
   `quote generated: true`: у части потребителей одна из clauses недостижима, и без разметки
   компилятор предупреждает в их сборке.
-- Clause, недостижимая у части потребителей, MUST NOT возвращать голую переменную
-  (`{:error, _} = error -> error`): её тело типизируется `dynamic()` и схлопывает весь результат.
+- Pass-through-клауза — «Identity-клаузы»: связка вместо реконструкции.
 - Bang-функция MUST делать `raise Core.Exc` сама, а не через `Core.Result.unwrap!/1`: результат
   `unwrap!` при сборке `Core` — `dynamic()`.
 
@@ -424,7 +528,7 @@ quote generated: true do
   def execute(%__MODULE__{} = state, command) when is_struct(command) do
     case Core.Es.Aggregate.apply_decision(__MODULE__, state, command, decide(command, state)) do
       {:ok, {events, %__MODULE__{} = executed}} when is_list(events) -> {:ok, {events, executed}}
-      {:error, reason} -> {:error, reason}
+      {:error, _} = error -> error
     end
   end
 end
@@ -590,6 +694,64 @@ def load_builtin(mod, raw, _kind) when is_atom(mod), do: mod.new(raw)
 
 Хвост из **всех** приватных модуля — MUST NOT: правило понижения держит хелпер под его публичным
 вызывающим, и в `общее` уезжает только тот, у кого вызывающий не один.
+
+## `do:`-форма
+
+Область — `if`, `unless`, `with`. В `do:`-форме тело MUST занимать одну физическую строку, а каждый
+блок (`do:`, `else:`) MUST стоять со своей строки под шапкой. «Помещается» — вся строка `do: <тело>`
+вместе с отступом укладывается в `line_length` после `mix format` (в библиотеке — 120).
+
+- Тело не помещается или занимает больше одной строки — блочная форма `do … end`; перенос тела под
+  `do:` (`do:` и тело на разных строках) MUST NOT.
+- Несколько блоков (`do`/`else`) — все в `do:`-форме или все блочные; смешение MUST NOT, включая
+  `else:` с многострочным значением в скобках при `do:` в одну строку.
+- `with` с многострочной шапкой: `do:` со своей строки, выровнен по клаузам `<-`.
+- `def …, do: …` — вне нормы; `if`/`unless`/`with` в теле такой функции норме подчиняется.
+
+```elixir
+# плохо — `do:` на строке шапки, тело сливается с условием
+if ready?, do: process(job)
+
+# хорошо — шапка отдельно, блок со своей строки
+if ready?,
+  do: process(job)
+
+# плохо — тело перенесено под `do:`
+if ready?,
+  do:
+    process(job)
+
+# хорошо — тело не помещается в строку: блок `do … end`
+if ready? do
+  process(job)
+end
+```
+
+```elixir
+# плохо — `else:` многострочный, `do:` в одну строку
+with {:ok, user} <- fetch(id),
+  do: user,
+  else: (error ->
+    log(error)
+    error
+  )
+
+# хорошо — все блоки в `do:`-форме
+with {:ok, user} <- fetch(id),
+     do: user,
+     else: (error -> error)
+
+# хорошо — все блоки блочные
+with {:ok, user} <- fetch(id) do
+  user
+else
+  error ->
+    log(error)
+    error
+end
+```
+
+Проверяется: `mix credo --strict` (`CredoChecks.ShortDo`, `scripts/credo_checks.exs`).
 
 ## Стиль кодирования
 
