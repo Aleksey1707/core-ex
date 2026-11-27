@@ -67,7 +67,6 @@ defmodule Core.Prim.String do
 
   @doc "Проверить значения опций-литералов билдера при раскрытии `use`."
   @spec validate_opts!(keyword()) :: :ok
-
   def validate_opts!(opts) do
     Prim.Opts.non_neg_integer!(opts, ~w(min_len sec_max_len)a, label())
     Prim.Opts.exclusive!(opts, :len, ~w(min_len max_len)a, label())
@@ -77,7 +76,6 @@ defmodule Core.Prim.String do
 
   @doc false
   @spec type_opts!(keyword()) :: keyword()
-
   # Опции типа с вычисленными опциями-выражениями `max_len:` / `len:` / `re:` — проверка в теле модуля.
   def type_opts!(type_opts) do
     Prim.Opts.non_neg_integer!(type_opts, ~w(max_len)a, label())
@@ -92,7 +90,6 @@ defmodule Core.Prim.String do
 
   @doc "Байтовая граница Prim: явная `sec_max_len:` либо выведенная из `max_len:`."
   @spec sec_max_len(keyword()) :: pos_integer()
-
   def sec_max_len(type_opts) do
     Keyword.get(type_opts, :sec_max_len) ||
       Keyword.fetch!(type_opts, :max_len) * @max_utf8_bytes_per_char + @sec_max_len_slack
@@ -114,9 +111,8 @@ defmodule Core.Prim.String do
   def cast(_value, _pipeline_opts), do: {:error, {:invalid_string, "невалидное значение"}}
 
   @doc false
-  @spec mutate(String.t(), keyword()) :: {:ok, String.t()}
-
   @impl true
+  @spec mutate(String.t(), keyword()) :: {:ok, String.t()}
   def mutate(value, opts) when is_binary(value) do
     {:ok, trim(value, Keyword.get(opts, :trim, true))}
   end

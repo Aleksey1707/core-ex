@@ -13,15 +13,23 @@ defmodule Core.Mutator do
 
   alias Core.Result
 
+  @typedoc "Код ошибки в `detail`."
   @type code :: atom()
+
+  @typedoc "Текст ошибки."
   @type detail :: String.t()
+
+  @typedoc "Результат мутации: новое значение, `{:ok, value}` либо ошибка с кодом и подробностями."
   @type result :: term() | Result.t(term(), {code(), detail()})
+
+  @typedoc "Спецификация мутатора: `{Module, opts}`, `fun/1`, `fun/2` или `nil`."
   @type mutate_spec ::
           {module(), keyword()}
           | (term() -> result())
           | (term(), keyword() -> result())
           | nil
 
+  @doc "Изменить значение с опциями мутатора."
   @callback mutate(value :: term(), opts :: keyword()) :: result()
 
   @doc "Запустить мутатор (модуль, функция или nil)."

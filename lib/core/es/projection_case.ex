@@ -189,7 +189,6 @@ defmodule Core.Es.ProjectionCase do
 
   @doc false
   @spec check_clear(module(), Path.t()) :: Result.unit(missing() | failed() | uncleared())
-
   def check_clear(projection, fixtures) when is_atom(projection) and is_binary(fixtures) do
     %{dao: dao} = declaration = projection.__es_projection__()
 
@@ -237,7 +236,6 @@ defmodule Core.Es.ProjectionCase do
 
   @doc false
   @spec check_destroyed(module(), Path.t()) :: Result.unit(missing() | failed() | destroyed_failed())
-
   def check_destroyed(projection, fixtures) when is_atom(projection) and is_binary(fixtures) do
     %{dao: dao, codec: codec} = declaration = projection.__es_projection__()
 
@@ -304,7 +302,6 @@ defmodule Core.Es.ProjectionCase do
 
   @doc false
   @spec check_personal(module(), Path.t()) :: Result.unit(missing() | failed() | personal_left())
-
   def check_personal(projection, fixtures) when is_atom(projection) and is_binary(fixtures) do
     %{dao: dao, codec: codec, events: events} = declaration = projection.__es_projection__()
     destroys? = KeyDestroyed in events

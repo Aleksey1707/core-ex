@@ -106,7 +106,6 @@ defmodule Core.DurationParser do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec parse(String.t(), Unit.t(), keyword()) :: Result.t(non_neg_integer())
-
   def parse(str, unit \\ :s, opts \\ []) when is_binary(str) and is_enum(unit, Unit) do
     with {:ok, ns} <- string_to_ns(str),
          do: convert(ns, unit, Keyword.fetch!(opts, :rounding), str)
@@ -114,7 +113,6 @@ defmodule Core.DurationParser do
 
   @doc "Как `parse/3`, но поднимает исключение при ошибке."
   @spec parse!(String.t(), Unit.t(), keyword()) :: non_neg_integer()
-
   def parse!(str, unit \\ :s, opts \\ []), do: Result.unwrap!(parse(str, unit, opts))
 
   @opts_schema @rounding_schema
@@ -128,7 +126,6 @@ defmodule Core.DurationParser do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec to_duration(String.t(), keyword()) :: Result.t(Duration.t())
-
   def to_duration(str, opts \\ []) when is_binary(str) do
     with {:ok, {num, den}} <- string_to_ns(str),
          {:ok, us} <- divide(num, den * @ns_per_us, Keyword.fetch!(opts, :rounding), str, :us),
@@ -137,7 +134,6 @@ defmodule Core.DurationParser do
 
   @doc "Как `to_duration/2`, но поднимает исключение при ошибке."
   @spec to_duration!(String.t(), keyword()) :: Duration.t()
-
   def to_duration!(str, opts \\ []), do: Result.unwrap!(to_duration(str, opts))
 
   @opts_schema @rounding_schema
@@ -160,7 +156,6 @@ defmodule Core.DurationParser do
 
   @doc "Как `to_timeout/2`, но поднимает исключение при ошибке."
   @spec to_timeout!(timeout_input(), keyword()) :: non_neg_integer() | :infinity
-
   def to_timeout!(input, opts \\ []), do: Result.unwrap!(__MODULE__.to_timeout(input, opts))
 
   # ---

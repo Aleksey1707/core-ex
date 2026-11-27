@@ -32,7 +32,6 @@ defmodule Core.Web.Prefer do
 
   @doc "Разобрать значения заголовков `Prefer`; без заголовка — пустые предпочтения."
   @spec parse([String.t()]) :: t()
-
   def parse(values) when is_list(values) do
     preferences =
       values
@@ -112,7 +111,6 @@ defmodule Core.Web.Prefer do
   и `wait=0` — `:respond_async`.
   """
   @spec mode(t(), pos_integer()) :: mode()
-
   def mode(%__MODULE__{respond_async: async?, wait_ms: wait_ms}, max_ms) when is_integer(max_ms) and max_ms > 0 do
     case wait_ms do
       0 -> :respond_async
@@ -130,7 +128,6 @@ defmodule Core.Web.Prefer do
   нулей (`wait=0.05`), целое — без точки.
   """
   @spec applied(t(), pos_integer(), 200 | 202) :: String.t() | nil
-
   def applied(%__MODULE__{respond_async: async?, wait_ms: wait_ms}, max_ms, status)
       when is_integer(max_ms) and max_ms > 0 and status in [200, 202] do
     case applied_tokens(async? and status == 202, wait_ms, max_ms) do

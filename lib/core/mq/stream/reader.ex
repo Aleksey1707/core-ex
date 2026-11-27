@@ -113,7 +113,6 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     подпиской в брокере и снимает её сам, иначе она висит до таймаута соединения.
     """
     @spec child_spec(keyword()) :: Supervisor.child_spec()
-
     def child_spec(opts) when is_list(opts),
       do: Core.Helper.StartOpts.child_spec(__MODULE__, opts, @start_opts_schema)
 
@@ -126,7 +125,6 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     #{Core.Options.docs(@opts_schema)}
     """
     @spec start_link(keyword()) :: GenServer.on_start()
-
     def start_link(opts) when is_list(opts) do
       GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
     end
@@ -137,9 +135,9 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     С таймаутом ожидание идёт заявкой на готовность на процесс вызывающего; чужая заявка не
     перебивается — занятый слот переводит ожидание на опрос.
     """
+    @impl true
     @spec get(t(), timeout()) :: {:ok, Message.t()} | :empty | {:error, Error.t()}
 
-    @impl true
     def get(server, timeout \\ 0)
 
     def get(server, 0) do
@@ -154,9 +152,8 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     end
 
     @doc "Зафиксировать offset текущего сообщения."
-    @spec commit(t()) :: Result.unit()
-
     @impl true
+    @spec commit(t()) :: Result.unit()
     def commit(server) do
       GenServer.call(server, :commit, @call_timeout)
     end
@@ -165,9 +162,8 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     Заявка на готовность (`Core.Mq.ReaderReliable`): `{:mq_ready, ref}` процессу `pid`, когда в
     буфере появится запись или сообщение в работе; сразу, если они уже есть.
     """
-    @spec notify_when_ready(t(), pid()) :: Result.t(reference())
-
     @impl true
+    @spec notify_when_ready(t(), pid()) :: Result.t(reference())
     def notify_when_ready(server, pid) when is_pid(pid) do
       GenServer.call(server, {:notify_when_ready, pid}, @call_timeout)
     end
@@ -201,15 +197,13 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     записи чанка, и расхождение часов в минус обрезается до нуля. `details` несёт накопленный
     `dropped_offset`.
     """
-    @spec snapshot(t()) :: Core.Mq.ReaderReliable.snapshot()
-
     @impl true
+    @spec snapshot(t()) :: Core.Mq.ReaderReliable.snapshot()
     def snapshot(server), do: GenServer.call(server, :snapshot, @call_timeout)
 
     @doc false
-    @spec init(keyword()) :: {:ok, %__MODULE__{}, {:continue, :subscribe}}
-
     @impl true
+    @spec init(keyword()) :: {:ok, %__MODULE__{}, {:continue, :subscribe}}
     def init(opts) do
       # Подписка в брокере — внешний ресурс: без trap_exit штатная остановка
       # супервизором не вызывает terminate/2, и подписка остаётся висеть.
@@ -226,6 +220,7 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
 
     @doc false
     @impl true
+
     def handle_call(:get, _from, %__MODULE__{subscription_id: nil} = state) do
       {:reply, :empty, state}
     end
@@ -299,6 +294,7 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
 
     @doc false
     @impl true
+
     def handle_info(:resubscribe, state) do
       {:noreply, subscribe(state)}
     end
@@ -353,6 +349,7 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
 
     @doc false
     @impl true
+
     def terminate(_reason, %{subscription_id: nil}), do: :ok
 
     # Накопленный дроп сохраняется здесь же: иначе штатная остановка отдаёт его назад

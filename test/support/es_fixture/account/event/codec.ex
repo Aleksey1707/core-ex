@@ -24,9 +24,9 @@ defmodule Core.EsFixture.Account.Event.Codec do
     upcasts: @upcasts
 
   @doc "Нагрузка записанного `Opened` старого тега → нагрузка следующего тега цепочки."
+  @impl true
   @spec upcast(String.t(), Es.Event.Codec.wire()) :: wire_payload()
 
-  @impl true
   def upcast("account.opened.v1", envelope),
     do: %{"caption" => field(field(envelope, :payload), :title)}
 

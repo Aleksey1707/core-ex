@@ -53,7 +53,6 @@ defmodule Core.Otel.Es do
 
   @doc "Выполнить `fun` — пачку проекции — в корневом span'е `project <имя проекции>`."
   @spec project(String.t(), pos_integer(), (-> result)) :: result when result: var
-
   def project(projection_name, version, fun)
       when is_binary(projection_name) and is_integer(version) and is_function(fun, 0) do
     attributes = %{
@@ -70,7 +69,6 @@ defmodule Core.Otel.Es do
   `from` `nil` — чекпоинт в начале истории, атрибут не ставится.
   """
   @spec batch(boolean(), non_neg_integer(), Es.Store.position() | nil) :: :ok
-
   def batch(reset?, event_count, from)
       when is_boolean(reset?) and is_integer(event_count) and event_count >= 0 do
     %{@attr_projection_reset => reset?, @attr_batch_event_count => event_count}
@@ -80,7 +78,6 @@ defmodule Core.Otel.Es do
 
   @doc "Отметить чекпоинт после пачки; `nil` — начало истории, атрибут не ставится."
   @spec checkpoint(Es.Store.position() | nil) :: :ok
-
   def checkpoint(to) do
     %{}
     |> put_position(@attr_checkpoint_to, to)
@@ -89,7 +86,6 @@ defmodule Core.Otel.Es do
 
   @doc "Отметить отказ пачки: ошибку и событие, на котором он случился (`nil` — не на событии)."
   @spec failed(Error.t(), String.t() | nil) :: :ok
-
   def failed(%Error{} = error, event_id) when is_binary(event_id) or is_nil(event_id) do
     :ok =
       %{}
@@ -171,7 +167,6 @@ defmodule Core.Otel.Es do
 
   @doc "Отметить исполнение команды: режим и число повторов после отказа записи."
   @spec executed(:inline | :process, non_neg_integer()) :: :ok
-
   def executed(mode, retries)
       when mode in ~w(inline process)a and is_integer(retries) and retries >= 0 do
     Otel.set_attributes(%{
@@ -185,7 +180,6 @@ defmodule Core.Otel.Es do
   span'а: процесс исполняет команду в OTel-контексте вызывающего.
   """
   @spec dequeued() :: :ok
-
   def dequeued, do: Otel.add_event("dequeued", %{})
 
   # ---

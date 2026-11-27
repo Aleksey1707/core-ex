@@ -85,7 +85,6 @@ defmodule Core.Prim.Wrapper do
   end
 
   @spec atoms_error!(atom(), term()) :: no_return()
-
   defp atoms_error!(key, keys),
     do: Helper.Opts.reject!("#{@label}: #{key}", "ожидается список атомов, получено #{inspect(keys)}")
 
@@ -99,7 +98,6 @@ defmodule Core.Prim.Wrapper do
   меткой обёртки. Результат — keyword-AST: собственные опции базы обёртка дописывает к нему.
   """
   @spec base_opts(keyword(), String.t()) :: keyword()
-
   def base_opts(opts, label) when is_list(opts) and is_binary(label) do
     common = Keyword.take(opts, ~w(name kind sensitive personal)a)
 

@@ -61,7 +61,6 @@ defmodule Core.Cgroup.PromEx do
 
   @doc false
   @spec execute_memory_metrics(keyword()) :: :ok
-
   def execute_memory_metrics(memory_opts) when is_list(memory_opts) do
     emit_current(memory_opts)
     emit_anon(memory_opts)

@@ -149,7 +149,6 @@ defmodule Core.Es.Aggregate.Process.Server do
   дописывает под `trap_exit`.
   """
   @spec child_spec(args()) :: Supervisor.child_spec()
-
   def child_spec(%{cfg: _cfg, id: _id} = args) do
     %{
       id: __MODULE__,
@@ -161,14 +160,12 @@ defmodule Core.Es.Aggregate.Process.Server do
 
   @doc "Запустить процесс агрегата под ключом id в `Registry` дерева."
   @spec start_link(args()) :: GenServer.on_start()
-
   def start_link(%{cfg: cfg, id: id} = args),
     do: GenServer.start_link(__MODULE__, args, name: {:via, Registry, {cfg.registry, id}})
 
   @doc false
-  @spec init(args()) :: {:ok, t(), timeout()}
-
   @impl true
+  @spec init(args()) :: {:ok, t(), timeout()}
   def init(args) do
     # Команда идёт целиком в одном `handle_call/3`: без trap_exit остановка супервизором убила бы
     # процесс посреди транзакции, и вызывающий получил бы exit вместо исхода команды.
@@ -182,10 +179,10 @@ defmodule Core.Es.Aggregate.Process.Server do
   end
 
   @doc false
+  @impl true
   @spec handle_call({:execute, request()}, GenServer.from(), t()) ::
           {:reply, reply(), t(), timeout()} | {:noreply, t(), timeout()}
 
-  @impl true
   def handle_call({:execute, request}, _from, %__MODULE__{} = server) do
     queue = System.monotonic_time() - request.enqueued_at
 
@@ -308,10 +305,10 @@ defmodule Core.Es.Aggregate.Process.Server do
   # ===== остановка =====
 
   @doc false
+  @impl true
   @spec handle_info(term(), t()) :: {:noreply, t(), timeout()} | {:stop, :normal, t()}
 
   # Таймаут без команд — простой или устаревшее состояние: уход один и тот же, разнится лог.
-  @impl true
   def handle_info(:timeout, %__MODULE__{} = server) do
     :ok = emit(server, :stop, %{reason: :idle})
 
@@ -323,9 +320,9 @@ defmodule Core.Es.Aggregate.Process.Server do
   def handle_info(_message, server), do: {:noreply, server, timeout(server)}
 
   @doc false
+  @impl true
   @spec terminate(term(), t()) :: :ok
 
-  @impl true
   def terminate(reason, _server) when reason in ~w(normal shutdown)a, do: :ok
   def terminate({:shutdown, _reason}, _server), do: :ok
 
@@ -351,11 +348,11 @@ defmodule Core.Es.Aggregate.Process.Server do
   # ===== отчёт о падении =====
 
   @doc false
+  @impl true
   @spec format_status(:gen_server.format_status()) :: :gen_server.format_status()
 
   # Отчёт о падении и `:sys.get_status/1` агрегата с ПДн в событиях: состояние и команда несут ПДн,
   # а извлечённое из Prim значение `Inspect` не скрывает.
-  @impl true
   def format_status(%{state: %__MODULE__{cfg: %{personal: true}} = server} = status) do
     status
     |> Map.put(:state, %{type: server.cfg.type, aggregate_id: server.aggregate_id, version: version(server.state)})

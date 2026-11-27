@@ -14,7 +14,6 @@ defmodule Core.Helper.Savepoint do
   Выполняет `fun` внутри SAVEPOINT на соединении `repo`.
   """
   @spec run(Ecto.Repo.t(), (-> result())) :: result()
-
   def run(repo, fun) when is_function(fun, 0) do
     name = "sp_#{System.unique_integer([:positive, :monotonic])}"
     savepoint(repo, name)

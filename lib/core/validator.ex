@@ -12,15 +12,23 @@ defmodule Core.Validator do
 
   alias Core.Result
 
+  @typedoc "Код ошибки в `detail`."
   @type code :: atom()
+
+  @typedoc "Текст ошибки."
   @type detail :: String.t()
+
+  @typedoc "Результат проверки: `:ok` либо ошибка с кодом и подробностями."
   @type result :: Result.unit({code(), detail()})
+
+  @typedoc "Спецификация валидатора: `{Module, opts}`, `fun/1`, `fun/2` или `nil`."
   @type validate_spec ::
           {module(), keyword()}
           | (term() -> result())
           | (term(), keyword() -> result())
           | nil
 
+  @doc "Проверить значение с опциями валидатора."
   @callback validate(value :: term(), opts :: keyword()) :: result()
 
   @doc "Запустить валидатор (модуль, функция или nil)."

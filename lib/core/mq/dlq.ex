@@ -88,7 +88,6 @@ defmodule Core.Mq.Dlq do
   статуса, из которого записи ушли, обнуляется, а не застывает на последнем значении.
   """
   @spec counts(Ecto.Repo.t()) :: [count()]
-
   def counts(repo) when is_atom(repo) do
     %{rows: rows} = Ecto.Adapters.SQL.query!(repo, @counts_sql, [])
     found = Map.new(rows, fn [subscriber, topic, status, count] -> {{subscriber, topic, status}, count} end)

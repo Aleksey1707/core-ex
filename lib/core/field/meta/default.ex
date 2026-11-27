@@ -10,6 +10,7 @@ defmodule Core.Field.Meta.Default do
   def roles, do: ~w(struct)a
 
   @spec normalize!(term(), map()) :: term()
+
   def normalize!(:none, _ctx), do: :none
 
   def normalize!({:default, %Core.Es.Personal.Destroyed{}}, %{where: where}) do

@@ -41,7 +41,6 @@ if Code.ensure_loaded?(OpenApiSpex) do
     #{Core.Options.docs(@opts_schema)}
     """
     @spec page(keyword()) :: [OpenApiSpex.Parameter.t()]
-
     def page(opts \\ []) when is_list(opts) do
       [
         parameter(:limit, Pagination.Limit, Keyword.fetch!(opts, :limit_default)),

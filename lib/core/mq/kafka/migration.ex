@@ -37,7 +37,6 @@ defmodule Core.Mq.Kafka.Migration do
 
   @doc "Создать таблицы смещений и аренды."
   @spec up() :: :ok
-
   def up do
     create table(:mq_kafka_offsets, primary_key: false) do
       add :subscriber_name, :text, primary_key: true
@@ -60,7 +59,6 @@ defmodule Core.Mq.Kafka.Migration do
 
   @doc "Удалить таблицы смещений и аренды."
   @spec down() :: :ok
-
   def down do
     drop table(:mq_kafka_leases)
     drop table(:mq_kafka_offsets)

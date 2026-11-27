@@ -26,17 +26,16 @@ defmodule Core.EsFixture.Catalog do
   # ===== decide =====
 
   @doc "Решение по команде каталога."
-  @spec decide(Cmd.t(), t()) :: {:ok, [Es.Aggregate.result()]}
-
   @impl true
+  @spec decide(Cmd.t(), t()) :: {:ok, [Es.Aggregate.result()]}
   def decide(%Cmd.Create{path: path}, %__MODULE__{}), do: {:ok, [Event.Created.draft(Event.Created.Payload.new(path))]}
 
   # ===== evolve =====
 
   @doc "Применение события каталога."
+  @impl true
   @spec evolve(t(), Event.t()) :: t()
 
-  @impl true
   def evolve(state, %Event.Created{payload: payload}), do: %{state | path: payload.path}
   def evolve(state, %Event.Closed{}), do: %{state | closed?: true}
 

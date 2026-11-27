@@ -10,6 +10,7 @@ defmodule Core.Field.Meta.Wire do
   def roles, do: ~w(struct payload labels)a
 
   @spec normalize!(term(), map()) :: term()
+
   def normalize!(raw, _ctx) when is_binary(raw) and raw != "", do: raw
 
   def normalize!(raw, %{where: where}),

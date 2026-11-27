@@ -39,24 +39,20 @@ defmodule Core.OtelFixture do
 
   @doc "Направить экспорт закрытых span'ов в текущий процесс."
   @spec attach() :: :ok
-
   def attach, do: :otel_simple_processor.set_exporter(:otel_exporter_pid, self())
 
   @doc "Собрать экспортированные span'ы; ожидание — до `timeout` мс на каждый."
   @spec drain(non_neg_integer()) :: [t()]
-
   def drain(timeout \\ @default_timeout_ms), do: collect(timeout, [])
 
   @doc "Найти span по имени."
   @spec find([t()], String.t()) :: t() | nil
-
   def find(spans, name) when is_list(spans) and is_binary(name) do
     Enum.find(spans, &(&1.name == name))
   end
 
   @doc "Ссылка на span как пара идентификаторов — для сверки с `links`."
   @spec ref(t()) :: link()
-
   def ref(%{trace_id: trace_id, span_id: span_id}), do: {trace_id, span_id}
 
   # ---

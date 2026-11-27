@@ -17,7 +17,6 @@ defmodule Core.PayloadRoleFixture do
 
     @doc "Ручной конструктор той же арности, что и декларация: роль нагрузки он не меняет."
     @spec new(Core.EventFixture.Name.t(), Core.DerivedFixture.Status.t()) :: t()
-
     def new(name, status), do: %__MODULE__{name: name, status: status}
   end
 
@@ -38,7 +37,6 @@ defmodule Core.PayloadRoleFixture do
 
     @doc "Ручной конструктор той же арности, что и декларация."
     @spec new(Core.EventFixture.Name.t(), Core.EventFixture.Contact.t()) :: t()
-
     def new(name, contact), do: %__MODULE__{name: name, contact: contact}
   end
 
@@ -57,7 +55,6 @@ defmodule Core.PayloadRoleFixture do
 
     @doc "Роль нагрузки, прочитанная до сборки модуля."
     @spec open_role() :: boolean()
-
     def open_role, do: @open_role
   end
 

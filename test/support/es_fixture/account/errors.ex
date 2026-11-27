@@ -7,7 +7,6 @@ defmodule Core.EsFixture.Account.Errors do
 
   @doc "Пространство имён ошибок счёта."
   @spec ns() :: atom()
-
   def ns, do: :account
 
   @doc "Доменная ошибка счёта по коду."

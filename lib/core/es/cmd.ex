@@ -58,7 +58,6 @@ defmodule Core.Es.Cmd do
 
   @doc false
   @spec __after_compile__(Macro.Env.t(), binary()) :: :ok
-
   def __after_compile__(env, _bytecode) do
     case env.module.__info__(:struct) do
       nil ->

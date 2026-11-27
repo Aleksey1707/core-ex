@@ -47,7 +47,6 @@ defmodule Core.Codec.Plugin.Fields.Kind do
 
   @doc false
   @spec pattern(Core.Field.t()) :: Macro.t()
-
   def pattern(%Core.Field{name: name} = field) do
     value = var(name)
     spec = Core.Field.wire_spec(field.spec)
@@ -59,7 +58,6 @@ defmodule Core.Codec.Plugin.Fields.Kind do
 
   @doc false
   @spec guard(Core.Field.t()) :: Macro.t() | true
-
   def guard(%Core.Field{name: name} = field) do
     value = var(name)
     spec = Core.Field.wire_spec(field.spec)
@@ -73,7 +71,6 @@ defmodule Core.Codec.Plugin.Fields.Kind do
 
   @doc false
   @spec value_guard(Core.Field.spec(), Macro.t()) :: Macro.t()
-
   def value_guard(spec, value), do: value_guard!(tag(strip(spec), :guard), strip(spec), value)
 
   # Пропускает ли guard вида любое значение-struct: у `union:` — `is_struct/1`, у `type: :map` —
@@ -81,7 +78,6 @@ defmodule Core.Codec.Plugin.Fields.Kind do
   # guard не ловит.
   @doc false
   @spec admits_struct?(Core.Field.spec()) :: boolean()
-
   def admits_struct?(spec) do
     spec = strip(spec)
 
@@ -94,7 +90,6 @@ defmodule Core.Codec.Plugin.Fields.Kind do
 
   @doc false
   @spec dump(Core.Field.t(), Macro.t()) :: Macro.t()
-
   def dump(%Core.Field{} = field, value) do
     spec = Core.Field.wire_spec(field.spec)
 
@@ -118,7 +113,6 @@ defmodule Core.Codec.Plugin.Fields.Kind do
 
   @doc false
   @spec load(Core.Field.t(), module(), Macro.t()) :: Macro.t()
-
   # Уничтоженное значение ставит обход ПДн-мест (`Core.Es.Personal.Plan`) ещё до разбора вида: у
   # `union:` — до выбора варианта, ручной Codec не вызывается. Здесь оно просто проходит насквозь.
   def load(field, type, raw) do
@@ -136,12 +130,10 @@ defmodule Core.Codec.Plugin.Fields.Kind do
 
   @doc false
   @spec var(atom()) :: Macro.t()
-
   def var(name) when is_atom(name), do: Macro.var(name, :fields_value)
 
   @doc false
   @spec codec_var() :: Macro.t()
-
   def codec_var, do: Macro.var(:codec, __MODULE__)
 
   # ---

@@ -76,7 +76,6 @@ defmodule Core.Es.Transact do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec run((-> result), keyword()) :: result when result: var
-
   def run(fun, opts \\ []) when is_function(fun, 0) and is_list(opts) do
     {result, _retries} = retrying(fun, dao(opts), Keyword.fetch!(opts, :retries))
     result
@@ -85,7 +84,6 @@ defmodule Core.Es.Transact do
   @opts_schema @opts
   @doc false
   @spec run_counted((-> result), keyword()) :: {result, non_neg_integer()} when result: var
-
   def run_counted(fun, opts \\ []) when is_function(fun, 0) and is_list(opts),
     do: retrying(fun, dao(opts), Keyword.fetch!(opts, :retries))
 

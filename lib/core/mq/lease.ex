@@ -15,7 +15,6 @@ defmodule Core.Mq.Lease do
 
   @doc false
   @spec new_token() :: token()
-
   def new_token, do: Ecto.UUID.bingenerate()
 
   @doc false
@@ -28,7 +27,6 @@ defmodule Core.Mq.Lease do
 
   @doc false
   @spec lost_error(scope(), map()) :: Error.t()
-
   def lost_error(scope, detail) when is_atom(scope) and is_map(detail) do
     Error.app(
       code: :lease_lost,

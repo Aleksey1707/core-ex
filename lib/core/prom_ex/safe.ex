@@ -35,7 +35,6 @@ defmodule Core.PromEx.Safe do
   polling-группы для тега, `label` — что собиралось, попадает в лог.
   """
   @spec execute(atom(), atom(), String.t(), (-> any())) :: :ok
-
   def execute(plugin, collector, label, fun)
       when is_atom(plugin) and is_atom(collector) and is_binary(label) and is_function(fun, 0) do
     _ = fun.()
@@ -56,7 +55,6 @@ defmodule Core.PromEx.Safe do
   засчитывается группе `collector` общего цикла.
   """
   @spec collect(atom(), atom(), String.t(), (-> list())) :: list()
-
   def collect(plugin, collector, label, fun)
       when is_atom(plugin) and is_atom(collector) and is_binary(label) and is_function(fun, 0) do
     fun.()
@@ -86,7 +84,6 @@ defmodule Core.PromEx.Safe do
   группа не строится, — серии просто не будет.
   """
   @spec error_metric([atom()], atom()) :: Telemetry.Metrics.Counter.t()
-
   def error_metric(metric_prefix, plugin) when is_list(metric_prefix) and is_atom(plugin) do
     Telemetry.Metrics.counter(
       metric_prefix ++ [:collect, :errors, :total],
@@ -99,7 +96,6 @@ defmodule Core.PromEx.Safe do
 
   @doc "Telemetry-событие отказа сбора плагина: `[:prom_ex, :plugin, plugin, :collect, :error]`."
   @spec error_event(atom()) :: [atom()]
-
   def error_event(plugin) when is_atom(plugin), do: [:prom_ex, :plugin, plugin, :collect, :error]
 
   # ---

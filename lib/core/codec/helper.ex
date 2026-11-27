@@ -20,7 +20,6 @@ defmodule Core.Codec.Helper do
 
   @doc "Dump списка сущностей через `codec.dump/1`."
   @spec dump_many([struct()], codec()) :: [term()]
-
   def dump_many(list, codec) when is_list(list) and is_atom(codec) do
     Enum.map(list, &codec.dump/1)
   end
@@ -57,7 +56,6 @@ defmodule Core.Codec.Helper do
 
   @doc "Load списка сущностей через `codec.load/2`."
   @spec load_many(module(), list(), codec()) :: Result.t(list())
-
   def load_many(mod, list, codec) when is_atom(mod) and is_list(list) and is_atom(codec) do
     Result.traverse(list, &codec.load(mod, &1))
   end
@@ -66,7 +64,6 @@ defmodule Core.Codec.Helper do
   # полям struct, а JSON-список уходит строками (ADR-0091).
   @doc false
   @spec set_wire(Enumerable.t()) :: list()
-
   def set_wire(wires) do
     wires
     |> Enum.map(&{Jason.encode!(&1), &1})
@@ -78,6 +75,5 @@ defmodule Core.Codec.Helper do
   # Ключ объекта — строка: атом enum `Jason` записал бы строкой только при кодировании.
   @doc false
   @spec enum_key(atom()) :: String.t()
-
   def enum_key(key) when is_atom(key) and not is_nil(key), do: Atom.to_string(key)
 end

@@ -39,7 +39,6 @@ defmodule Core.Es.Aggregate.Load.Plan do
 
   @doc false
   @spec new(Config.t(), boolean(), [spec()]) :: t()
-
   def new(cfg, write_snapshots?, specs) do
     marker = cfg.snapshot && Snapshot.marker(cfg)
 
@@ -54,7 +53,6 @@ defmodule Core.Es.Aggregate.Load.Plan do
 
   @doc false
   @spec refold(t(), [binary()]) :: t()
-
   def refold(%__MODULE__{streams: streams} = plan, addresses) do
     wanted = MapSet.new(addresses)
 

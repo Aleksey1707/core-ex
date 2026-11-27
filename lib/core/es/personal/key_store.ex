@@ -62,7 +62,6 @@ defmodule Core.Es.Personal.KeyStore do
   — субъект, без идентификатора ключа. Свою реализацию отказывает этой же ошибкой.
   """
   @spec subject_destroyed(subject()) :: Error.t()
-
   def subject_destroyed(subject) when is_binary(subject) do
     Error.domain(__MODULE__,
       code: :subject_destroyed,

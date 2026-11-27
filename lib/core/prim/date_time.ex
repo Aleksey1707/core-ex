@@ -104,12 +104,10 @@ defmodule Core.Prim.DateTime do
 
   @doc false
   @spec precisions() :: [atom()]
-
   def precisions, do: @precisions
 
   @doc "Проверить значения опций-литералов билдера при раскрытии `use`."
   @spec validate_opts!(keyword()) :: :ok
-
   def validate_opts!(opts) do
     Prim.Opts.struct_bounds!(opts, :after, :before, DateTime, label())
     Prim.Opts.tz!(opts, :tz, label())
@@ -131,10 +129,10 @@ defmodule Core.Prim.DateTime do
   def cast(_), do: {:error, {:invalid_datetime, "невалидное значение"}}
 
   @doc false
+  @impl true
   @spec mutate(DateTime.t(), keyword()) ::
           Result.t(DateTime.t(), {:invalid_datetime, String.t()})
 
-  @impl true
   def mutate(%DateTime{} = value, opts) do
     tz = Keyword.get(opts, :tz) || Config.tz()
     precision = Keyword.get(opts, :precision, :second)

@@ -24,7 +24,6 @@ defmodule Core.Otel.LogFilter do
 
   @doc "Добавить `trace_id` / `span_id` в metadata записи лога."
   @spec filter(:logger.log_event(), term()) :: :logger.log_event()
-
   def filter(event, _extra) do
     put_ids(event, :otel_span.hex_span_ctx(:otel_tracer.current_span_ctx()))
   end

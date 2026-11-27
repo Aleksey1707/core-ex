@@ -12,7 +12,6 @@ defmodule Core.Helper.Module do
   компиляции, поэтому ответ верен и при сборке, и в рантайме.
   """
   @spec exports?(module(), atom(), arity()) :: boolean()
-
   def exports?(mod, fun, arity) when is_atom(mod) and is_atom(fun) and is_integer(arity) do
     (:erlang.module_loaded(mod) or match?({:module, _}, Code.ensure_compiled(mod))) and
       function_exported?(mod, fun, arity)

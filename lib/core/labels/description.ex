@@ -69,7 +69,6 @@ defmodule Core.Labels.Description do
 
   @doc "Описать значение поля с подписью и спекой."
   @spec entry(Walk.label(), Fields.spec(), term()) :: described()
-
   def entry(label, spec, value), do: node(Walk.entry(label, spec, value), :details)
 
   # ---
@@ -249,7 +248,6 @@ defmodule Core.Labels.Description do
 
   @doc "Сведение сведений события: описанный узел без ссылок."
   @spec detail(described()) :: map()
-
   def detail(node), do: labelled(base(node), node.label)
 
   # ---

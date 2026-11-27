@@ -69,9 +69,9 @@ defmodule Core.EsFixture.Account do
   # ===== decide =====
 
   @doc "Решение по команде счёта."
+  @impl true
   @spec decide(Cmd.t(), t()) :: Result.t([Es.Aggregate.result()])
 
-  @impl true
   def decide(%command{}, %__MODULE__{version: nil}) when command in @on_existing,
     do: {:error, Errors.domain(__MODULE__, :not_found, nil)}
 
@@ -118,9 +118,9 @@ defmodule Core.EsFixture.Account do
   # ===== evolve =====
 
   @doc "Применение события счёта."
+  @impl true
   @spec evolve(t(), Event.t()) :: t()
 
-  @impl true
   def evolve(state, %Event.Opened{payload: payload}),
     do: %{state | name: payload.name, status: :open}
 

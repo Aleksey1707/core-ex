@@ -142,13 +142,11 @@ defmodule Core.Es.Projection.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: Supervisor.on_start()
-
   def start_link(opts) when is_list(opts), do: start(options!(opts, @start_label))
 
   @doc false
-  @spec init(options()) :: {:ok, {Supervisor.sup_flags(), [Supervisor.child_spec()]}}
-
   @impl true
+  @spec init(options()) :: {:ok, {Supervisor.sup_flags(), [Supervisor.child_spec()]}}
   def init(%{projections: projections} = options) do
     reader_opts = Map.to_list(Map.take(options, @reader_keys))
     readers = Enum.map(projections, &{Reader, [projection: &1] ++ reader_opts})
@@ -179,7 +177,6 @@ defmodule Core.Es.Projection.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec watch_list(keyword()) :: [watch_item()]
-
   def watch_list(opts) when is_list(opts) do
     case options!(opts, @watch_label) do
       %{enabled: false} -> []
@@ -270,7 +267,6 @@ defmodule Core.Es.Projection.Supervisor do
 
   @doc false
   @spec projection(term()) :: Result.t(module(), String.t())
-
   def projection(value) do
     if is_atom(value) and Core.Helper.Module.exports?(value, :__es_projection__, 0),
       do: {:ok, value},

@@ -65,12 +65,10 @@ defmodule Core.Es.Aggregate.Load.Engine do
 
   @doc false
   @spec spec(op(), [stream()], keyword()) :: spec()
-
   def spec(op, streams, opts), do: %{op: op, opts: opts, streams: streams}
 
   @doc false
   @spec read(Config.t(), Plan.t(), spec()) :: Result.t(loaded())
-
   def read(cfg, plan, request) do
     with {:ok, restored} <- restore(cfg, plan, request),
          do: {:ok, %{restored: restored, result: verify(cfg, request, restored)}}
@@ -78,7 +76,6 @@ defmodule Core.Es.Aggregate.Load.Engine do
 
   @doc false
   @spec mismatch(Config.t(), struct(), pos_integer() | nil, :expected | :address) :: Error.t()
-
   def mismatch(cfg, state, expected, source), do: version_mismatch(cfg, detail(cfg, state, expected, source))
 
   # ---

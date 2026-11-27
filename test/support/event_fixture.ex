@@ -80,12 +80,10 @@ defmodule Core.EventFixture do
 
     @doc "Wire-имя события."
     @spec name(t()) :: String.t()
-
     def name(event), do: Core.EventFixture.Event.Codec.type(event)
 
     @doc "Множество wire-имён событий агрегата."
     @spec names() :: MapSet.t(String.t())
-
     def names, do: Core.EventFixture.Event.Codec.types()
   end
 
@@ -156,9 +154,9 @@ defmodule Core.EventFixture do
       upcasts: @upcasts
 
     @doc "Нагрузка записанного события старого тега → нагрузка следующего тега цепочки."
+    @impl true
     @spec upcast(String.t(), Es.Event.Codec.wire()) :: wire_payload()
 
-    @impl true
     def upcast("fixture.created.v1", envelope),
       do: %{"caption" => field(field(envelope, :payload), :title)}
 
@@ -173,7 +171,6 @@ defmodule Core.EventFixture do
 
   @doc "Событие с нагрузкой; поля envelope — новые значения."
   @spec created(String.t()) :: Event.Created.t()
-
   def created(name \\ "Приёмка") when is_binary(name) do
     Event.Created.new(
       Event.Created.Payload.new(Name.new!(name)),
@@ -187,7 +184,6 @@ defmodule Core.EventFixture do
 
   @doc "Событие с ПДн двух субъектов: контакт лица `person_id` и заметка об агрегате."
   @spec contact_set(PersonID.t() | nil, String.t() | nil, String.t()) :: Event.ContactSet.t()
-
   def contact_set(person_id, contact, note) when is_binary(note) do
     Event.ContactSet.new(
       Event.ContactSet.Payload.new(person_id, contact && Contact.new!(contact), Note.new!(note)),
@@ -201,7 +197,6 @@ defmodule Core.EventFixture do
 
   @doc "Событие без нагрузки; поля envelope — новые значения."
   @spec closed() :: Event.Closed.t()
-
   def closed do
     Event.Closed.new(
       AggID.new(),
@@ -214,7 +209,6 @@ defmodule Core.EventFixture do
 
   @doc "Событие, перенесённое в поток `id` на версию `version`."
   @spec in_stream(Event.t(), AggID.t(), pos_integer()) :: Event.t()
-
   def in_stream(event, %AggID{} = id, version) when is_integer(version) do
     %{event | aggregate_id: id, aggregate_version: Version.new!(version)}
   end
@@ -225,7 +219,6 @@ defmodule Core.EventFixture do
   `events` — `[Name: payload]`, нагрузка `nil` — событие без нагрузки.
   """
   @spec family_ast(module(), keyword(module() | nil)) :: Macro.t()
-
   def family_ast(codec, events \\ [Done: nil]) when is_atom(codec) and is_list(events) do
     family = Module.concat(codec, Family)
 

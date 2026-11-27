@@ -54,7 +54,6 @@ defmodule Core.Es.Aggregate.Repo.Pg.Config do
   значения по умолчанию.
   """
   @spec resolve(t(), module(), module(), module()) :: t()
-
   def resolve(%__MODULE__{} = cfg, dao, codec, source) do
     %{cfg | dao: dao, codec: codec, source: source}
   end

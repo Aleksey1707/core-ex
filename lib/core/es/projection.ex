@@ -594,7 +594,6 @@ defmodule Core.Es.Projection do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec run_once(module(), keyword()) :: outcome()
-
   def run_once(projection, opts \\ []) when is_atom(projection) and is_list(opts) do
     projection
     |> Batch.run(projection.__es_projection__(), Keyword.fetch!(opts, :batch_size))
@@ -611,7 +610,6 @@ defmodule Core.Es.Projection do
 
   @doc "Ключ `wait:` usecase, который после commit ждёт проекцию: `@opts_schema [wait: wait_option()]`."
   @spec wait_option() :: keyword()
-
   def wait_option do
     [
       type: {:or, [{:in, [:none]}, :pos_integer]},

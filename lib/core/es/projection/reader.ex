@@ -112,7 +112,6 @@ defmodule Core.Es.Projection.Reader do
   читатель дописывает под `trap_exit`.
   """
   @spec child_spec(keyword()) :: Supervisor.child_spec()
-
   def child_spec(opts) when is_list(opts) do
     %{
       id: Keyword.fetch!(opts, :projection),
@@ -155,14 +154,12 @@ defmodule Core.Es.Projection.Reader do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: GenServer.on_start()
-
   def start_link(opts) when is_list(opts),
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.fetch!(opts, :projection))
 
   @doc false
-  @spec init(keyword()) :: {:ok, t()}
-
   @impl true
+  @spec init(keyword()) :: {:ok, t()}
   def init(opts) do
     # Пачка идёт целиком в одном `handle_info/2`: без trap_exit остановка супервизором убила бы
     # процесс посреди транзакции, и сделанная пачкой работа откатилась бы.
@@ -192,9 +189,9 @@ defmodule Core.Es.Projection.Reader do
   end
 
   @doc false
+  @impl true
   @spec handle_info(term(), t()) :: {:noreply, t()}
 
-  @impl true
   def handle_info(:tick, state), do: {:noreply, cycle(state)}
 
   # На повторе и при чекпоинте новее версии `wake` пропускается: новые события не делают
@@ -206,9 +203,8 @@ defmodule Core.Es.Projection.Reader do
   def handle_info(_message, state), do: {:noreply, state}
 
   @doc false
-  @spec terminate(term(), t()) :: :ok
-
   @impl true
+  @spec terminate(term(), t()) :: :ok
   def terminate(reason, %__MODULE__{declaration: declaration}) do
     Logger.info("проекция: читатель остановлен: projection=#{declaration.name} reason=#{inspect(reason)}")
 

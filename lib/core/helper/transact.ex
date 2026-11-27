@@ -14,7 +14,6 @@ defmodule Core.Helper.Transact do
   Выполняет `fun` в транзакции `repo`.
   """
   @spec run(Ecto.Repo.t(), (-> a), keyword()) :: a when a: var
-
   def run(repo, fun, opts \\ []) when is_function(fun, 0) and is_list(opts) do
     case repo.transact(fn -> to_ecto(fun.()) end, opts) do
       {:ok, :none} -> :ok
@@ -30,7 +29,6 @@ defmodule Core.Helper.Transact do
   и растягивает блокировки строк — см. `docs/rules/10-architecture.md`.
   """
   @spec warn_in_transaction(String.t()) :: :ok
-
   def warn_in_transaction(label) when is_binary(label) do
     if Config.dao().in_transaction?() do
       Logger.error(

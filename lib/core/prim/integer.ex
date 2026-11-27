@@ -58,7 +58,6 @@ defmodule Core.Prim.Integer do
 
   @doc "Проверить значения опций-литералов билдера при раскрытии `use`."
   @spec validate_opts!(keyword()) :: :ok
-
   def validate_opts!(opts) do
     Prim.Opts.non_neg_integer!(opts, ~w(sec_max_len)a, label())
     Prim.Opts.exclusive!(opts, :exact, ~w(min max)a, label())
@@ -66,7 +65,6 @@ defmodule Core.Prim.Integer do
 
   @doc false
   @spec type_opts!(keyword(), keyword()) :: keyword()
-
   # Опции типа с вычисленными опциями-выражениями `exact:` — проверка в теле модуля.
   def type_opts!(type_opts, sec_max_len) do
     Prim.Opts.int_bounds!(type_opts, :min, :max, label())
@@ -80,14 +78,12 @@ defmodule Core.Prim.Integer do
 
   @doc "Байтовая граница строкового ввода: явная `sec_max_len:` либо выведенная из границ."
   @spec sec_max_len(keyword()) :: pos_integer()
-
   def sec_max_len(type_opts) do
     Keyword.get(type_opts, :sec_max_len) || derived_sec_max_len(type_opts)
   end
 
   @doc false
   @spec cast(term()) :: Result.t(integer(), {:invalid_integer, String.t()})
-
   # Арность 1 — для вызова без опций (read-путь кодека): значение оттуда уже разобрано.
   def cast(value), do: cast(value, [])
 

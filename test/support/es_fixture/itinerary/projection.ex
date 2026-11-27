@@ -36,9 +36,9 @@ defmodule Core.EsFixture.Itinerary.Projection do
   end
 
   @doc "Событие маршрута → строки шагов."
+  @impl true
   @spec project(Core.Es.Event.t()) :: Result.unit()
 
-  @impl true
   def project(%Planned{payload: %Planned.Payload{steps: steps}} = event) do
     id = Config.codec().dump(event.aggregate_id)
     {_count, nil} = Config.dao().delete_all(from(s in Step, where: s.aggregate_id == ^id))
@@ -68,9 +68,8 @@ defmodule Core.EsFixture.Itinerary.Projection do
   end
 
   @doc "Очистить read-модель."
-  @spec clear() :: :ok
-
   @impl true
+  @spec clear() :: :ok
   def clear do
     {_count, nil} = Config.dao().delete_all(Step)
     :ok

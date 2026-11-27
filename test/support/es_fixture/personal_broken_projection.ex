@@ -34,9 +34,9 @@ defmodule Core.EsFixture.PersonalBrokenProjection do
   end
 
   @doc "Владелец счёта → строка; событие уничтожения ключа ничего не чистит."
+  @impl true
   @spec project(Core.Es.Event.t()) :: :ok
 
-  @impl true
   def project(%Account.Event.HolderSet{payload: %Account.Event.HolderSet.Payload{holder: holder}} = event) do
     row = %{aggregate_id: Config.codec().dump(event.aggregate_id), holder: Account.Holder.value(holder)}
     {1, nil} = Config.dao().insert_all(Holder, [row])
@@ -46,9 +46,8 @@ defmodule Core.EsFixture.PersonalBrokenProjection do
   def project(%KeyDestroyed{}), do: :ok
 
   @doc "Очистить read-модель."
-  @spec clear() :: :ok
-
   @impl true
+  @spec clear() :: :ok
   def clear do
     {_count, nil} = Config.dao().delete_all(Holder)
     :ok

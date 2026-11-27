@@ -27,7 +27,6 @@ defmodule Core.Prim.Opts do
   опций-выражений там AST, их значения проверяет тело модуля.
   """
   @spec prepare!(Macro.t(), Macro.Env.t(), module()) :: keyword()
-
   def prepare!(opts, %Macro.Env{} = caller, wrapper) when is_atom(wrapper) do
     label = wrapper.label()
     opts = Helper.Opts.expand!(opts, caller, label)
@@ -41,7 +40,6 @@ defmodule Core.Prim.Opts do
 
   @doc "keyword-AST опций для `quote`: опции-литералы — через `Macro.escape/1`, опции-выражения — AST как есть."
   @spec quoted(keyword(), [atom()]) :: Macro.t()
-
   def quoted(opts, expression_keys) when is_list(opts) and is_list(expression_keys) do
     Enum.map(opts, fn {key, value} ->
       {key,
@@ -54,35 +52,30 @@ defmodule Core.Prim.Opts do
 
   @doc "Проверить boolean-опции (`nil` — опция не задана)."
   @spec boolean!(keyword(), [atom()], String.t()) :: :ok
-
   def boolean!(opts, keys, label) do
     each_given(opts, keys, label, "true или false", &is_boolean/1)
   end
 
   @doc "Проверить целые неотрицательные опции."
   @spec non_neg_integer!(keyword(), [atom()], String.t()) :: :ok
-
   def non_neg_integer!(opts, keys, label) do
     each_given(opts, keys, label, "целое ≥ 0", &(is_integer(&1) and &1 >= 0))
   end
 
   @doc "Проверить целые положительные опции."
   @spec pos_integer!(keyword(), [atom()], String.t()) :: :ok
-
   def pos_integer!(opts, keys, label) do
     each_given(opts, keys, label, "целое ≥ 1", &(is_integer(&1) and &1 >= 1))
   end
 
   @doc "Проверить целые опции."
   @spec integer!(keyword(), [atom()], String.t()) :: :ok
-
   def integer!(opts, keys, label) do
     each_given(opts, keys, label, "целое", &is_integer/1)
   end
 
   @doc "Проверить, что опция не задана вместе с другими."
   @spec exclusive!(keyword(), atom(), [atom()], String.t()) :: :ok
-
   def exclusive!(opts, key, keys, label) do
     if Keyword.has_key?(opts, key) do
       case Enum.filter(keys, &Keyword.has_key?(opts, &1)) do
@@ -96,7 +89,6 @@ defmodule Core.Prim.Opts do
 
   @doc "Раскрыть точную границу `key:` в пару `min_key` / `max_key`."
   @spec expand_bound!(keyword(), atom(), atom(), atom(), (term() -> term())) :: keyword()
-
   def expand_bound!(opts, key, min_key, max_key, transform \\ & &1) do
     case Keyword.pop(opts, key) do
       {nil, opts} ->
@@ -113,21 +105,18 @@ defmodule Core.Prim.Opts do
 
   @doc "Проверить непустые строковые опции."
   @spec non_empty_string!(keyword(), [atom()], String.t()) :: :ok
-
   def non_empty_string!(opts, keys, label) do
     each_given(opts, keys, label, "непустая строка", &(is_binary(&1) and &1 != ""))
   end
 
   @doc "Проверить, что опция — UUID-строка любой версии и формы."
   @spec uuid!(keyword(), atom(), String.t()) :: :ok
-
   def uuid!(opts, key, label) do
     each_given(opts, [key], label, "UUID-строка", &(is_binary(&1) and match?({:ok, _info}, UUID.info(&1))))
   end
 
   @doc "Проверить, что значение опции — одно из `allowed`."
   @spec allowed!(keyword(), atom(), [term()], String.t()) :: :ok
-
   def allowed!(opts, key, allowed, label) do
     if Keyword.has_key?(opts, key) and Keyword.get(opts, key) not in allowed,
       do: bad!(label, key, "одно из #{inspect(allowed)}", Keyword.get(opts, key))
@@ -137,14 +126,12 @@ defmodule Core.Prim.Opts do
 
   @doc "Проверить, что опция — `%Regex{}`."
   @spec regex!(keyword(), atom(), String.t()) :: :ok
-
   def regex!(opts, key, label) do
     each_given(opts, [key], label, "%Regex{} (`~r/.../`)", &is_struct(&1, Regex))
   end
 
   @doc "Проверить целочисленные границы и их порядок (`min` ≤ `max`)."
   @spec int_bounds!(keyword(), atom(), atom(), String.t()) :: :ok
-
   def int_bounds!(opts, min_key, max_key, label) do
     each_given(opts, [min_key, max_key], label, "целое", &is_integer/1)
     order!(opts, min_key, max_key, label, &compare_number/2)
@@ -152,7 +139,6 @@ defmodule Core.Prim.Opts do
 
   @doc "Проверить границы-struct (`%Date{}` / `%DateTime{}`) и их порядок."
   @spec struct_bounds!(keyword(), atom(), atom(), module(), String.t()) :: :ok
-
   def struct_bounds!(opts, min_key, max_key, mod, label) do
     each_given(opts, [min_key, max_key], label, "%#{inspect(mod)}{}", &is_struct(&1, mod))
     order!(opts, min_key, max_key, label, &mod.compare/2)
@@ -160,7 +146,6 @@ defmodule Core.Prim.Opts do
 
   @doc "Проверить границы `Decimal` (число, строка или `%Decimal{}`) и их порядок."
   @spec decimal_bounds!(keyword(), atom(), atom(), String.t()) :: :ok
-
   def decimal_bounds!(opts, min_key, max_key, label) do
     decimal!(opts, [min_key, max_key], label)
     order!(opts, min_key, max_key, label, &compare_decimal/2)
@@ -168,7 +153,6 @@ defmodule Core.Prim.Opts do
 
   @doc "Проверить значения `Decimal` (число, строку или `%Decimal{}`)."
   @spec decimal!(keyword(), [atom()], String.t()) :: :ok
-
   def decimal!(opts, keys, label) do
     each_given(opts, keys, label, "число, строку или %Decimal{}", &decimal?/1)
   end
@@ -181,7 +165,6 @@ defmodule Core.Prim.Opts do
   иначе только форма имени.
   """
   @spec tz!(keyword(), atom(), String.t()) :: :ok
-
   def tz!(opts, key, label) do
     case Keyword.get(opts, key) do
       nil -> :ok
@@ -265,7 +248,6 @@ defmodule Core.Prim.Opts do
   defp decimal?(_value), do: false
 
   @spec bad!(String.t(), atom(), String.t(), term()) :: no_return()
-
   defp bad!(label, key, expected, value),
     do: Helper.Opts.reject!("#{label}: #{key}", "ожидается #{expected}, получено #{inspect(value)}")
 end

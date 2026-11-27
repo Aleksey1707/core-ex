@@ -227,7 +227,6 @@ defmodule Core.Es.EventCompatCase do
 
   @doc false
   @spec check_tag_fixtures(module(), Path.t()) :: Result.unit(missing())
-
   def check_tag_fixtures(event_codec, fixtures)
       when is_atom(event_codec) and is_binary(fixtures) do
     event_codec.types()
@@ -237,7 +236,6 @@ defmodule Core.Es.EventCompatCase do
 
   @doc false
   @spec check_upcast_fixtures(module(), Path.t()) :: Result.unit(missing())
-
   def check_upcast_fixtures(event_codec, fixtures)
       when is_atom(event_codec) and is_binary(fixtures) do
     check_present(upcast_sources(event_codec), fixtures)
@@ -247,7 +245,6 @@ defmodule Core.Es.EventCompatCase do
 
   @doc false
   @spec check_fixtures_load(module(), Path.t(), module()) :: Result.unit(failed())
-
   def check_fixtures_load(event_codec, fixtures, codec)
       when is_atom(event_codec) and is_binary(fixtures) and is_atom(codec) do
     event_codec
@@ -257,7 +254,6 @@ defmodule Core.Es.EventCompatCase do
 
   @doc false
   @spec check_upcasts_load(module(), Path.t(), module()) :: Result.unit(failed())
-
   def check_upcasts_load(event_codec, fixtures, codec)
       when is_atom(event_codec) and is_binary(fixtures) and is_atom(codec) do
     event_codec
@@ -280,7 +276,6 @@ defmodule Core.Es.EventCompatCase do
 
   @doc false
   @spec check_personal_fields(module(), Path.t(), module()) :: Result.unit(personal())
-
   def check_personal_fields(event_codec, fixtures, codec)
       when is_atom(event_codec) and is_binary(fixtures) and is_atom(codec) do
     event_codec
@@ -332,7 +327,6 @@ defmodule Core.Es.EventCompatCase do
 
   @doc false
   @spec check_destroyed_fixtures(module(), Path.t()) :: Result.unit(missing())
-
   def check_destroyed_fixtures(event_codec, fixtures)
       when is_atom(event_codec) and is_binary(fixtures) do
     event_codec.__es_personal__()
@@ -344,7 +338,6 @@ defmodule Core.Es.EventCompatCase do
 
   @doc false
   @spec check_destroyed_load(module(), Path.t(), module()) :: Result.unit(failed())
-
   def check_destroyed_load(event_codec, fixtures, codec)
       when is_atom(event_codec) and is_binary(fixtures) and is_atom(codec) do
     fixtures

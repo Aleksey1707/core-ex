@@ -44,7 +44,6 @@ defmodule Mix.Tasks.Mq.Dlq.Requeue do
   задан).
   """
   @spec parse!([String.t()]) :: {Dlq.target(), String.t() | nil}
-
   def parse!(argv) when is_list(argv) do
     {opts, _rest} = OptionParser.parse!(argv, strict: @switches)
 

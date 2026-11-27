@@ -234,7 +234,6 @@ defmodule Core.Outbox.Supervisor do
 
   @doc "Спецификация ребёнка супервизора: `id` — модуль, дерево — одно на ноду."
   @spec child_spec(keyword()) :: Supervisor.child_spec()
-
   def child_spec(opts) when is_list(opts) do
     %{id: __MODULE__, start: {__MODULE__, :start_link, [opts]}, type: :supervisor}
   end
@@ -248,7 +247,6 @@ defmodule Core.Outbox.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: Supervisor.on_start()
-
   def start_link(opts) when is_list(opts) do
     options = options!(opts, @start_label)
     :ok = singleton!(options)
@@ -320,9 +318,8 @@ defmodule Core.Outbox.Supervisor do
   # ===== дети =====
 
   @doc false
-  @spec init(enabled_options()) :: {:ok, {Supervisor.sup_flags(), [Supervisor.child_spec()]}}
-
   @impl true
+  @spec init(enabled_options()) :: {:ok, {Supervisor.sup_flags(), [Supervisor.child_spec()]}}
   def init(%{connection: connection, pollers: pollers} = options) do
     :ok = Mark.put(Enum.map(pollers, &{&1.name, &1.topics}))
 
@@ -385,7 +382,6 @@ defmodule Core.Outbox.Supervisor do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec watch_list(keyword()) :: [watch_item()]
-
   def watch_list(opts) when is_list(opts) do
     case options!(opts, @watch_label) do
       %{enabled: false} ->

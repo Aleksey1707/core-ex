@@ -238,7 +238,6 @@ defmodule Core.Es.Event.TagsCase do
 
   @doc false
   @spec check_type_format([codec()], [module()]) :: Result.unit(bad_type())
-
   def check_type_format(codecs, except_types) when is_list(codecs) and is_list(except_types) do
     codecs
     |> Enum.reject(&(&1.codec in except_types or valid_type?(&1)))
@@ -274,7 +273,6 @@ defmodule Core.Es.Event.TagsCase do
 
   @doc false
   @spec check_tag_uniqueness([codec()]) :: Result.unit(duplicate_tags())
-
   def check_tag_uniqueness(codecs) when is_list(codecs) do
     codecs
     |> Enum.flat_map(fn %{codec: codec, tags: tags} -> Enum.map(tags, &{&1, codec}) end)
@@ -284,7 +282,6 @@ defmodule Core.Es.Event.TagsCase do
 
   @doc false
   @spec check_type_uniqueness([codec()]) :: Result.unit(duplicate_types())
-
   def check_type_uniqueness(codecs) when is_list(codecs) do
     codecs
     |> Enum.map(&{&1.type, &1.codec})

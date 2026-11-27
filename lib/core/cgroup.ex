@@ -51,7 +51,6 @@ defmodule Core.Cgroup do
   """
   @spec memory_current() :: {:ok, non_neg_integer()} | :unavailable
   @spec memory_current(keyword()) :: {:ok, non_neg_integer()} | :unavailable
-
   def memory_current(opts \\ []) when is_list(opts) do
     case Keyword.get(opts, :current_path) do
       path when is_binary(path) -> read_bytes(path)
@@ -74,7 +73,6 @@ defmodule Core.Cgroup do
   """
   @spec memory_anon() :: {:ok, non_neg_integer()} | :unavailable
   @spec memory_anon(keyword()) :: {:ok, non_neg_integer()} | :unavailable
-
   def memory_anon(opts \\ []) when is_list(opts) do
     case Keyword.get(opts, :stat_path) do
       path when is_binary(path) -> read_anon(path)
@@ -95,7 +93,6 @@ defmodule Core.Cgroup do
   """
   @spec memory_max() :: {:ok, pos_integer()} | :unlimited | :unavailable
   @spec memory_max(keyword()) :: {:ok, pos_integer()} | :unlimited | :unavailable
-
   def memory_max(opts \\ []) when is_list(opts) do
     case Keyword.get(opts, :max_path) do
       path when is_binary(path) ->

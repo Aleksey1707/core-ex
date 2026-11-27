@@ -52,7 +52,6 @@ defmodule Core.Codec.Plugin.Fields do
 
   @doc false
   @spec dump_args_ir(module(), [Core.Field.t()]) :: [Macro.t()]
-
   def dump_args_ir(type, fields) do
     pairs = Enum.map(fields, &{&1.name, Kind.pattern(&1)})
 
@@ -61,7 +60,6 @@ defmodule Core.Codec.Plugin.Fields do
 
   @doc false
   @spec dump_guard_ir([Core.Field.t()]) :: Macro.t()
-
   def dump_guard_ir(fields) do
     guards =
       Enum.flat_map(fields, fn field ->
@@ -76,23 +74,19 @@ defmodule Core.Codec.Plugin.Fields do
 
   @doc false
   @spec dump_pairs_ir([Core.Field.t()]) :: [{String.t(), Macro.t()}]
-
   def dump_pairs_ir(fields), do: Enum.map(fields, &{&1.wire, Kind.dump(&1, var(&1.name))})
 
   @doc false
   @spec dump_body_ir([Core.Field.t()]) :: Macro.t()
-
   def dump_body_ir(fields), do: quote(generated: true, do: %{unquote_splicing(dump_pairs_ir(fields))})
 
   # Аргумент `new/N` — шаблон вида поля: голова закрывает Prim, сущность, множество и словарь.
   @doc false
   @spec new_args_ir([Core.Field.t()]) :: [Macro.t()]
-
   def new_args_ir(fields), do: Enum.map(fields, &Kind.pattern/1)
 
   @doc false
   @spec new_guard_ir([Core.Field.t()]) :: Macro.t()
-
   def new_guard_ir(fields), do: and_guards(Enum.flat_map(fields, &field_guard_ir/1))
 
   # ===== блоки дампа значения поля =====
@@ -108,12 +102,10 @@ defmodule Core.Codec.Plugin.Fields do
 
   @doc false
   @spec dump_pattern_ir(Core.Field.t()) :: {atom(), Macro.t()}
-
   def dump_pattern_ir(field), do: {field.name, Kind.pattern(field)}
 
   @doc false
   @spec field_guard_ir(Core.Field.t()) :: [Macro.t()]
-
   def field_guard_ir(field) do
     case Kind.guard(field) do
       true -> []
@@ -123,34 +115,28 @@ defmodule Core.Codec.Plugin.Fields do
 
   @doc false
   @spec dump_value_ir(Core.Field.spec(), Macro.t(), boolean()) :: Macro.t()
-
   def dump_value_ir(spec, value, optional?), do: Kind.dump(spec_field(spec, optional?), value)
 
   @doc false
   @spec value_guard_ir(Core.Field.spec(), Macro.t()) :: Macro.t()
-
   def value_guard_ir(spec, value), do: Kind.value_guard(spec, value)
 
   @doc false
   @spec admits_struct_ir(Core.Field.spec()) :: boolean()
-
   def admits_struct_ir(spec), do: Kind.admits_struct?(spec)
 
   # ===== load =====
 
   @doc false
   @spec load_args(module()) :: [Macro.t()]
-
   def load_args(type), do: [type, wire_var(), codec_var()]
 
   @doc false
   @spec load_guard() :: Macro.t()
-
   def load_guard, do: quote(generated: true, do: is_map(unquote(wire_var())) and is_atom(unquote(codec_var())))
 
   @doc false
   @spec load_body_ir(module(), [Core.Field.t()]) :: Macro.t()
-
   def load_body_ir(type, fields) do
     entries = Macro.var(:personal_entries, __MODULE__)
     steps = Enum.map(fields, &ir_load_step(type, &1, entries))
@@ -206,7 +192,6 @@ defmodule Core.Codec.Plugin.Fields do
 
   @doc false
   @spec load_value_ir(module(), atom(), Core.Field.spec(), Macro.t(), boolean()) :: Macro.t()
-
   def load_value_ir(type, name, spec, raw, optional?),
     do: Kind.load(spec_field(spec, optional?, name), type, raw)
 
@@ -216,7 +201,6 @@ defmodule Core.Codec.Plugin.Fields do
   # спеки в коде плагина, а не внешние данные, и таблицу атомов не засоряет.
   @doc false
   @spec wire_key(String.t()) :: atom()
-
   # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
   def wire_key(wire) when is_binary(wire), do: String.to_atom(wire)
 
@@ -237,17 +221,14 @@ defmodule Core.Codec.Plugin.Fields do
   # Поля — в своём контексте: поле с именем `codec` или `wire` не перекрывает аргумент функции.
   @doc false
   @spec var(atom()) :: Macro.t()
-
   def var(name) when is_atom(name), do: Kind.var(name)
 
   @doc false
   @spec codec_var() :: Macro.t()
-
   def codec_var, do: Kind.codec_var()
 
   @doc false
   @spec wire_var() :: Macro.t()
-
   def wire_var, do: Macro.var(:wire, __MODULE__)
 
   # ===== общее =====

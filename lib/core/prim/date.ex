@@ -99,7 +99,6 @@ defmodule Core.Prim.Date do
 
   @doc "Проверить значения опций-литералов билдера при раскрытии `use`."
   @spec validate_opts!(keyword()) :: :ok
-
   def validate_opts!(opts) do
     Prim.Opts.struct_bounds!(opts, :after, :before, Date, label())
     Prim.Opts.tz!(opts, :tz, label())

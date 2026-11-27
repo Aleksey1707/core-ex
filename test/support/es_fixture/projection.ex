@@ -71,9 +71,9 @@ defmodule Core.EsFixture.Projection do
   end
 
   @doc "Событие потока → строка read-модели."
+  @impl true
   @spec project(Core.Es.Event.t()) :: Result.unit()
 
-  @impl true
   def project(%Account.Event.Opened{payload: payload} = event),
     do: insert(event, "account", payload.name)
 
@@ -103,9 +103,8 @@ defmodule Core.EsFixture.Projection do
   end
 
   @doc "Очистить read-модель."
-  @spec clear() :: :ok
-
   @impl true
+  @spec clear() :: :ok
   def clear do
     {_count, nil} = Config.dao().delete_all(Row)
     {_count, nil} = Config.dao().delete_all(Holder)

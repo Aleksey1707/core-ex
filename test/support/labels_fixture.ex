@@ -90,7 +90,6 @@ defmodule Core.LabelsFixture do
 
     @doc "Имена по id для резолвера `resolver`."
     @spec get(module(), [struct()], Context.t()) :: Result.t(%{struct() => String.t() | nil})
-
     def get(resolver, ids, %Context{} = context) when is_atom(resolver) and is_list(ids) do
       send(self(), {:get_names, resolver, ids})
       names = Context.find(context, :names) || %{}
@@ -107,9 +106,8 @@ defmodule Core.LabelsFixture do
 
     @behaviour Core.Labels.Resolver
 
-    @spec get_names([struct()], Core.Context.t()) :: Core.Result.t(%{struct() => String.t() | nil})
-
     @impl true
+    @spec get_names([struct()], Core.Context.t()) :: Core.Result.t(%{struct() => String.t() | nil})
     def get_names(ids, context), do: Core.LabelsFixture.Names.get(__MODULE__, ids, context)
   end
 
@@ -118,9 +116,8 @@ defmodule Core.LabelsFixture do
 
     @behaviour Core.Labels.Resolver
 
-    @spec get_names([struct()], Core.Context.t()) :: Core.Result.t(%{struct() => String.t() | nil})
-
     @impl true
+    @spec get_names([struct()], Core.Context.t()) :: Core.Result.t(%{struct() => String.t() | nil})
     def get_names(ids, context), do: Core.LabelsFixture.Names.get(__MODULE__, ids, context)
   end
 
@@ -515,17 +512,14 @@ defmodule Core.LabelsFixture do
 
     @doc "Телефон текстом функции."
     @spec phone(Core.LabelsFixture.Contact.Phone.t()) :: String.t()
-
     def phone(%Core.LabelsFixture.Contact.Phone{value: value}), do: "Тел. " <> value
 
     @doc "Позиция без имени: id выходит текстом, а не ссылкой."
     @spec ref(Core.LabelsFixture.ItemID.t()) :: String.t()
-
     def ref(%Core.LabelsFixture.ItemID{}), do: "Позиция"
 
     @doc "Текст, падающий при вызове: словарь ссылок презентационное значение не считает."
     @spec raise_text(Core.LabelsFixture.ItemID.t()) :: no_return()
-
     def raise_text(_value), do: raise("text: не вычисляется сбором ссылок")
   end
 
@@ -1583,7 +1577,6 @@ defmodule Core.LabelsFixture do
 
     @doc "Ссылка на учётную запись: дамп id и имя."
     @spec user_ref(String.t(), String.t() | nil) :: %{id: String.t(), login: String.t() | nil}
-
     def user_ref(id, login) when is_binary(id), do: %{id: id, login: login}
   end
 end

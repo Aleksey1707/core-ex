@@ -54,7 +54,6 @@ defmodule Core.Mq.Client do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec ensure_available!(keyword()) :: :ok
-
   def ensure_available!(opts) when is_list(opts) do
     label = Keyword.fetch!(opts, :label)
     dep = Keyword.fetch!(opts, :dep)

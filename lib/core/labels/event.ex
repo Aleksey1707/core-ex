@@ -75,7 +75,6 @@ defmodule Core.Labels.Event do
 
   @doc false
   @spec host!(module()) :: :ok
-
   def host!(module) when is_atom(module) do
     if Core.Es.Event.declared?(module),
       do: :ok,
@@ -87,7 +86,6 @@ defmodule Core.Labels.Event do
   # Модуль нагрузки известен только из `__es_payload__/0` собранного события.
   @doc false
   @spec __after_compile__(Macro.Env.t(), binary()) :: :ok
-
   def __after_compile__(env, _bytecode) do
     module = env.module
     payload = module.__es_payload__()

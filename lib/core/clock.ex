@@ -17,6 +17,5 @@ defmodule Core.Clock do
 
   @doc "Доменное «сейчас»: UTC `DateTime` с микросекундами от реализации из `Core.Config.clock/0`."
   @spec now() :: DateTime.t()
-
   def now, do: Config.clock().now()
 end

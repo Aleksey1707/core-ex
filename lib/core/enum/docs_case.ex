@@ -108,7 +108,6 @@ defmodule Core.Enum.DocsCase do
 
   @doc false
   @spec enums!(atom()) :: [module()]
-
   def enums!(otp_app) when is_atom(otp_app) do
     with modules when is_list(modules) <- Application.spec(otp_app, :modules),
          [_ | _] = enums <- Enum.filter(modules, &Core.Enum.enum?/1) do
@@ -123,7 +122,6 @@ defmodule Core.Enum.DocsCase do
 
   @doc false
   @spec check_table([module()]) :: Result.unit(no_table())
-
   def check_table(enums) when is_list(enums) do
     case Enum.flat_map(enums, &missing_table/1) do
       [] -> :ok
@@ -145,7 +143,6 @@ defmodule Core.Enum.DocsCase do
 
   @doc false
   @spec check_undocumented([module()]) :: Result.unit(undocumented())
-
   def check_undocumented(enums) when is_list(enums) do
     enums
     |> Enum.flat_map(&tables/1)
@@ -155,7 +152,6 @@ defmodule Core.Enum.DocsCase do
 
   @doc false
   @spec check_unknown([module()]) :: Result.unit(unknown())
-
   def check_unknown(enums) when is_list(enums) do
     enums
     |> Enum.flat_map(&tables/1)

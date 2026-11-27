@@ -206,7 +206,6 @@ defmodule Core.Mq.PromEx do
   # недоступность одного reader'а, чтобы она не уносила метрики остальных.
   @doc false
   @spec execute_reader_metrics({module(), atom(), [term()]}) :: :ok
-
   def execute_reader_metrics({mod, fun, args}) when is_atom(mod) and is_atom(fun) do
     Safe.execute(:mq, :readers, "mq readers", fn ->
       groups =
@@ -222,7 +221,6 @@ defmodule Core.Mq.PromEx do
 
   @doc false
   @spec execute_kafka_reader_metrics({module(), atom(), [term()]}) :: :ok
-
   def execute_kafka_reader_metrics({mod, fun, args}) when is_atom(mod) and is_atom(fun) do
     Safe.execute(:mq, :kafka_readers, "mq kafka readers", fn ->
       now = System.os_time(:millisecond)
@@ -240,7 +238,6 @@ defmodule Core.Mq.PromEx do
 
   @doc false
   @spec execute_dlq_reader_metrics({module(), atom(), [term()]}) :: :ok
-
   def execute_dlq_reader_metrics({mod, fun, args}) when is_atom(mod) and is_atom(fun) do
     Safe.execute(:mq, :dlq_readers, "mq dlq readers", fn ->
       groups =

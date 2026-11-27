@@ -14,9 +14,9 @@ defmodule Core.EsFixture.Account.HolderKey do
     personal: true
 
   @doc "Указание владельца занимает ключ, закрытие снимает."
+  @impl true
   @spec reservation(Event.t()) :: {:reserve, Account.Holder.t()} | :release | :keep
 
-  @impl true
   def reservation(%Event.Opened{}), do: :keep
   def reservation(%Event.Renamed{}), do: :keep
   def reservation(%Event.HolderSet{payload: payload}), do: {:reserve, payload.holder}
@@ -25,8 +25,7 @@ defmodule Core.EsFixture.Account.HolderKey do
   def reservation(%Event.Verified{}), do: :keep
 
   @doc "Ключ — значение владельца."
-  @spec to_key(Account.Holder.t()) :: String.t()
-
   @impl true
+  @spec to_key(Account.Holder.t()) :: String.t()
   def to_key(%Account.Holder{} = holder), do: Account.Holder.value(holder)
 end

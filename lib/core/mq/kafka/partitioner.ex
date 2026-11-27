@@ -27,7 +27,6 @@ defmodule Core.Mq.Kafka.Partitioner do
 
   @doc "`Utils.murmur2` Java-клиента Kafka: знаковое 32-битное целое."
   @spec murmur2(binary()) :: integer()
-
   def murmur2(data) when is_binary(data) do
     hash = finalize(blocks(data, bxor(@seed, byte_size(data))))
 

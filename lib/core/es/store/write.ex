@@ -30,7 +30,6 @@ defmodule Core.Es.Store.Write do
 
   @doc "Записать непустую пачку событий агрегата в хранилище событий и outbox; `opts` — опции записи outbox."
   @spec append(Plan.t(), [Es.Event.t(), ...], Context.t(), keyword()) :: Core.Result.unit()
-
   def append(
         %Plan{event_codec: event_codec, outbox: outbox, mismatch: mismatch} = plan,
         [_ | _] = events,

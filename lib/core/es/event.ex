@@ -320,7 +320,6 @@ defmodule Core.Es.Event do
 
   @doc false
   @spec declared?(module()) :: boolean()
-
   def declared?(module) when is_atom(module), do: Module.defines?(module, {:__es_payload__, 0})
 
   # Модуль нагрузки MAY быть вложен в событие: при раскрытии `use` он ещё не собран, поэтому проверки по

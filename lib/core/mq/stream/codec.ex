@@ -28,7 +28,6 @@ defmodule Core.Mq.Stream.Codec do
   не выразить без искажения (ADR-0032), и выброс такого сообщения в стрим отказывает громко.
   """
   @spec encode(Message.t()) :: Result.t(binary())
-
   def encode(%Message{} = message) do
     with :ok <- encodable_body(message.body),
          :ok <- encodable_key(message.key),
@@ -110,7 +109,6 @@ defmodule Core.Mq.Stream.Codec do
 
   @doc "JSON binary → Message."
   @spec decode(binary()) :: Result.t(Message.t())
-
   def decode(raw) when is_binary(raw) do
     with {:ok, map} <- decode_json(raw),
          {:ok, body} <- decode_body(map["body"]),

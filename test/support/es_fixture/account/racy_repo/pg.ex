@@ -24,7 +24,6 @@ defmodule Core.EsFixture.Account.RacyRepo.Pg do
 
   @doc "Поставить гонку: перед следующими `count` `append` счёта `id` — конкурирующее событие."
   @spec race(Account.ID.t(), pos_integer()) :: :ok
-
   def race(%Account.ID{} = id, count) when is_integer(count) and count > 0 do
     if :ets.whereis(@table) == :undefined,
       do: :ets.new(@table, [:named_table, :public])
@@ -34,13 +33,14 @@ defmodule Core.EsFixture.Account.RacyRepo.Pg do
   end
 
   @doc "Состояние счёта из его потока."
+  @impl true
   @spec get(Account.ID.t(), Version.expected(), Context.t(), keyword()) ::
           Result.t(Account.t())
 
-  @impl true
   defdelegate get(id, version, context, opts \\ []), to: Account.Repo.Pg
 
   @doc "Решение `fun` над состоянием счёта из его потока."
+  @impl true
   @spec get_decision(
           Account.ID.t(),
           Version.expected(),
@@ -50,39 +50,36 @@ defmodule Core.EsFixture.Account.RacyRepo.Pg do
         ) :: Result.t(decision, reason | Error.t())
         when decision: var, reason: var
 
-  @impl true
   defdelegate get_decision(id, version, context, fun, opts \\ []), to: Account.Repo.Pg
 
   @doc "Состояния счетов по парам `{id, version}`."
+  @impl true
   @spec get_many([{Account.ID.t(), Version.expected()}], Context.t(), keyword()) ::
           Result.t([Account.t()])
 
-  @impl true
   defdelegate get_many(pairs, context, opts \\ []), to: Account.Repo.Pg
 
   @doc "Дочитать поток счёта после `state.version`."
+  @impl true
   @spec refresh(Account.t(), Version.expected(), Context.t(), keyword()) ::
           Result.t(Account.t())
 
-  @impl true
   defdelegate refresh(state, version, context, opts \\ []), to: Account.Repo.Pg
 
   @doc "Страница потока счёта."
+  @impl true
   @spec page_stream(Account.ID.t(), Pagination.Limit.t(), Pagination.Offset.t(), Context.t()) ::
           Result.t(Pagination.Result.t(Es.Event.t()))
 
-  @impl true
   defdelegate page_stream(id, limit, offset, context), to: Account.Repo.Pg
 
   @doc false
   @spec __es_read_cfg__() :: Core.Es.Aggregate.Repo.Pg.Config.t()
-
   defdelegate __es_read_cfg__(), to: Account.Repo.Pg
 
   @doc "Записать события; перед поставленной гонкой — конкурирующее событие."
-  @spec append([Es.Event.t()], Context.t(), keyword()) :: Result.unit()
-
   @impl true
+  @spec append([Es.Event.t()], Context.t(), keyword()) :: Result.unit()
   def append(events, %Context{} = context, opts \\ []) when is_list(events) and is_list(opts) do
     :ok = compete(events, context)
     Account.Repo.Pg.append(events, context, opts)

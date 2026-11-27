@@ -196,7 +196,6 @@ defmodule Core.Codec.Facade do
   success typing `none()` у Dialyzer.
   """
   @spec redump?([module()]) :: boolean()
-
   def redump?(plugins) when is_list(plugins) do
     Enum.any?(plugins, fn plugin ->
       missing = plugin.__codec_redump_missing__()
@@ -212,7 +211,6 @@ defmodule Core.Codec.Facade do
   ключ выбора плагина, как и обычный тип.
   """
   @spec load_mods(module()) :: [module()]
-
   def load_mods(plugin) when is_atom(plugin) do
     case plugin.__codec_union__() do
       nil -> plugin.__codec_types__()
@@ -227,7 +225,6 @@ defmodule Core.Codec.Facade do
   дубль между плагинами — `CompileError`.
   """
   @spec validate_mods!([module()]) :: :ok
-
   def validate_mods!(plugins) when is_list(plugins) do
     _by_mod =
       plugins
@@ -262,7 +259,6 @@ defmodule Core.Codec.Facade do
 
   @doc false
   @spec load_clauses(module(), module(), :load | :load!) :: [Macro.t()]
-
   def load_clauses(plugin, mod, fun) when is_atom(plugin) and is_atom(mod) and fun in [:load, :load!] do
     types =
       if mod == plugin.__codec_union__(),
@@ -291,7 +287,6 @@ defmodule Core.Codec.Facade do
   агрегата и обслуживание нагрузок-сущностей, у прочих по умолчанию нечего. Отказ — `CompileError`.
   """
   @spec check_plugins!([module()]) :: :ok
-
   def check_plugins!(plugins) when is_list(plugins) do
     plugins
     |> ensure_plugins!()

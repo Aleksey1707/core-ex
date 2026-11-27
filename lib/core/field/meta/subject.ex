@@ -10,6 +10,7 @@ defmodule Core.Field.Meta.Subject do
   def roles, do: ~w(struct payload)a
 
   @spec normalize!(term(), map()) :: term()
+
   def normalize!(nil, _ctx), do: nil
   def normalize!(:aggregate_id, _ctx), do: :aggregate_id
 

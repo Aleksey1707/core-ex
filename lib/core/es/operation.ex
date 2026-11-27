@@ -25,7 +25,6 @@ defmodule Core.Es.Operation do
 
   @doc "Проставить событиям операцию, сеанс инициатора и основание из `context`."
   @spec stamp([event], Context.t()) :: [event] when event: Es.Event.t()
-
   def stamp(events, %Context{} = context) when is_list(events) do
     operation = Context.Operation.find(context) || generated()
     session = Context.Session.find(context)

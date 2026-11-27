@@ -28,9 +28,9 @@ defmodule Core.Outbox.Repo.Pg do
   @result_fields ~w(status attempts errors locked_until lease_id published_at updated_at)a
 
   @doc "Добавить записи outbox; после commit — wake поллеров из отметки `Core.Outbox.Supervisor`."
+  @impl true
   @spec append([Record.t()], Context.t(), keyword()) :: :ok
 
-  @impl true
   def append(records, context, opts \\ [])
 
   def append([], %Context{}, opts) when is_list(opts), do: :ok
@@ -42,10 +42,10 @@ defmodule Core.Outbox.Repo.Pg do
   end
 
   @doc "Зарезервировать пачку записей (`:new` / просроченный `:in_work`)."
+  @impl true
   @spec fetch_and_reserve(Outbox.BatchSize.t(), Outbox.LockDuration.t(), Context.t()) ::
           [Record.t()]
 
-  @impl true
   def fetch_and_reserve(
         %Outbox.BatchSize{} = batch_size,
         %Outbox.LockDuration{} = lock_duration,
@@ -55,6 +55,7 @@ defmodule Core.Outbox.Repo.Pg do
   end
 
   @doc "Зарезервировать пачку с фильтром топиков."
+  @impl true
   @spec fetch_and_reserve(
           Outbox.BatchSize.t(),
           Outbox.LockDuration.t(),
@@ -62,7 +63,6 @@ defmodule Core.Outbox.Repo.Pg do
           Context.t()
         ) :: [Record.t()]
 
-  @impl true
   def fetch_and_reserve(
         %Outbox.BatchSize{} = batch_size,
         %Outbox.LockDuration{} = lock_duration,
@@ -91,9 +91,9 @@ defmodule Core.Outbox.Repo.Pg do
   после истечения аренды, и строка, удалённая `Cleaner`, не обновляются и не
   воскрешаются — расхождение уходит в лог.
   """
+  @impl true
   @spec save_results([Record.t()], Context.t()) :: :ok
 
-  @impl true
   def save_results([], %Context{}), do: :ok
 
   def save_results(records, %Context{}) when is_list(records) do
@@ -110,9 +110,9 @@ defmodule Core.Outbox.Repo.Pg do
   end
 
   @doc "Снять аренду и вернуть записи в очередь (`:new`) под проверкой токена."
+  @impl true
   @spec release([Record.t()], Context.t()) :: :ok
 
-  @impl true
   def release([], %Context{}), do: :ok
 
   def release(records, %Context{}) when is_list(records) do
@@ -131,9 +131,8 @@ defmodule Core.Outbox.Repo.Pg do
   end
 
   @doc "Удалить published-записи старше `before`; вернуть число удалённых."
-  @spec delete_published_before(Outbox.PublishedAt.t(), Context.t()) :: non_neg_integer()
-
   @impl true
+  @spec delete_published_before(Outbox.PublishedAt.t(), Context.t()) :: non_neg_integer()
   def delete_published_before(%Outbox.PublishedAt{} = before, %Context{}) do
     before_utc = Config.codec().dump(before)
 
@@ -156,9 +155,8 @@ defmodule Core.Outbox.Repo.Pg do
   сохранённая история пронумеровалась бы заново поверх старой. Причину читают до
   requeue — это шаг 1 runbook'а (`14-events-outbox.md`).
   """
-  @spec requeue_failed(:all | [Outbox.ID.t()], Context.t()) :: non_neg_integer()
-
   @impl true
+  @spec requeue_failed(:all | [Outbox.ID.t()], Context.t()) :: non_neg_integer()
   def requeue_failed(target, %Context{}) when target == :all or is_list(target) do
     {count, _} =
       from(r in Schema, where: r.status == :failed)
@@ -178,21 +176,18 @@ defmodule Core.Outbox.Repo.Pg do
   end
 
   @doc "Число невыполненных записей по статусам `:new` / `:in_work` / `:failed`."
-  @spec queue_counts() :: %{Outbox.Status.t() => non_neg_integer()}
-
   @impl true
+  @spec queue_counts() :: %{Outbox.Status.t() => non_neg_integer()}
   defdelegate queue_counts(), to: Stats
 
   @doc "Возраст самой старой записи статуса в секундах."
-  @spec oldest_age_seconds(Outbox.Status.t()) :: non_neg_integer() | nil
-
   @impl true
+  @spec oldest_age_seconds(Outbox.Status.t()) :: non_neg_integer() | nil
   defdelegate oldest_age_seconds(status), to: Stats
 
   @doc "Число `:in_work` с истёкшим `locked_until`."
-  @spec expired_lock_count() :: non_neg_integer()
-
   @impl true
+  @spec expired_lock_count() :: non_neg_integer()
   defdelegate expired_lock_count(), to: Stats
 
   # ---

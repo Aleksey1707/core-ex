@@ -151,7 +151,6 @@ defmodule Core.Outbox.Test do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec drain([keyword()], keyword()) :: :ok
-
   def drain(subscribers, opts \\ []) when is_list(subscribers) and is_list(opts) do
     context = Keyword.fetch!(opts, :context_factory).()
     subscribers = parse_subscribers!(subscribers, "#{inspect(__MODULE__)}.drain/2")
@@ -308,7 +307,6 @@ defmodule Core.Outbox.Test do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec settle(GenServer.server(), keyword()) :: :ok
-
   def settle(reactor, opts \\ []) when is_list(opts) do
     timeout = Keyword.fetch!(opts, :timeout)
     dead_letters = Keyword.fetch!(opts, :dead_letters)
@@ -382,7 +380,6 @@ defmodule Core.Outbox.Test do
 
   @doc false
   @spec check_subscribers!([keyword()], String.t()) :: :ok
-
   def check_subscribers!(subscribers, label) when is_list(subscribers) and is_binary(label) do
     _parsed = parse_subscribers!(subscribers, label)
     :ok
@@ -390,7 +387,6 @@ defmodule Core.Outbox.Test do
 
   @doc false
   @spec report([keyword()]) :: report()
-
   def report(subscribers) when is_list(subscribers) do
     state = state()
 

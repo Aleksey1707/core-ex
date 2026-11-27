@@ -4,8 +4,7 @@ defmodule Core.Clock.System do
   @behaviour Core.Clock
 
   @doc "Текущее системное время: UTC `DateTime` с микросекундами."
-  @spec now() :: DateTime.t()
-
   @impl true
+  @spec now() :: DateTime.t()
   def now, do: DateTime.utc_now(:microsecond)
 end

@@ -42,7 +42,6 @@ defmodule Core.Es.Check do
   Аргументы и тело собирает вызывающий макрос, `line` — строка его `use`.
   """
   @spec define(String.t(), module(), [Macro.t()], Macro.t(), pos_integer()) :: Macro.t()
-
   def define(claim, subject, args, body, line)
       when is_binary(claim) and is_atom(subject) and is_list(args) and is_integer(line) do
     quote do
@@ -88,7 +87,6 @@ defmodule Core.Es.Check do
 
   @doc "Паттерн события `event`, суженного только по нагрузке: `%Payload{}` либо `nil`."
   @spec event_pattern(module()) :: Macro.t()
-
   def event_pattern(event) when is_atom(event) do
     case event.__es_payload__() do
       nil -> quote(do: %unquote(event){payload: nil})

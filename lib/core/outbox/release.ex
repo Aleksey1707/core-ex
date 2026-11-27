@@ -83,7 +83,6 @@ defmodule Core.Outbox.Release do
   `Core.Config.dao/0` (`Ecto.Migrator.with_repo/2`), записи забирает уже работающий поллер.
   """
   @spec republish_since(atom(), DateTime.t()) :: :ok
-
   def republish_since(app, %DateTime{} = since) when is_atom(app) do
     topics = topics_by_type(app)
 

@@ -66,9 +66,8 @@ defmodule Core.Web.HealthPlug do
 
   #{Core.Options.docs(@opts_schema)}
   """
-  @spec init(keyword()) :: Plug.opts()
-
   @impl true
+  @spec init(keyword()) :: Plug.opts()
   def init(opts) when is_list(opts) do
     health = segments(path!(opts, :health_path))
     ready = segments(path!(opts, :ready_path))
@@ -84,7 +83,6 @@ defmodule Core.Web.HealthPlug do
 
   @doc false
   @spec repos(term()) :: Result.t([module()], String.t())
-
   def repos(value) do
     if is_list(value) and value != [] and Enum.all?(value, &repo?/1),
       do: {:ok, value},
@@ -113,9 +111,9 @@ defmodule Core.Web.HealthPlug do
   # ===== ответ =====
 
   @doc false
+  @impl true
   @spec call(Conn.t(), Plug.opts()) :: Conn.t()
 
-  @impl true
   def call(%Conn{path_info: path} = conn, %{health: path}), do: respond(conn, 200, "ok")
   def call(%Conn{path_info: path} = conn, %{ready: path} = opts), do: ready(conn, opts)
   def call(%Conn{} = conn, _opts), do: conn

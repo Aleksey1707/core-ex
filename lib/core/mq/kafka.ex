@@ -27,7 +27,6 @@ defmodule Core.Mq.Kafka do
   собрана без него и не пересобрана; второе проверяется по writer'у и по читателю.
   """
   @spec ensure_available!() :: :ok
-
   def ensure_available! do
     Enum.each([Core.Mq.Kafka.Writer, Core.Mq.Kafka.Reader], fn adapter ->
       Mq.Client.ensure_available!(

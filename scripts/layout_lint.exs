@@ -21,6 +21,8 @@ defmodule LayoutLint do
   @publics ~w(def defmacro defguard defdelegate)a
   @privates ~w(defp defmacrop defguardp)a
   @attached ~w(@doc @spec @impl @deprecated @since)
+  @block_order %{doc: 0, deprecated: 1, since: 2, impl: 3, spec: 4}
+  @block_kinds Map.keys(@block_order)
 
   @heredoc_open ~r/"""\s*$/
   @heredoc_close ~r/^\s*"""/
@@ -128,7 +130,8 @@ defmodule LayoutLint do
       %{
         module: module,
         defs: Enum.sort_by(Enum.filter(nodes.defs, own), & &1.line),
-        markers: Enum.filter(markers, own)
+        markers: Enum.filter(markers, own),
+        attrs: nodes.attrs
       }
     end
   end
@@ -151,8 +154,22 @@ defmodule LayoutLint do
   end
 
   defp collect(ast) do
-    {_ast, nodes} = Macro.prewalk(ast, %{modules: [], defs: [], quotes: []}, &node/2)
-    nodes
+    {_ast, nodes} = Macro.prewalk(ast, %{modules: [], defs: [], quotes: [], attrs: []}, &node/2)
+
+    heads = MapSet.new(nodes.defs, & &1.head)
+    defs = Enum.reject(nodes.defs, &MapSet.member?(heads, {&1.line, &1.column}))
+
+    %{nodes | defs: defs}
+  end
+
+  defp node({:@, meta, [{name, _, _}]} = ast, nodes) when name in @block_kinds do
+    attribute = %{
+      line: meta[:line],
+      end_line: max(meta[:line] || 0, get_in(meta, [:end_of_expression, :line]) || 0),
+      kind: name
+    }
+
+    {ast, %{nodes | attrs: [attribute | nodes.attrs]}}
   end
 
   defp node({kind, meta, args} = ast, nodes) when kind in @modules and is_list(args) do
@@ -170,6 +187,7 @@ defmodule LayoutLint do
     definition = %{
       line: meta[:line],
       column: meta[:column],
+      head: position(head),
       kind: visibility(kind),
       name: name,
       arities: arities,
@@ -180,6 +198,11 @@ defmodule LayoutLint do
   end
 
   defp node(ast, nodes), do: {ast, nodes}
+
+  # Позиция головы определения: `defmacro def(call)` содержит в голове `def`-узел, и он не
+  # определение, а имя макроса.
+  defp position({_, meta, _}) when is_list(meta), do: {meta[:line], meta[:column]}
+  defp position(_head), do: nil
 
   defp visibility(kind), do: if(kind in @publics, do: :public, else: :private)
 
@@ -252,7 +275,12 @@ defmodule LayoutLint do
 
     if mode == :form,
       do: form,
-      else: form ++ check_transitions(unit, path) ++ check_blocks(unit, path) ++ check_placement_by_callers(unit, path)
+      else:
+        form ++
+          check_transitions(unit, path) ++
+          check_blocks(unit, path) ++
+          check_placement_by_callers(unit, path) ++
+          check_description(unit, code, path)
   end
 
   # Отступ маркера — как у определений модуля либо как у определения под ним: определения
@@ -331,6 +359,119 @@ defmodule LayoutLint do
     trimmed = String.trim_leading(line)
     Enum.any?(@attached, &String.starts_with?(trimmed, &1))
   end
+
+  # Блок описания функции: `@doc` → `@deprecated` → `@since` → `@impl` → `@spec`.
+  # Пустая строка после последнего атрибута — только при многострочной `@spec` или более
+  # одной исходной клаузе.
+  defp check_description(%{defs: []}, _code, _path), do: []
+
+  defp check_description(unit, code, path) do
+    ranges = attribute_ranges(unit.attrs)
+
+    unit.defs
+    |> functions()
+    |> Enum.flat_map(fn [first | _] = clauses ->
+      first.line
+      |> described_block(code, unit.module.line, ranges)
+      |> block_errors(first.line, length(clauses), path)
+    end)
+  end
+
+  # Строка атрибута и его продолжения (тело heredoc, переносы `@spec`) — из AST.
+  defp attribute_ranges(attrs) do
+    for attr <- attrs, line <- attr.line..attr.end_line//1, into: %{}, do: {line, attr}
+  end
+
+  # Вверх от `def` через пустые строки, комментарии и атрибуты блока до первой строки
+  # чужого уровня. Пустые строки считаются только до первого атрибута: они и есть разрыв
+  # между блоком и клаузами.
+  defp described_block(def_line, code, module_line, ranges) do
+    scan_block(code, def_line - 1, module_line, ranges, %{attrs: [], blanks: 0, locked?: false})
+  end
+
+  defp scan_block(_code, no, module_line, _ranges, acc) when no < module_line, do: acc
+
+  defp scan_block(code, no, module_line, ranges, acc) do
+    line = Map.get(code, no, "")
+
+    cond do
+      attr = Map.get(ranges, no) ->
+        scan_block(code, attr.line - 1, module_line, ranges, %{
+          acc
+          | attrs: [attr | acc.attrs],
+            locked?: true
+        })
+
+      String.trim(line) == "" ->
+        acc = if acc.locked?, do: acc, else: %{acc | blanks: acc.blanks + 1}
+        scan_block(code, no - 1, module_line, ranges, acc)
+
+      Regex.match?(@candidate, line) ->
+        acc
+
+      String.starts_with?(String.trim_leading(line), "#") ->
+        scan_block(code, no - 1, module_line, ranges, acc)
+
+      true ->
+        acc
+    end
+  end
+
+  defp block_errors(%{attrs: []}, _def_line, _clauses, _path), do: []
+
+  defp block_errors(%{attrs: attrs, blanks: blanks}, def_line, clauses, path) do
+    order_errors(attrs, path) ++ blank_errors(attrs, blanks, def_line, clauses, path)
+  end
+
+  defp order_errors(attrs, path) do
+    attrs
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.flat_map(fn [left, right] ->
+      if @block_order[left.kind] <= @block_order[right.kind] do
+        []
+      else
+        message =
+          "`@#{right.kind}` стоит ниже `@#{left.kind}`; порядок — " <>
+            "`@doc` → `@deprecated` → `@since` → `@impl` → `@spec` — #{block_ref()}"
+
+        [err(path, right.line, message)]
+      end
+    end)
+  end
+
+  defp blank_errors(attrs, blanks, def_line, clauses, path) do
+    spec = Enum.find(attrs, &(&1.kind == :spec))
+    multiline? = spec != nil and spec.end_line > spec.line
+    expected = if multiline? or clauses > 1, do: 1, else: 0
+    reason = blank_reason(multiline?, clauses)
+
+    case {expected, blanks} do
+      {expected, expected} ->
+        []
+
+      {1, 0} ->
+        [err(path, def_line, "нет пустой строки после блока описания: #{reason} — #{block_ref()}")]
+
+      {0, _} ->
+        message = "лишняя пустая строка после блока описания: #{reason} — #{block_ref()}"
+        [err(path, def_line, message)]
+
+      {1, count} ->
+        message = "пустых строк после блока описания #{count}, ожидается 1: #{reason} — #{block_ref()}"
+        [err(path, def_line, message)]
+    end
+  end
+
+  defp blank_reason(multiline?, clauses) do
+    case {multiline?, clauses > 1} do
+      {true, true} -> "многострочная `@spec` и больше одной клаузы"
+      {true, false} -> "`@spec` многострочная"
+      {false, true} -> "у функции больше одной клаузы"
+      {false, false} -> "однострочная `@spec` и одна клауза"
+    end
+  end
+
+  defp block_ref, do: "#{rules()}, «Порядок блока»"
 
   defp check_transitions(unit, path) do
     unit.defs
@@ -461,7 +602,13 @@ defmodule LayoutLint do
   # `f/2` — одна функция, `f/1` и `f/2` без умолчаний — две.
   defp private_functions(unit) do
     unit.defs
-    |> Enum.filter(&(&1.kind == :private and &1.name != nil))
+    |> Enum.filter(&(&1.kind == :private))
+    |> functions()
+  end
+
+  defp functions(defs) do
+    defs
+    |> Enum.filter(&(&1.name != nil))
     |> Enum.reduce([], fn clause, functions ->
       case Enum.split_with(functions, &same_function?(&1, clause)) do
         {[], rest} -> [[clause] | rest]

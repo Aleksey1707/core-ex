@@ -182,7 +182,6 @@ if Code.ensure_loaded?(:brod) do
     консьюмеров и отдаёт аренду, иначе следующая нода ждёт её истечения.
     """
     @spec child_spec(keyword()) :: Supervisor.child_spec()
-
     def child_spec(opts) when is_list(opts),
       do: Core.Helper.StartOpts.child_spec(__MODULE__, opts, @start_opts_schema)
 
@@ -195,7 +194,6 @@ if Code.ensure_loaded?(:brod) do
     #{Core.Options.docs(@opts_schema)}
     """
     @spec start_link(keyword()) :: GenServer.on_start()
-
     def start_link(opts) when is_list(opts) do
       GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
     end
@@ -206,9 +204,9 @@ if Code.ensure_loaded?(:brod) do
     Ожидание идёт заявкой на готовность на процесс вызывающего; чужая заявка не перебивается —
     занятый слот переводит ожидание на опрос.
     """
+    @impl true
     @spec get(t(), timeout()) :: {:ok, Message.t()} | :empty | {:error, Error.t()}
 
-    @impl true
     def get(server, timeout \\ 0)
 
     def get(server, 0), do: GenServer.call(server, :get, @call_timeout)
@@ -220,9 +218,8 @@ if Code.ensure_loaded?(:brod) do
     end
 
     @doc "Зафиксировать смещение сообщения в работе."
-    @spec commit(t()) :: Result.unit()
-
     @impl true
+    @spec commit(t()) :: Result.unit()
     def commit(server), do: GenServer.call(server, :commit, @call_timeout)
 
     @doc """
@@ -230,9 +227,8 @@ if Code.ensure_loaded?(:brod) do
     буфере партиции появится запись или сообщение в работе; сразу, если они уже есть. Нода без
     аренды не отвечает, пока её не возьмёт.
     """
-    @spec notify_when_ready(t(), pid()) :: Result.t(reference())
-
     @impl true
+    @spec notify_when_ready(t(), pid()) :: Result.t(reference())
     def notify_when_ready(server, pid) when is_pid(pid),
       do: GenServer.call(server, {:notify_when_ready, pid}, @call_timeout)
 
@@ -259,15 +255,13 @@ if Code.ensure_loaded?(:brod) do
     в форме `info/1`. Возраст сообщения в работе считается здесь по `ts` записи брокера, и
     расхождение часов в минус обрезается до нуля.
     """
-    @spec snapshot(t()) :: Core.Mq.ReaderReliable.snapshot()
-
     @impl true
+    @spec snapshot(t()) :: Core.Mq.ReaderReliable.snapshot()
     def snapshot(server), do: GenServer.call(server, :snapshot, @call_timeout)
 
     @doc false
-    @spec init(keyword()) :: {:ok, %__MODULE__{}, {:continue, :lease}}
-
     @impl true
+    @spec init(keyword()) :: {:ok, %__MODULE__{}, {:continue, :lease}}
     def init(opts) do
       # Подписки и аренда — внешние ресурсы: без trap_exit штатная остановка супервизором не
       # вызывает terminate/2, и следующая нода ждёт истечения аренды.
@@ -287,6 +281,7 @@ if Code.ensure_loaded?(:brod) do
 
     @doc false
     @impl true
+
     def handle_call(:get, _from, state) do
       if leased?(state),
         do: reply_get(take(state)),
@@ -333,6 +328,7 @@ if Code.ensure_loaded?(:brod) do
 
     @doc false
     @impl true
+
     def handle_info(:lease, state), do: {:noreply, lease_tick(state)}
 
     def handle_info(:resubscribe, state) do
@@ -374,6 +370,7 @@ if Code.ensure_loaded?(:brod) do
 
     @doc false
     @impl true
+
     def terminate(_reason, %__MODULE__{lease: nil}), do: :ok
 
     def terminate(_reason, %__MODULE__{} = state) do

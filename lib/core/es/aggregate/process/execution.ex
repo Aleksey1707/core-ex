@@ -119,7 +119,6 @@ defmodule Core.Es.Aggregate.Process.Execution do
   кто проверял дедлайн: очередь — `Core.Es.Aggregate.Process.Server`, чтение и commit — попытка.
   """
   @spec deadline_error(target(), phase()) :: Error.t()
-
   def deadline_error(%{aggregate_id: aggregate_id}, phase) when phase in ~w(queue read commit)a do
     Error.app(
       code: :deadline_exceeded,

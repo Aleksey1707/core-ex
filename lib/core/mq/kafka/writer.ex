@@ -40,9 +40,8 @@ if Code.ensure_loaded?(:brod) do
     require Error
 
     @doc "Опубликовать сообщение."
-    @spec put(atom(), Message.t()) :: Result.unit()
-
     @impl true
+    @spec put(atom(), Message.t()) :: Result.unit()
     def put(client, %Message{} = message) when is_atom(client) do
       case put_many(client, [message]) do
         :ok -> :ok
@@ -51,9 +50,8 @@ if Code.ensure_loaded?(:brod) do
     end
 
     @doc "Опубликовать сообщения по порядку; стоп на первой ошибке."
-    @spec put_many(atom(), [Message.t()]) :: :ok | {:error, non_neg_integer(), Error.t()}
-
     @impl true
+    @spec put_many(atom(), [Message.t()]) :: :ok | {:error, non_neg_integer(), Error.t()}
     def put_many(client, messages) when is_atom(client) and is_list(messages) do
       :ok = Transact.warn_in_transaction("публикация пачки в kafka")
 

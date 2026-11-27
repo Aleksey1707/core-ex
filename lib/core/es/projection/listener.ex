@@ -67,7 +67,6 @@ defmodule Core.Es.Projection.Listener do
 
   @doc "Спецификация для Supervisor: `:id` — `{Core.Es.Projection.Listener, repo}`."
   @spec child_spec(keyword()) :: Supervisor.child_spec()
-
   def child_spec(opts) when is_list(opts) do
     %{id: {__MODULE__, Keyword.fetch!(opts, :repo)}, start: {__MODULE__, :start_link, [opts]}}
   end
@@ -93,22 +92,19 @@ defmodule Core.Es.Projection.Listener do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: GenServer.on_start()
-
   def start_link(opts) when is_list(opts), do: GenServer.start_link(__MODULE__, opts)
 
   @doc false
-  @spec init(keyword()) :: {:ok, state(), {:continue, :listen}}
-
   @impl true
+  @spec init(keyword()) :: {:ok, state(), {:continue, :listen}}
   def init(opts) do
     state = %{repo: Keyword.fetch!(opts, :repo), connection: Keyword.fetch!(opts, :connection)}
     {:ok, state, {:continue, :listen}}
   end
 
   @doc false
-  @spec handle_continue(:listen, state()) :: {:noreply, state()}
-
   @impl true
+  @spec handle_continue(:listen, state()) :: {:noreply, state()}
   def handle_continue(:listen, %{repo: repo, connection: connection} = state) do
     {:ok, server} = Postgrex.Notifications.start_link(connection_opts(repo, connection))
 
@@ -123,10 +119,10 @@ defmodule Core.Es.Projection.Listener do
   end
 
   @doc false
+  @impl true
   @spec handle_info({:notification, pid(), reference(), String.t(), String.t()}, state()) ::
           {:noreply, state()}
 
-  @impl true
   def handle_info({:notification, _notifications, _ref, @channel, name}, %{repo: repo} = state) do
     :ok = emit(@received, 1, repo)
     :ok = Projection.Registry.signal_checkpoint(name)
@@ -145,7 +141,6 @@ defmodule Core.Es.Projection.Listener do
 
   @doc false
   @spec notify(Projection.t()) :: :ok
-
   def notify(%{dao: dao, name: name}) do
     if notifying?(),
       do: notify(dao, name),
@@ -154,7 +149,6 @@ defmodule Core.Es.Projection.Listener do
 
   @doc false
   @spec count_sent(Projection.t()) :: :ok
-
   def count_sent(%{dao: dao}) do
     if notifying?(),
       do: emit(@sent, 1, dao),

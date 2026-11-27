@@ -85,9 +85,9 @@ defmodule Core.EsFixture.Itinerary do
   # ===== decide =====
 
   @doc "Решение по команде маршрута."
+  @impl true
   @spec decide(Cmd.t(), t()) :: Result.t([Es.Aggregate.result()])
 
-  @impl true
   def decide(%Cmd.Plan{steps: steps}, %__MODULE__{version: nil}),
     do: {:ok, [Event.Planned.draft(Event.Planned.Payload.new(steps))]}
 
@@ -96,9 +96,9 @@ defmodule Core.EsFixture.Itinerary do
   # ===== evolve =====
 
   @doc "Применение события маршрута."
+  @impl true
   @spec evolve(t(), Event.t()) :: t()
 
-  @impl true
   def evolve(state, %Event.Planned{payload: payload}), do: %{state | steps: payload.steps}
   def evolve(state, %Event.RecipientChanged{}), do: state
   def evolve(state, %Event.StepRecorded{}), do: state

@@ -85,7 +85,6 @@ defmodule Core.View.Field do
 
   @doc false
   @spec check_kinds!([atom()]) :: :ok
-
   def check_kinds!(kinds) when is_list(kinds) do
     check_projections!(kinds)
     check_shape!(kinds)
@@ -97,12 +96,10 @@ defmodule Core.View.Field do
 
   @doc false
   @spec shape_kinds() :: [atom()]
-
   def shape_kinds, do: @shape_kinds
 
   @doc false
   @spec build(atom(), spec(), boolean()) :: t()
-
   def build(name, spec, optional?) when is_atom(name) and is_boolean(optional?) do
     shape? = shape?(spec)
 
@@ -120,19 +117,16 @@ defmodule Core.View.Field do
 
   @doc false
   @spec prim_type_ast(atom()) :: Macro.t()
-
   def prim_type_ast(kind) when is_atom(kind), do: Map.fetch!(@prim_type_asts, kind)
 
   # Подстановка placeholder'ов — точной var-нодой: сгенерированный код остаётся прямыми
   # выражениями, без runtime-замыканий в IR.
   @doc false
   @spec bind_shape(Macro.t(), Macro.t()) :: Macro.t()
-
   def bind_shape(ast, value), do: subst(ast, %{@shape_var => value})
 
   @doc false
   @spec bind_dump(Macro.t(), Macro.t(), Macro.t()) :: Macro.t()
-
   def bind_dump(ast, value, codec), do: subst(ast, %{@dump_value_var => value, @dump_codec_var => codec})
 
   # ---

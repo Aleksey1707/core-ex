@@ -181,7 +181,6 @@ defmodule Core.PubSub.MqSubscriberReliable do
 
   @doc "Спецификация ребёнка супервизора: `:id` — `name:`, иначе модуль; `:shutdown` — опция `shutdown:`."
   @spec child_spec(keyword()) :: Supervisor.child_spec()
-
   def child_spec(opts) when is_list(opts),
     do: Core.Helper.StartOpts.child_spec(__MODULE__, opts, @start_opts_schema)
 
@@ -194,7 +193,6 @@ defmodule Core.PubSub.MqSubscriberReliable do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: GenServer.on_start()
-
   def start_link(opts) when is_list(opts) do
     :ok = check_dlq_handle!(opts)
     :ok = check_subscribe_data!(opts)
@@ -202,32 +200,28 @@ defmodule Core.PubSub.MqSubscriberReliable do
   end
 
   @doc "Подписаться на чтение сообщений."
-  @spec subscribe(t(), subscriber_data(), Context.t()) :: Result.unit()
-
   @impl true
+  @spec subscribe(t(), subscriber_data(), Context.t()) :: Result.unit()
   def subscribe(server, data, %Context{}) do
     GenServer.call(server, {:subscribe, data}, @call_timeout)
   end
 
   @doc "Отписаться от чтения."
-  @spec unsubscribe(t(), Context.t()) :: Result.unit()
-
   @impl true
+  @spec unsubscribe(t(), Context.t()) :: Result.unit()
   def unsubscribe(server, %Context{}) do
     GenServer.call(server, :unsubscribe, @call_timeout)
   end
 
   @doc "Один цикл чтения (для тестов)."
   @spec run_once(t()) :: cycle_result()
-
   def run_once(server) do
     GenServer.call(server, :run_once, @call_timeout)
   end
 
   @doc false
-  @spec init(keyword()) :: {:ok, %__MODULE__{}}
-
   @impl true
+  @spec init(keyword()) :: {:ok, %__MODULE__{}}
   def init(opts) do
     # Обработка сообщения идёт целиком внутри одного handle_info: trap_exit даёт
     # ей завершиться и закоммитить offset вместо повторной доставки после рестарта.
@@ -260,6 +254,7 @@ defmodule Core.PubSub.MqSubscriberReliable do
 
   @doc false
   @impl true
+
   def handle_call({:subscribe, _data}, _from, %__MODULE__{subscribed?: true} = state) do
     error =
       Error.app(code: :already_subscribed, ns: :pubsub, message: "Уже подписан")
@@ -290,6 +285,7 @@ defmodule Core.PubSub.MqSubscriberReliable do
 
   @doc false
   @impl true
+
   def handle_info(:tick, %__MODULE__{subscribed?: false} = state) do
     {:noreply, state}
   end

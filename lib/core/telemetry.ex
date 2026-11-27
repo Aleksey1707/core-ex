@@ -14,7 +14,6 @@ defmodule Core.Telemetry do
 
   @doc "Полное имя события: префикс приложения + суффикс."
   @spec event([atom()]) :: [atom()]
-
   def event(suffix) when is_list(suffix), do: Config.telemetry_prefix() ++ suffix
 
   @doc """

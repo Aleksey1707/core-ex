@@ -56,7 +56,6 @@ defmodule Core.Helper.Opts do
   функции, с runtime-ребром xref вместо compile (`Core.Es.Event.Family`, `aggregate:` / `codec:`).
   """
   @spec expand!(Macro.t(), Macro.Env.t(), String.t(), [atom()]) :: keyword()
-
   def expand!(opts, %Macro.Env{} = caller, label, refs \\ []) when is_list(refs) do
     unless Keyword.keyword?(opts),
       do: reject!(label, "ожидается литеральный keyword, получено #{Macro.to_string(opts)}")
@@ -81,7 +80,6 @@ defmodule Core.Helper.Opts do
   по тексту ошибки должно быть видно, какой из макросов её поднял.
   """
   @spec validate!(keyword(), [atom()], [atom()], String.t()) :: :ok
-
   def validate!(opts, required, optional, label) do
     keyword!(opts, label)
 
@@ -113,7 +111,6 @@ defmodule Core.Helper.Opts do
   `<метка>: <key>: <name>` в отказе. Опция другой формы целиком требует литерал.
   """
   @spec literal!(keyword(), [atom() | {atom(), [atom()]}], String.t()) :: keyword()
-
   def literal!(opts, expression_keys, label) do
     Enum.map(opts, fn {key, value} ->
       {key, option_value!(value, expression(expression_keys, key), "#{label}: #{key}")}
@@ -126,7 +123,6 @@ defmodule Core.Helper.Opts do
   Для билдеров с открытым списком опций.
   """
   @spec require!(keyword(), [atom()], String.t()) :: :ok
-
   def require!(opts, required, label) do
     keyword!(opts, label)
 
@@ -140,7 +136,6 @@ defmodule Core.Helper.Opts do
 
   @doc "Проверить, что `values` ⊆ `allowed`; `subject` — что именно перечисляется."
   @spec allowed!(term(), [term()], String.t(), String.t()) :: :ok
-
   def allowed!(values, allowed, subject, label) do
     unknown =
       values
@@ -160,7 +155,6 @@ defmodule Core.Helper.Opts do
   `checks` — `default:` (иначе опция обязательна) и `exports:` (список `{name, arity}`).
   """
   @spec module!(keyword(), atom(), String.t(), keyword()) :: module()
-
   def module!(opts, key, label, checks \\ []) do
     opts
     |> fetch!(key, label, checks)
@@ -178,7 +172,6 @@ defmodule Core.Helper.Opts do
   `config_fun` — имя функции `Core.Config`: `:codec` или `:dao`.
   """
   @spec module_or_config!(keyword(), atom(), atom(), String.t()) :: module() | Macro.t()
-
   def module_or_config!(opts, key, config_fun, label) when config_fun in ~w(codec dao)a do
     case Keyword.get(opts, key) do
       nil -> quote(do: Core.Config.unquote(config_fun)())
@@ -192,7 +185,6 @@ defmodule Core.Helper.Opts do
   `where` — метка builder'а с путём до опции, которая объявила код.
   """
   @spec error_code!(module(), atom(), String.t()) :: :ok
-
   def error_code!(errors, code, where) when is_atom(errors) and is_atom(code) do
     errors.domain(__MODULE__, code, nil)
     :ok
@@ -202,7 +194,6 @@ defmodule Core.Helper.Opts do
 
   @doc "Прочитать опцию-строку."
   @spec binary!(keyword(), atom(), String.t()) :: String.t()
-
   def binary!(opts, key, label) do
     case fetch!(opts, key, label, []) do
       value when is_binary(value) ->
@@ -215,7 +206,6 @@ defmodule Core.Helper.Opts do
 
   @doc "Прочитать опцию-атом (не `nil`)."
   @spec atom!(keyword(), atom(), String.t()) :: atom()
-
   def atom!(opts, key, label) do
     case fetch!(opts, key, label, []) do
       value when is_atom(value) and not is_nil(value) ->
@@ -238,7 +228,6 @@ defmodule Core.Helper.Opts do
   `where` — метка builder'а с путём до опции (`"Repo: only"`), `message` — что не так.
   """
   @spec reject!(String.t(), String.t()) :: no_return()
-
   def reject!(where, message) when is_binary(where) and is_binary(message),
     do: raise(CompileError, description: "#{where}: #{message}")
 

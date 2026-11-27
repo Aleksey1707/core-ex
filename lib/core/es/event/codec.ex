@@ -360,7 +360,6 @@ defmodule Core.Es.Event.Codec do
 
   @doc false
   @spec mods!(%{optional(module()) => String.t()}) :: %{optional(String.t()) => module()}
-
   def mods!(tags) when is_map(tags), do: Enum.reduce(tags, %{}, &put_unique_tag!/2)
 
   @doc false
@@ -382,7 +381,6 @@ defmodule Core.Es.Event.Codec do
 
   @doc false
   @spec ensure_family_codec!(module(), module()) :: :ok
-
   def ensure_family_codec!(family, codec) when is_atom(family) and is_atom(codec) do
     case family.__es_codec__() do
       ^codec ->
@@ -401,7 +399,6 @@ defmodule Core.Es.Event.Codec do
   # её типа). Ручной код здесь был бы вторым источником wire.
   @doc false
   @spec derived(%{optional(module()) => String.t()}) :: [{module(), module(), derivation()}]
-
   def derived(tags) when is_map(tags) do
     for event <- Enum.sort(Map.keys(tags)),
         payload = event.__es_payload__(),
@@ -444,13 +441,11 @@ defmodule Core.Es.Event.Codec do
 
   @doc false
   @spec payloadless(%{optional(module()) => String.t()}) :: [module()]
-
   def payloadless(tags) when is_map(tags),
     do: Enum.filter(Enum.sort(Map.keys(tags)), &is_nil(&1.__es_payload__()))
 
   @doc "Модуль — кодек событий (`use Core.Es.Event.Codec`)."
   @spec codec?(module()) :: boolean()
-
   def codec?(module) when is_atom(module), do: Helper.Module.exports?(module, :__es_type__, 0)
 
   @doc """
@@ -462,7 +457,6 @@ defmodule Core.Es.Event.Codec do
     плагина её типа событие не записать и не прочитать — `CompileError`.
   """
   @spec check_facade!(module(), [module()]) :: :ok
-
   def check_facade!(codec, plugins) when is_atom(codec) and is_list(plugins) do
     ensure_unique_type!(codec, Enum.take_while(plugins, &(&1 != codec)))
     ensure_payloads_served!(codec, MapSet.new(Enum.flat_map(plugins, & &1.__codec_types__())))
@@ -475,7 +469,6 @@ defmodule Core.Es.Event.Codec do
   спеке, Prim фасад кодирует встроенно.
   """
   @spec plugin_payloads([module()]) :: [{module(), module()}]
-
   def plugin_payloads(events) when is_list(events) do
     for event <- events,
         payload = event.__es_payload__(),
@@ -599,7 +592,6 @@ defmodule Core.Es.Event.Codec do
   сам.
   """
   @spec dump_envelope(struct(), String.t(), term(), module()) :: wire()
-
   def dump_envelope(event, type, payload, codec) when is_binary(type) and is_atom(codec) do
     %{
       "event_id" => codec.dump(event.id),
@@ -655,7 +647,6 @@ defmodule Core.Es.Event.Codec do
   ошибка обязана указывать на него, а не на билдер.
   """
   @spec load_header(wire(), module(), module(), module()) :: Result.t(header())
-
   def load_header(data, aggregate_id_mod, by_mod, module)
       when is_map(data) and is_atom(aggregate_id_mod) and is_atom(by_mod) and is_atom(module) do
     with {:ok, aggregate_id} <- load_field(data, :aggregate_id, aggregate_id_mod, module),
@@ -720,7 +711,6 @@ defmodule Core.Es.Event.Codec do
   покидают кодека, а знание о колонках (`by_id` и прочее) в него не попадает.
   """
   @spec to_fields(wire()) :: fields()
-
   def to_fields(data) when is_map(data) do
     %{
       id: Helper.Map.field(data, :event_id),
@@ -743,7 +733,6 @@ defmodule Core.Es.Event.Codec do
   конверт без этих ключей.
   """
   @spec from_fields(fields()) :: wire()
-
   def from_fields(fields) when is_map(fields) do
     %{
       "event_id" => fields.id,

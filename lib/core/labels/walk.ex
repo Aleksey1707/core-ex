@@ -46,7 +46,6 @@ defmodule Core.Labels.Walk do
 
   @doc "Видимая форма struct'а: поля в порядке спеки или одна запись изменения."
   @spec values(module(), struct()) :: values()
-
   def values(module, %_{} = struct) when is_atom(module) do
     case Fields.change(module) do
       nil -> {:fields, fields(module, struct)}
@@ -56,7 +55,6 @@ defmodule Core.Labels.Walk do
 
   @doc "Видимое значение поля с подписью и спекой; контейнер раскрывается по объявлению."
   @spec entry(label(), Fields.spec(), term()) :: entry()
-
   def entry(label, spec, value), do: node(label, spec, value)
 
   # ---
@@ -138,7 +136,6 @@ defmodule Core.Labels.Walk do
 
   @doc "События кодеков и места объявлений, достижимые из их нагрузок."
   @spec declarations([module()]) :: declarations()
-
   def declarations(modules) when is_list(modules) do
     families = families(modules)
     events = events(modules)

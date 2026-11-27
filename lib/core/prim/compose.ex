@@ -63,7 +63,6 @@ defmodule Core.Prim.Compose do
 
   @doc "Проверить значения опций-литералов билдера при раскрытии `use`."
   @spec validate_opts!(keyword()) :: :ok
-
   def validate_opts!(opts) do
     Prim.Opts.boolean!(opts, ~w(sensitive personal)a, label())
     ensure_base!(Helper.Opts.module!(opts, :of, label()))
@@ -84,7 +83,6 @@ defmodule Core.Prim.Compose do
   база успевает защитить только свой собственный `detail` внутри `parent`.
   """
   @spec sensitive?(keyword(), module()) :: boolean()
-
   def sensitive?(use_opts, base) when is_list(use_opts) and is_atom(base) do
     inherit(use_opts, base, :sensitive, "чувствительного")
   end
@@ -96,7 +94,6 @@ defmodule Core.Prim.Compose do
   персональной базы открыл бы raw базы в `Error.detail` композита.
   """
   @spec personal?(keyword(), module()) :: boolean()
-
   def personal?(use_opts, base) when is_list(use_opts) and is_atom(base) do
     inherit(use_opts, base, :personal, "персонального")
   end

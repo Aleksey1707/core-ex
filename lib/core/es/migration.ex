@@ -86,7 +86,6 @@ defmodule Core.Es.Migration do
 
   @doc "Создать таблицы событий и снапшотов и их индексы."
   @spec up() :: :ok
-
   def up do
     create table(:es_events, primary_key: false) do
       add :aggregate_type, :string, primary_key: true
@@ -138,7 +137,6 @@ defmodule Core.Es.Migration do
   Существующие строки остаются как есть и читаются с пустыми полями.
   """
   @spec add_operation_columns() :: :ok
-
   def add_operation_columns do
     alter table(:es_events) do
       add_if_not_exists :operation_id, :binary_id
@@ -151,7 +149,6 @@ defmodule Core.Es.Migration do
 
   @doc "Удалить таблицы событий, снапшотов и чекпоинтов; индексы уходят вместе с ними."
   @spec down() :: :ok
-
   def down do
     drop_if_exists table(:es_checkpoints)
     drop table(:es_snapshots)
@@ -179,7 +176,6 @@ defmodule Core.Es.Migration do
   `Ecto.MigrationError`.
   """
   @spec delete_checkpoint(String.t()) :: :ok
-
   def delete_checkpoint(name) when is_binary(name) and name != "" do
     execute(fn -> repo().query!("DELETE FROM es_checkpoints WHERE name = $1", [name]) end)
   end

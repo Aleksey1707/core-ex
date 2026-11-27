@@ -154,7 +154,6 @@ defmodule Core.Repo.ConstraintErrorsCase do
 
   @doc false
   @spec repos!(atom()) :: [module(), ...]
-
   def repos!(otp_app) when is_atom(otp_app) do
     with modules when is_list(modules) <- Application.spec(otp_app, :modules),
          [_ | _] = repos <- Enum.filter(modules, &Helper.Module.exports?(&1, :__constraint_errors__, 0)) do
@@ -169,7 +168,6 @@ defmodule Core.Repo.ConstraintErrorsCase do
 
   @doc false
   @spec check_mapping_declared([module()]) :: Result.unit(undeclared())
-
   def check_mapping_declared(repos) when is_list(repos) do
     repos
     |> write_repos()
@@ -190,7 +188,6 @@ defmodule Core.Repo.ConstraintErrorsCase do
 
   @doc false
   @spec check_constraints_mapped([module()]) :: Result.unit(unmapped())
-
   def check_constraints_mapped(repos) when is_list(repos) do
     repos
     |> write_repos()
@@ -212,7 +209,6 @@ defmodule Core.Repo.ConstraintErrorsCase do
 
   @doc false
   @spec check_constraint_names([module()], module()) :: Result.unit(missing())
-
   def check_constraint_names(repos, dao) when is_list(repos) and is_atom(dao) do
     repos
     |> write_repos()
@@ -249,7 +245,6 @@ defmodule Core.Repo.ConstraintErrorsCase do
 
   @doc false
   @spec check_children_foreign_keys([module()], module()) :: Result.unit(unmapped_foreign_keys())
-
   def check_children_foreign_keys(repos, dao) when is_list(repos) and is_atom(dao) do
     repos
     |> write_repos()
@@ -275,7 +270,6 @@ defmodule Core.Repo.ConstraintErrorsCase do
 
   @doc false
   @spec check_read_repos([module()]) :: Result.unit(mapped())
-
   def check_read_repos(repos) when is_list(repos) do
     repos
     |> Enum.filter(&mapped_read?/1)

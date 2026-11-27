@@ -12,7 +12,6 @@ defmodule Core.Es.Aggregate.Load do
 
   @doc false
   @spec run(Config.t(), Request.t()) :: Result.t([struct()] | struct())
-
   def run(cfg, %Request{op: op, opts: opts, streams: streams, version: version, pairs: pairs}) do
     # Политика записи снапшота — свойство операции и возможность источника строк.
     snapshots? = op in [:get, :get_many] and cfg.source.writes_snapshots?()
@@ -21,7 +20,6 @@ defmodule Core.Es.Aggregate.Load do
 
   @doc false
   @spec read(Config.t(), Engine.spec(), boolean()) :: Result.t([struct()] | struct())
-
   def read(cfg, %{op: op, streams: streams} = spec, snapshots?) do
     start = System.monotonic_time()
     plan = Plan.new(cfg, snapshots?, streams)

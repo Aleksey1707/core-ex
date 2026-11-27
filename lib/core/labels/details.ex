@@ -101,7 +101,6 @@ defmodule Core.Labels.Details do
 
   @doc "Название и сведения события."
   @spec build(Es.Event.t()) :: {String.t(), [t()]}
-
   def build(%event{payload: payload}) when is_atom(event), do: {event.__label_title__(), details(event, payload)}
 
   # ---

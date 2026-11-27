@@ -10,6 +10,7 @@ defmodule Core.Field.Meta.Personal do
   def roles, do: ~w(struct payload labels)a
 
   @spec normalize!(term(), map()) :: term()
+
   def normalize!(nil, _ctx), do: nil
   def normalize!(raw, _ctx) when is_boolean(raw), do: raw
 

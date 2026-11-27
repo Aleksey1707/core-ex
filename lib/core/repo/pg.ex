@@ -296,7 +296,6 @@ defmodule Core.Repo.Pg do
 
   @doc "Фильтр по умолчанию: без ограничений (дефолт опции `default_filters:`)."
   @spec always_true(Context.t()) :: true
-
   def always_true(_context), do: true
 
   @doc false
@@ -313,7 +312,6 @@ defmodule Core.Repo.Pg do
 
   @doc false
   @spec query!(term()) :: Ecto.Queryable.t()
-
   def query!(query) do
     if Ecto.Queryable.impl_for(query),
       do: query,
@@ -443,7 +441,6 @@ defmodule Core.Repo.Pg do
 
   @doc false
   @spec validate_constraint_error_codes!(module(), %{optional(term()) => atom()}, String.t()) :: :ok
-
   def validate_constraint_error_codes!(errors, mapping, where) do
     mapping
     |> Map.values()
@@ -459,7 +456,6 @@ defmodule Core.Repo.Pg do
   Подставляет значения опций в шаблоны Ecto (`"should be at least %{count} character(s)"`).
   """
   @spec changeset_errors(Ecto.Changeset.t()) :: %{atom() => [String.t()]}
-
   def changeset_errors(%Ecto.Changeset{} = changeset) do
     Ecto.Changeset.traverse_errors(changeset, fn {message, opts} ->
       Regex.replace(~r"%{(\w+)}", message, fn _, key ->
@@ -561,7 +557,6 @@ defmodule Core.Repo.Pg do
 
   @doc "Получить сущность; при ошибке — raise."
   @spec get!(Config.t(), term(), Version.expected(), Context.t(), Repo.opts()) :: struct()
-
   def get!(pg, id, version, context, opts \\ []) do
     Result.unwrap!(get(pg, id, version, context, opts))
   end
@@ -596,7 +591,6 @@ defmodule Core.Repo.Pg do
 
   @doc "Список сущностей в scope."
   @spec list(Config.t(), Context.t(), Repo.opts()) :: [struct()]
-
   def list(pg, context, opts \\ []) do
     dao(pg).all(read_scope(pg, context), opts)
     |> Enum.map(&put_baseline(pg, pg.to_entity.(&1), context))
@@ -610,7 +604,6 @@ defmodule Core.Repo.Pg do
   в результат — это `find`-семантика, не `get`.
   """
   @spec list_by(Config.t(), Ecto.Query.dynamic_expr(), Context.t(), Repo.opts()) :: [struct()]
-
   def list_by(pg, filter, context, opts \\ []) do
     from(x in read_scope(pg, context), where: ^filter)
     |> then(&dao(pg).all(&1, opts))
@@ -731,7 +724,6 @@ defmodule Core.Repo.Pg do
 
   @doc "Число сущностей в scope."
   @spec count(Config.t(), Context.t(), Repo.opts()) :: non_neg_integer()
-
   def count(pg, context, opts \\ []),
     do: dao(pg).aggregate(write_scope(pg, context), :count, opts)
 
@@ -840,7 +832,6 @@ defmodule Core.Repo.Pg do
 
   @doc "Ошибка несовпадения версии строки с ожидаемой, либо `nil`."
   @spec version_error(Config.t(), term(), struct(), Version.expected()) :: Error.t() | nil
-
   def version_error(pg, id, row, version) do
     if version_matches?(pg, row, version) do
       nil
@@ -864,7 +855,6 @@ defmodule Core.Repo.Pg do
   обходит `default_filters` — то есть soft-delete и ACL-фильтры.
   """
   @spec read_scope(Config.t(), Context.t()) :: Ecto.Query.t()
-
   def read_scope(%{query: query, default_filters: default_filters}, context) do
     from(x in query, where: ^default_filters.(context))
   end

@@ -26,7 +26,6 @@ defmodule Core.Mq.Stream do
   в сборке вовсе, и клиент есть, но библиотека была собрана без него и не пересобрана.
   """
   @spec ensure_available!() :: :ok
-
   def ensure_available! do
     Mq.Client.ensure_available!(
       label: "Core.Mq.Stream",

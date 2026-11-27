@@ -83,7 +83,6 @@ defmodule Core.Labels.Values do
   # Значения Enum известны только телу: `use Core.Enum` выше пишет их атрибутом, `Core.Enum.declared_values/1`.
   @doc false
   @spec labels!([atom()] | nil, [{atom(), String.t()}]) :: [{atom(), String.t()}]
-
   def labels!(values, labels) do
     values = values!(values)
     labelled = Keyword.keys(labels)

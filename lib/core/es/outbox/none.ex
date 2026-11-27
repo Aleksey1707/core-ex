@@ -13,6 +13,5 @@ defmodule Core.Es.Outbox.None do
 
   @doc "Список событий → записей outbox нет."
   @spec from_events([Es.Event.t()]) :: {:ok, [Outbox.Record.t()]}
-
   def from_events(events) when is_list(events), do: {:ok, []}
 end

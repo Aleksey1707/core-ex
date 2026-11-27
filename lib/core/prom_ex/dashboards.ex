@@ -214,12 +214,10 @@ defmodule Core.PromEx.Dashboards do
 
   @doc "Все дашборды подсистем библиотеки."
   @spec names() :: [name()]
-
   def names, do: @names
 
   @doc "Все штатные дашборды PromEx, которые выгружает core."
   @spec standard() :: [standard_name()]
-
   def standard, do: @standard_names
 
   @doc """
@@ -234,7 +232,6 @@ defmodule Core.PromEx.Dashboards do
   `Phoenix`, `Ecto`, `Oban`.
   """
   @spec defaults(module()) :: [dashboard_name()]
-
   def defaults(prom_ex) when is_atom(prom_ex) do
     plugins = plugins(prom_ex)
     subsystem_defaults(plugins) ++ standard_defaults(plugins)
@@ -271,7 +268,6 @@ defmodule Core.PromEx.Dashboards do
   параметры дали невалидный JSON или шаблона PromEx нет.
   """
   @spec render(module(), dashboard_name()) :: String.t()
-
   def render(prom_ex, name) when is_atom(prom_ex) and (name in @names or name in @standard_names) do
     if name in @standard_names,
       do: render_standard(prom_ex, name),
@@ -668,7 +664,6 @@ defmodule Core.PromEx.Dashboards do
   `ArgumentError` — каталога `dir` нет: опечатка в пути иначе молча дала бы пустой список.
   """
   @spec stale(module(), Path.t()) :: [stale_export()]
-
   def stale(prom_ex, dir) when is_atom(prom_ex) and is_binary(dir) do
     dir!(dir, "stale/2")
 
@@ -684,7 +679,6 @@ defmodule Core.PromEx.Dashboards do
   разошедшихся выгрузок и командой переэкспорта каждой.
   """
   @spec assert_fresh!(module(), Path.t()) :: :ok
-
   def assert_fresh!(prom_ex, dir) when is_atom(prom_ex) and is_binary(dir) do
     case stale(prom_ex, dir) do
       [] -> :ok
@@ -726,7 +720,6 @@ defmodule Core.PromEx.Dashboards do
   отсутствующий в каталоге, лишним не считается. `ArgumentError` — каталога `dir` нет.
   """
   @spec surplus(module(), Path.t()) :: [surplus_export()]
-
   def surplus(prom_ex, dir) when is_atom(prom_ex) and is_binary(dir) do
     dir!(dir, "surplus/2")
     defaults = defaults(prom_ex)
@@ -743,7 +736,6 @@ defmodule Core.PromEx.Dashboards do
   выгрузок вне набора.
   """
   @spec assert_no_surplus!(module(), Path.t()) :: :ok
-
   def assert_no_surplus!(prom_ex, dir) when is_atom(prom_ex) and is_binary(dir) do
     case surplus(prom_ex, dir) do
       [] -> :ok
@@ -838,7 +830,6 @@ defmodule Core.PromEx.Dashboards do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec form_violations(module(), Path.t() | {String.t(), map()}, keyword()) :: [form_violation()]
-
   def form_violations(prom_ex, source, opts \\ []) when is_atom(prom_ex) and is_list(opts) do
     prefixes = metric_prefixes(prom_ex)
     fixed = @fixed_labels ++ Keyword.fetch!(opts, :fixed_labels)
@@ -860,7 +851,6 @@ defmodule Core.PromEx.Dashboards do
       end
   """
   @spec assert_form!(module(), Path.t() | {String.t(), map()}, keyword()) :: :ok
-
   def assert_form!(prom_ex, source, opts \\ []) when is_atom(prom_ex) do
     case form_violations(prom_ex, source, opts) do
       [] -> :ok

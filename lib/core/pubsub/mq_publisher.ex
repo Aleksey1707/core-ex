@@ -24,16 +24,14 @@ defmodule Core.PubSub.MqPublisher do
 
   @doc "Создать publisher."
   @spec new(module(), term(), to_message()) :: t()
-
   def new(writer_module, writer, to_message)
       when is_atom(writer_module) and is_function(to_message, 2) do
     %__MODULE__{writer_module: writer_module, writer: writer, to_message: to_message}
   end
 
   @doc "Опубликовать сообщение напрямую в MQ."
-  @spec publish(t(), message(), metadata(), Context.t()) :: Result.unit()
-
   @impl true
+  @spec publish(t(), message(), metadata(), Context.t()) :: Result.unit()
   def publish(%__MODULE__{} = publisher, message, metadata, %Context{}) do
     :ok = Transact.warn_in_transaction("публикация в MQ")
 

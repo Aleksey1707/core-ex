@@ -64,13 +64,11 @@ defmodule Core.Helper.StartOpts do
 
   @doc "Ключ `name:` схемы — имя процесса (`name/1`), без умолчания; `doc` — его описание."
   @spec name_option(String.t()) :: keyword()
-
   def name_option(doc \\ @name_doc) when is_binary(doc),
     do: [type: {:custom, __MODULE__, :name, []}, type_doc: "`t:GenServer.name/0`", doc: doc]
 
   @doc "Ключ `shutdown:` схемы (`shutdown/1`) с умолчанием `default`; `doc` — его описание."
   @spec shutdown_option(timeout() | :brutal_kill, String.t()) :: keyword()
-
   def shutdown_option(default, doc \\ @shutdown_doc) when is_binary(doc) do
     [
       type: {:custom, __MODULE__, :shutdown, []},
@@ -88,7 +86,6 @@ defmodule Core.Helper.StartOpts do
   Опции уходят в `start_link/1` насквозь: проверяет их его схема.
   """
   @spec child_spec(module(), keyword(), keyword()) :: Supervisor.child_spec()
-
   def child_spec(module, opts, schema) when is_atom(module) and is_list(opts) and is_list(schema) do
     spec = %{id: Keyword.get(opts, :name) || module, start: {module, :start_link, [opts]}}
 

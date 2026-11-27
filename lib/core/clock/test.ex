@@ -33,7 +33,6 @@ defmodule Core.Clock.Test do
   системные часы, и `freeze/1` не действовал бы.
   """
   @spec start() :: :ok
-
   def start do
     ensure_configured!()
 
@@ -50,7 +49,6 @@ defmodule Core.Clock.Test do
   `Task`, а не теста.
   """
   @spec freeze(DateTime.t()) :: :ok
-
   def freeze(%DateTime{} = at) do
     at = utc_usec(at)
     update!(fn _current -> {:ok, at} end)
@@ -82,7 +80,6 @@ defmodule Core.Clock.Test do
   владельца.
   """
   @spec allow(pid(), pid() | (-> pid() | [pid()])) :: :ok
-
   def allow(owner, allowed) when is_pid(owner) and (is_pid(allowed) or is_function(allowed, 0)) do
     case NimbleOwnership.allow(@server, access(owner), allowed, @key) do
       :ok ->
@@ -104,12 +101,10 @@ defmodule Core.Clock.Test do
   выход процесса тоже возвращает частный режим.
   """
   @spec global() :: :ok
-
   def global, do: NimbleOwnership.set_mode_to_shared(@server, self())
 
   @doc "Вернуть частный режим после `global/0`: время владельца снова видят только его процессы."
   @spec private() :: :ok
-
   def private, do: NimbleOwnership.set_mode_to_private(@server)
 
   # ---
@@ -151,9 +146,8 @@ defmodule Core.Clock.Test do
   # ===== чтение =====
 
   @doc "Доменное «сейчас» процесса: время владельца из `self()`, `$callers` или разрешений, иначе реальное."
-  @spec now() :: DateTime.t()
-
   @impl true
+  @spec now() :: DateTime.t()
   def now do
     case owner(callers(self())) do
       {:ok, owner} -> owner_time(owner)

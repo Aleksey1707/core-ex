@@ -40,7 +40,6 @@ defmodule Core.Es.Event.Message do
   `@moduledoc`.
   """
   @spec load(module(), Mq.Message.t()) :: PubSub.decode_result(Es.Event.t())
-
   def load(family, %Mq.Message{body: body}) when is_atom(family) do
     case decode(body) do
       {:ok, wire} -> load_wire(family, wire, Config.codec())

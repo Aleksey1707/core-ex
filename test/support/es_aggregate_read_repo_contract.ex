@@ -289,7 +289,6 @@ defmodule Core.EsAggregateReadRepoContract do
 
   @doc "Команда «назначить владельца счёта»."
   @spec set_holder(String.t()) :: Account.Cmd.t()
-
   def set_holder(value),
     do: %Account.Cmd.SetHolder{
       holder: Account.Holder.new!(value),
@@ -301,7 +300,6 @@ defmodule Core.EsAggregateReadRepoContract do
 
   @doc "Подписать тест на telemetry загрузки и свёртки."
   @spec attach_read_telemetry() :: :ok
-
   def attach_read_telemetry do
     handler = {__MODULE__, make_ref()}
 
@@ -317,7 +315,6 @@ defmodule Core.EsAggregateReadRepoContract do
 
   @doc false
   @spec handle_read_telemetry([atom()], map(), map(), pid()) :: :ok
-
   def handle_read_telemetry(event, measurements, metadata, test) do
     if self() == test,
       do: send(test, {:telemetry, event, measurements, metadata})

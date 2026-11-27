@@ -36,7 +36,6 @@ defmodule Core.Es.Aggregate.Load.Request do
 
   @doc false
   @spec get(Config.t(), struct(), Version.expected(), keyword()) :: t()
-
   def get(cfg, id, version, opts) do
     %__MODULE__{
       op: :get,
@@ -47,7 +46,6 @@ defmodule Core.Es.Aggregate.Load.Request do
 
   @doc false
   @spec get_many(Config.t(), [{struct(), Version.expected()}], keyword()) :: t()
-
   def get_many(cfg, pairs, opts) do
     %__MODULE__{
       op: :get_many,
@@ -58,7 +56,6 @@ defmodule Core.Es.Aggregate.Load.Request do
 
   @doc false
   @spec get_at(Config.t(), struct(), Version.t(), keyword()) :: t()
-
   def get_at(cfg, id, version, opts) do
     %__MODULE__{
       op: :get_at,
@@ -70,7 +67,6 @@ defmodule Core.Es.Aggregate.Load.Request do
 
   @doc false
   @spec get_many_at(Config.t(), [{struct(), Version.t()}], keyword()) :: t()
-
   def get_many_at(cfg, pairs, opts) do
     parsed = parse_pairs!(cfg, pairs)
 

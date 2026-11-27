@@ -395,27 +395,22 @@ defmodule Core.EsAggregateRepoContract do
 
   @doc "Команда «открыть счёт»."
   @spec open(String.t()) :: Cmd.Open.t()
-
   def open(name \\ "Приёмка"), do: %Cmd.Open{name: Account.Name.new!(name), by: by(), at: at()}
 
   @doc "Команда «переименовать счёт»."
   @spec rename(String.t()) :: Cmd.Rename.t()
-
   def rename(name), do: %Cmd.Rename{name: Account.Name.new!(name), by: by(), at: at()}
 
   @doc "Команда «заморозить счёт»."
   @spec freeze() :: Cmd.Freeze.t()
-
   def freeze, do: %Cmd.Freeze{by: by(), at: at()}
 
   @doc "Команда «закрыть счёт»: открытый — два события одной команды."
   @spec close() :: Cmd.Close.t()
-
   def close, do: %Cmd.Close{by: by(), at: at()}
 
   @doc "Команда «сверить счёт»: решение без событий."
   @spec check() :: Cmd.Check.t()
-
   def check, do: %Cmd.Check{by: by(), at: at()}
 
   # ---
@@ -428,7 +423,6 @@ defmodule Core.EsAggregateRepoContract do
 
   @doc "Исполнить команду от состояния: события и состояние после них."
   @spec execute!(Account.t(), Cmd.t()) :: {[Es.Event.t()], Account.t()}
-
   def execute!(state, command) do
     {:ok, {events, state}} = Account.execute(state, command)
     {events, state}
@@ -436,7 +430,6 @@ defmodule Core.EsAggregateRepoContract do
 
   @doc "Исполнить команды над счётом `id` через `impl`: `get` → `execute/2` → `append` на каждую."
   @spec write!(module(), Account.ID.t(), [Cmd.t()]) :: Account.t()
-
   def write!(impl, id, commands) do
     Enum.reduce(commands, nil, fn command, _state ->
       {:ok, state} = impl.get(id, :current, Context.new())
@@ -450,7 +443,6 @@ defmodule Core.EsAggregateRepoContract do
 
   @doc "Теги записанных событий потока счёта по возрастанию версии."
   @spec stream_tags(Account.ID.t()) :: [String.t()]
-
   def stream_tags(id) do
     Account.Event.Codec
     |> Es.Store.Test.events!(id)
@@ -459,7 +451,6 @@ defmodule Core.EsAggregateRepoContract do
 
   @doc "Имена записей outbox счёта в порядке записи."
   @spec outbox_names(Account.ID.t()) :: [String.t()]
-
   def outbox_names(id) do
     key = dump(id)
 
@@ -473,7 +464,6 @@ defmodule Core.EsAggregateRepoContract do
 
   @doc "Строки `es_events` из событий в обход записи репозитория; `tag` подменяет тег всех строк."
   @spec insert_rows!([Es.Event.t()], String.t() | nil) :: :ok
-
   def insert_rows!(events, tag \\ nil) do
     rows =
       Enum.map(events, fn event ->
@@ -504,7 +494,6 @@ defmodule Core.EsAggregateRepoContract do
   гоняют процессы мимо sandbox теста.
   """
   @spec await_visible() :: :ok
-
   def await_visible do
     sql = "SELECT 1 FROM es_events WHERE xid >= pg_snapshot_xmin(pg_current_snapshot()) LIMIT 1"
 
@@ -543,7 +532,6 @@ defmodule Core.EsAggregateRepoContract do
 
   @doc false
   @spec count_query([atom()], map(), map(), {pid(), term(), atom()}) :: :ok
-
   def count_query(_event, _measurements, %{query: query}, {test, handler, kind}) do
     if self() == test and counted?(kind, query) and not String.contains?(query, "es_subject_keys"),
       do: send(test, {handler, :query})
@@ -569,6 +557,5 @@ defmodule Core.EsAggregateRepoContract do
 
   @doc "Внутренний wire значения — фасадом `Core.Config.codec/0`."
   @spec dump(term()) :: term()
-
   def dump(value), do: Config.codec().dump(value)
 end

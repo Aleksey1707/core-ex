@@ -36,7 +36,6 @@ defmodule Core.Helper.Lock do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec advisory_xact!(Ecto.Repo.t(), integer(), keyword()) :: :ok
-
   def advisory_xact!(repo, key, opts \\ []) when is_integer(key) and is_list(opts) do
     set_lock_timeout!(repo, opts)
     Ecto.Adapters.SQL.query!(repo, "SELECT pg_advisory_xact_lock($1)", [key], query_opts(opts))
@@ -56,7 +55,6 @@ defmodule Core.Helper.Lock do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec try_advisory_xact(Ecto.Repo.t(), integer(), keyword()) :: boolean()
-
   def try_advisory_xact(repo, key, opts \\ []) when is_integer(key) and is_list(opts) do
     %{rows: [[acquired]]} =
       Ecto.Adapters.SQL.query!(
@@ -87,7 +85,6 @@ defmodule Core.Helper.Lock do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec with_advisory!(Ecto.Repo.t(), integer(), (-> result), keyword()) :: result when result: term()
-
   def with_advisory!(repo, key, fun, opts \\ [])
       when is_integer(key) and is_function(fun, 0) and is_list(opts) do
     ensure_outside_transaction!(repo.in_transaction?())

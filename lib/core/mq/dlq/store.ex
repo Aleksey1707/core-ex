@@ -67,7 +67,6 @@ defmodule Core.Mq.Dlq.Store do
 
   @doc "Записать выброшенное сообщение строкой `dead`."
   @spec insert(Ecto.Repo.t(), row()) :: :ok
-
   def insert(repo, %{subscriber: subscriber, topic: topic} = row)
       when is_atom(repo) and is_binary(subscriber) and is_binary(topic) do
     params = [
@@ -92,12 +91,10 @@ defmodule Core.Mq.Dlq.Store do
 
   @doc "Новый fencing-токен: читатель захватывает им записи."
   @spec new_lease() :: lease()
-
   def new_lease, do: Lease.new_token()
 
   @doc "Захватить старейшую свободную запись `requeued` топика подписчика на `ttl_ms`."
   @spec claim(Ecto.Repo.t(), String.t(), String.t(), lease(), pos_integer()) :: {:ok, claimed()} | :none
-
   def claim(repo, subscriber, topic, <<_::128>> = lease, ttl_ms)
       when is_atom(repo) and is_binary(subscriber) and is_binary(topic) and is_integer(ttl_ms) and ttl_ms > 0 do
     case Ecto.Adapters.SQL.query!(repo, @claim_sql, [subscriber, topic, lease, ttl_ms]) do
@@ -120,7 +117,6 @@ defmodule Core.Mq.Dlq.Store do
 
   @doc "Продлить свой захват записи; `:lost` — запись перехвачена или уже не `requeued`."
   @spec hold(Ecto.Repo.t(), pos_integer(), lease(), pos_integer()) :: :ok | :lost
-
   def hold(repo, id, <<_::128>> = lease, ttl_ms)
       when is_atom(repo) and is_integer(id) and is_integer(ttl_ms) and ttl_ms > 0 do
     case Ecto.Adapters.SQL.query!(repo, @hold_sql, [id, lease, ttl_ms]) do
@@ -131,7 +127,6 @@ defmodule Core.Mq.Dlq.Store do
 
   @doc "Отдать захват сразу: запись берёт следующий читатель, не дожидаясь срока."
   @spec release(Ecto.Repo.t(), pos_integer(), lease()) :: :ok
-
   def release(repo, id, <<_::128>> = lease) when is_atom(repo) and is_integer(id) do
     _ = Ecto.Adapters.SQL.query!(repo, @release_sql, [id, lease])
     :ok
@@ -144,7 +139,6 @@ defmodule Core.Mq.Dlq.Store do
   `requeued`, статус не изменён.
   """
   @spec commit(Ecto.Repo.t(), pos_integer(), lease()) :: Result.unit()
-
   def commit(repo, id, <<_::128>> = lease) when is_atom(repo) and is_integer(id) do
     case Ecto.Adapters.SQL.query!(repo, @commit_sql, [id, lease]) do
       %{num_rows: 1} ->

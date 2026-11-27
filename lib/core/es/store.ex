@@ -449,7 +449,6 @@ defmodule Core.Es.Store do
 
   @doc false
   @spec list_after(Ecto.Repo.t(), [String.t()], position() | nil, pos_integer()) :: [positioned()]
-
   def list_after(dao, types, position, limit)
       when is_atom(dao) and is_list(types) and is_integer(limit) and limit > 0 do
     from(e in visible(types), order_by: [asc: e.xid, asc: e.number], limit: ^limit)
@@ -463,7 +462,6 @@ defmodule Core.Es.Store do
   # `Core.Outbox.Release.republish_since/2`; читается внутри транзакции `dao`.
   @doc false
   @spec stream_since(Ecto.Repo.t(), [String.t()], DateTime.t()) :: Enumerable.t(Schema.t())
-
   def stream_since(dao, types, %DateTime{} = since) when is_atom(dao) and is_list(types) do
     from(e in "es_events",
       where: e.aggregate_type in type(^types, {:array, :string}) and e.at >= type(^since, :utc_datetime),
@@ -476,7 +474,6 @@ defmodule Core.Es.Store do
 
   @doc false
   @spec last_position(Ecto.Repo.t(), [String.t()]) :: position() | nil
-
   def last_position(dao, types) when is_atom(dao) and is_list(types) do
     from(e in visible(types),
       order_by: [desc: e.xid, desc: e.number],
@@ -488,7 +485,6 @@ defmodule Core.Es.Store do
 
   @doc false
   @spec last_stream_position(Ecto.Repo.t(), String.t(), String.t()) :: position() | nil
-
   def last_stream_position(dao, type, aggregate_id)
       when is_atom(dao) and is_binary(type) and is_binary(aggregate_id) do
     from(e in "es_events",
@@ -502,7 +498,6 @@ defmodule Core.Es.Store do
 
   @doc false
   @spec stream_position(Ecto.Repo.t(), String.t(), String.t(), pos_integer()) :: position() | nil
-
   def stream_position(dao, type, aggregate_id, version)
       when is_atom(dao) and is_binary(type) and is_binary(aggregate_id) and is_integer(version) do
     from(e in "es_events",
@@ -518,7 +513,6 @@ defmodule Core.Es.Store do
   # тоже не обработано.
   @doc false
   @spec oldest_at_after(Ecto.Repo.t(), [String.t()], position() | nil) :: DateTime.t() | nil
-
   def oldest_at_after(dao, types, position) when is_atom(dao) and is_list(types) do
     types
     |> Enum.map(&first_at_after(dao, &1, position))
@@ -589,7 +583,6 @@ defmodule Core.Es.Store do
 
   @doc false
   @spec load_rows([Schema.t()], module(), module()) :: Result.t([Es.Event.t()])
-
   def load_rows(rows, event_codec, codec) when is_list(rows) and is_atom(event_codec) and is_atom(codec) do
     with {:ok, loaded} <- load_batch(Enum.map(rows, &{event_codec, &1}), codec),
          do: Result.traverse(loaded, & &1)
@@ -609,13 +602,11 @@ defmodule Core.Es.Store do
 
   @doc false
   @spec load_rows!([Schema.t()], module(), module()) :: [Es.Event.t()]
-
   def load_rows!(rows, event_codec, codec) when is_list(rows) and is_atom(event_codec) and is_atom(codec),
     do: Result.unwrap!(load_rows(rows, event_codec, codec))
 
   @doc false
   @spec load_batch([entry()], module()) :: Result.t([loaded()])
-
   def load_batch(entries, codec) when is_list(entries) and is_atom(codec),
     do: load_wires(Enum.map(entries, &to_wire/1), &load_event(&1, &2, codec))
 
@@ -634,7 +625,6 @@ defmodule Core.Es.Store do
   # кодека, которого нет в `plugins:` фасада (`"core.subject"`), читается так же.
   @doc false
   @spec load_event(module(), Es.Event.Codec.wire(), module()) :: Result.t(Es.Event.t())
-
   def load_event(event_codec, wire, codec) when is_atom(event_codec) and is_atom(codec),
     do: event_codec.load(event_codec.__es_family__(), wire, codec)
 

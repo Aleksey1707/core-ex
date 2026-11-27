@@ -13,9 +13,9 @@ defmodule Core.EsFixture.Account.NameKey do
     code: :name_taken
 
   @doc "Открытие и переименование занимают название, закрытие снимает."
+  @impl true
   @spec reservation(Event.t()) :: {:reserve, Account.Name.t()} | :release | :keep
 
-  @impl true
   def reservation(%Event.Opened{payload: payload}), do: {:reserve, payload.name}
   def reservation(%Event.Renamed{payload: payload}), do: {:reserve, payload.name}
   def reservation(%Event.HolderSet{}), do: :keep
@@ -24,8 +24,7 @@ defmodule Core.EsFixture.Account.NameKey do
   def reservation(%Event.Verified{}), do: :keep
 
   @doc "Ключ — значение названия."
-  @spec to_key(Account.Name.t()) :: String.t()
-
   @impl true
+  @spec to_key(Account.Name.t()) :: String.t()
   def to_key(%Account.Name{} = name), do: Account.Name.value(name)
 end

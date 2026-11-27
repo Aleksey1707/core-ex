@@ -65,7 +65,6 @@ defmodule Core.Outbox.Cleaner do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: GenServer.on_start()
-
   def start_link(opts) when is_list(opts) do
     GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
   end
@@ -77,21 +76,18 @@ defmodule Core.Outbox.Cleaner do
   child_spec.
   """
   @spec child_spec(keyword()) :: Supervisor.child_spec()
-
   def child_spec(opts) when is_list(opts),
     do: Core.Helper.StartOpts.child_spec(__MODULE__, opts, @start_opts_schema)
 
   @doc "Выполнить одну очистку (для тестов)."
   @spec run_once(GenServer.server()) :: Result.unit()
-
   def run_once(server) do
     GenServer.call(server, :run_once, 60_000)
   end
 
   @doc false
-  @spec init(keyword()) :: {:ok, t()}
-
   @impl true
+  @spec init(keyword()) :: {:ok, t()}
   def init(opts) do
     interval_ms = Keyword.fetch!(opts, :interval_ms)
     retry_min_ms = min(Keyword.fetch!(opts, :retry_min_ms), interval_ms)
@@ -117,6 +113,7 @@ defmodule Core.Outbox.Cleaner do
 
   @doc false
   @impl true
+
   def handle_info(:tick, state) do
     state = cancel_timer(state)
     {:noreply, reschedule_after(state, clean(state))}

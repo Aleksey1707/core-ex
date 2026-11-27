@@ -62,7 +62,6 @@ defmodule Core.StateStoredFixture do
 
     @doc "Агрегат → все его дочерние строки."
     @spec to_models(Entity.t()) :: [map()]
-
     def to_models(%Entity{} = entity) do
       entity_id = Schema.dump_id(entity.id)
 
@@ -106,12 +105,10 @@ defmodule Core.StateStoredFixture do
 
     @doc "Запрос агрегата вместе с дочерними строками."
     @spec base_query() :: Ecto.Query.t()
-
     def base_query, do: from(e in __MODULE__, preload: [:children])
 
     @doc "Строка → агрегат."
     @spec to_entity(t()) :: Result.t(Entity.t())
-
     def to_entity(%__MODULE__{} = row) do
       with {:ok, id} <- Config.codec().load(AggID, row.id),
            {:ok, version} <- Version.new(row.version),
@@ -130,7 +127,6 @@ defmodule Core.StateStoredFixture do
 
     @doc "Агрегат → атрибуты строки."
     @spec to_model(Entity.t()) :: {:ok, map()}
-
     def to_model(%Entity{} = entity) do
       {:ok,
        %{
@@ -143,7 +139,6 @@ defmodule Core.StateStoredFixture do
 
     @doc "Строка + атрибуты → changeset записи."
     @spec changeset(t(), map()) :: Ecto.Changeset.t()
-
     def changeset(%__MODULE__{} = row, attrs), do: cast(row, attrs, ~w(id name version holder)a)
 
     # ---

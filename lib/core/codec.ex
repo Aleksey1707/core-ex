@@ -208,12 +208,10 @@ defmodule Core.Codec do
 
   @doc "Достать value из Prim-struct."
   @spec value(%{__struct__: module(), value: term()}) :: term()
-
   def value(%_{value: value}), do: value
 
   @doc false
   @spec dump_uuid(String.t(), atom()) :: String.t()
-
   def dump_uuid(uuid, fmt) when is_binary(uuid), do: Prim.UUID.format(uuid, fmt)
 
   @doc false
@@ -245,7 +243,6 @@ defmodule Core.Codec do
   для него `dump/1` или `dump_kind/2` — иначе неясно, в какой wire-формат его писать.
   """
   @spec unsupported_kind!(module(), struct(), atom()) :: no_return()
-
   def unsupported_kind!(profile, prim, kind) do
     raise ArgumentError,
           "#{inspect(profile)}: нет правила dump для kind #{inspect(kind)} " <>
@@ -270,7 +267,6 @@ defmodule Core.Codec do
   делает сам примитив. Профиль может переопределить `load_kind/3`.
   """
   @spec load_builtin(module(), term(), atom()) :: Result.t()
-
   def load_builtin(mod, raw, _kind) when is_atom(mod) do
     mod.new(raw)
   end
@@ -283,7 +279,6 @@ defmodule Core.Codec do
   отдал бы сырое значение.
   """
   @spec load_composite(module(), term(), module()) :: Result.t()
-
   def load_composite(mod, raw, codec) when is_atom(mod) and is_atom(codec) do
     case codec.load(mod.__domain_base__(), raw) do
       {:ok, inner} -> mod.new(inner)
@@ -300,7 +295,6 @@ defmodule Core.Codec do
   `Core.Codec.Redump` — проверяет спеку формы.
   """
   @spec coercible_kinds() :: [atom()]
-
   def coercible_kinds, do: @coercible_kinds
 
   @doc """
@@ -312,7 +306,6 @@ defmodule Core.Codec do
   профиль, ровно как на агрегатном пути.
   """
   @spec coercible?(module()) :: boolean()
-
   def coercible?(mod) when is_atom(mod) do
     case Prim.chain(mod) do
       [] -> false
@@ -329,7 +322,6 @@ defmodule Core.Codec do
   над данными) строит вызывающий.
   """
   @spec check_readable(module()) :: Result.unit(:not_prim | :not_coercible | :sensitive)
-
   def check_readable(mod) when is_atom(mod) do
     cond do
       not Prim.prim?(mod) -> {:error, :not_prim}

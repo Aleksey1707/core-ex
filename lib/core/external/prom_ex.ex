@@ -19,9 +19,8 @@ defmodule Core.External.PromEx do
   @duration_buckets [10, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 30_000]
 
   @doc false
-  @spec event_metrics(keyword()) :: [Event.t()]
-
   @impl true
+  @spec event_metrics(keyword()) :: [Event.t()]
   def event_metrics(opts) do
     otp_app = Keyword.fetch!(opts, :otp_app)
     metric_prefix = Keyword.get(opts, :metric_prefix, PromEx.metric_prefix(otp_app, :external))

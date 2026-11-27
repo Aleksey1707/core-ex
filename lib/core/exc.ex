@@ -21,6 +21,7 @@ defmodule Core.Exc do
 
   @doc false
   @impl true
+
   def message(%__MODULE__{error: %Error{errors: []} = error}) do
     to_string(error)
   end

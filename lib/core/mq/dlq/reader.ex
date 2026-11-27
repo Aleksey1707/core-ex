@@ -74,7 +74,6 @@ defmodule Core.Mq.Dlq.Reader do
   записи в работе, иначе следующий ждёт истечения `lease_ttl_ms`.
   """
   @spec child_spec(keyword()) :: Supervisor.child_spec()
-
   def child_spec(opts) when is_list(opts),
     do: Core.Helper.StartOpts.child_spec(__MODULE__, opts, @start_opts_schema)
 
@@ -87,7 +86,6 @@ defmodule Core.Mq.Dlq.Reader do
   #{Core.Options.docs(@opts_schema)}
   """
   @spec start_link(keyword()) :: GenServer.on_start()
-
   def start_link(opts) when is_list(opts) do
     GenServer.start_link(__MODULE__, opts, Keyword.take(opts, [:name]))
   end
@@ -97,9 +95,9 @@ defmodule Core.Mq.Dlq.Reader do
 
   Ожидание идёт опросом базы с интервалом: заявки на готовность у DLQ-читателя нет.
   """
+  @impl true
   @spec get(t(), timeout()) :: {:ok, Message.t()} | :empty | {:error, Error.t()}
 
-  @impl true
   def get(server, timeout \\ 0)
 
   def get(server, 0), do: GenServer.call(server, :get, @call_timeout)
@@ -109,15 +107,13 @@ defmodule Core.Mq.Dlq.Reader do
   end
 
   @doc "Пометить запись в работе обработанной."
-  @spec commit(t()) :: Result.unit()
-
   @impl true
+  @spec commit(t()) :: Result.unit()
   def commit(server), do: GenServer.call(server, :commit, @call_timeout)
 
   @doc "Интервал опроса подписчика без `poll_interval_ms:` — 5 с: пустой `get` идёт в базу."
-  @spec default_poll_interval_ms() :: pos_integer()
-
   @impl true
+  @spec default_poll_interval_ms() :: pos_integer()
   def default_poll_interval_ms, do: @default_poll_interval_ms
 
   @doc """
@@ -126,9 +122,8 @@ defmodule Core.Mq.Dlq.Reader do
   Остаётся до ломающего выпуска.
   """
   @deprecated "Используйте snapshot/1: общие gauge'и PromEx читает из снимка"
-  @spec metrics(t()) :: Core.Mq.ReaderReliable.metrics()
-
   @impl true
+  @spec metrics(t()) :: Core.Mq.ReaderReliable.metrics()
   def metrics(server), do: GenServer.call(server, :metrics, @call_timeout)
 
   @doc """
@@ -138,15 +133,13 @@ defmodule Core.Mq.Dlq.Reader do
   виден в `pending?`. Возраст сообщения в работе не считается: строка DLQ не несёт времени
   записи брокером.
   """
-  @spec snapshot(t()) :: Core.Mq.ReaderReliable.snapshot()
-
   @impl true
+  @spec snapshot(t()) :: Core.Mq.ReaderReliable.snapshot()
   def snapshot(server), do: GenServer.call(server, :snapshot, @call_timeout)
 
   @doc false
-  @spec init(keyword()) :: {:ok, %__MODULE__{}}
-
   @impl true
+  @spec init(keyword()) :: {:ok, %__MODULE__{}}
   def init(opts) do
     # Захват записи — внешний ресурс: без trap_exit штатная остановка супервизором не вызывает
     # terminate/2, и следующий читатель ждёт истечения захвата.
@@ -167,6 +160,7 @@ defmodule Core.Mq.Dlq.Reader do
 
   @doc false
   @impl true
+
   def handle_call(:metrics, _from, state) do
     {:reply, %{topic: state.topic_name, pending: pending_flag(state.pending)}, state}
   end
@@ -203,6 +197,7 @@ defmodule Core.Mq.Dlq.Reader do
 
   @doc false
   @impl true
+
   def terminate(_reason, %__MODULE__{pending: nil}), do: :ok
 
   def terminate(_reason, %__MODULE__{pending: {id, _message}} = state) do

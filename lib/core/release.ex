@@ -25,7 +25,6 @@ defmodule Core.Release do
   число по репозиториям.
   """
   @spec migrate(atom()) :: :ok
-
   def migrate(app) when is_atom(app) do
     load(app)
 
@@ -42,7 +41,6 @@ defmodule Core.Release do
   Откатить миграции репозитория до `version` включительно и сообщить их число.
   """
   @spec rollback(atom(), Ecto.Repo.t(), pos_integer()) :: :ok
-
   def rollback(app, repo, version) when is_atom(app) and is_atom(repo) and is_integer(version) and version > 0 do
     load(app)
 

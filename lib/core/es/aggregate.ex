@@ -180,7 +180,6 @@ defmodule Core.Es.Aggregate do
 
   @doc false
   @spec __after_compile__(Macro.Env.t(), binary()) :: :ok
-
   def __after_compile__(env, _bytecode) do
     fields = for %{field: field} <- env.module.__info__(:struct) || [], do: field
 
@@ -231,7 +230,6 @@ defmodule Core.Es.Aggregate do
 
   @doc false
   @spec execute_chain(module(), struct(), [struct()]) :: Result.t({[Es.Event.t()], struct()})
-
   def execute_chain(aggregate, state, commands) when is_struct(state, aggregate) and is_list(commands) do
     Enum.reduce_while(commands, {:ok, {[], state}}, fn command, {:ok, {events, acc}} when is_struct(command) ->
       case apply_decision(aggregate, acc, command, aggregate.decide(command, acc)) do
@@ -276,7 +274,6 @@ defmodule Core.Es.Aggregate do
 
   @doc false
   @spec fold(module(), struct(), struct(), [result()]) :: struct()
-
   def fold(aggregate, state, %{by: by, at: at} = command, results)
       when is_struct(state, aggregate) and is_struct(command) and is_list(results) do
     fold(aggregate, state, events(aggregate, state, results, by, at))
@@ -284,7 +281,6 @@ defmodule Core.Es.Aggregate do
 
   @doc false
   @spec fold(module(), struct(), [Es.Event.t()]) :: struct()
-
   def fold(aggregate, state, events) when is_struct(state, aggregate) and is_list(events),
     do: Enum.reduce(events, state, &step(aggregate, &2, &1))
 
@@ -313,7 +309,6 @@ defmodule Core.Es.Aggregate do
 
   @doc false
   @spec events(module(), struct(), [result()], struct(), Es.Event.At.t()) :: [Es.Event.t()]
-
   def events(aggregate, state, results, by, at)
       when is_struct(state, aggregate) and is_list(results) do
     mods = Map.from_keys(aggregate.__es_event_codec__().__es_mods__(), true)

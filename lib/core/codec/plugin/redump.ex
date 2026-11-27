@@ -203,7 +203,6 @@ defmodule Core.Codec.Plugin.Redump do
 
   @doc false
   @spec fields_spec([map()]) :: Codec.Redump.spec()
-
   def fields_spec(fields) do
     specs =
       for %{spec: spec, wire: wire} <- fields,
@@ -225,7 +224,6 @@ defmodule Core.Codec.Plugin.Redump do
 
   @doc false
   @spec family!(module(), [{module(), Variants.place(), Codec.Redump.spec()}]) :: Codec.Redump.spec()
-
   def family!(plugin, entries) when is_atom(plugin) do
     case family(entries) do
       {:ok, spec} -> spec
@@ -235,7 +233,6 @@ defmodule Core.Codec.Plugin.Redump do
 
   @doc false
   @spec missing!(module(), module()) :: no_return()
-
   def missing!(type, plugin) when is_atom(type) and is_atom(plugin) do
     raise ArgumentError,
           "#{inspect(type)}: у codec-плагина #{inspect(plugin)} нет спеки redump — " <>

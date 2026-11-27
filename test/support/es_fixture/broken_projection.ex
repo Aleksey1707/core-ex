@@ -21,9 +21,9 @@ defmodule Core.EsFixture.BrokenProjection do
   @names "fixture_broken_projection_names"
 
   @doc "Событие счёта → строки потока и названия при открытии."
+  @impl true
   @spec project(Core.Es.Event.t()) :: :ok
 
-  @impl true
   def project(%Account.Event.Opened{payload: payload} = event) do
     codec = Config.codec()
 
@@ -38,9 +38,8 @@ defmodule Core.EsFixture.BrokenProjection do
   def project(%Account.Event.Closed{}), do: :ok
 
   @doc "Очистить read-модель — таблица названий забыта."
-  @spec clear() :: :ok
-
   @impl true
+  @spec clear() :: :ok
   def clear do
     {_count, nil} = Config.dao().delete_all(@streams)
     :ok

@@ -43,7 +43,6 @@ defmodule Core.KafkaFake do
     Record.defrecordp(:kafka_fetch_error, Record.extract(:kafka_fetch_error, from_lib: "brod/include/brod.hrl"))
 
     @spec start_link(String.t(), non_neg_integer()) :: GenServer.on_start()
-
     def start_link(topic, partition), do: GenServer.start_link(__MODULE__, {topic, partition})
 
     @impl true
@@ -51,6 +50,7 @@ defmodule Core.KafkaFake do
       do: {:ok, %{topic: topic, partition: partition, subscriber: nil, begin_offset: nil, subscribes: 0, acks: []}}
 
     @impl true
+
     def handle_call({:subscribe, pid, opts}, _from, state) do
       if is_pid(state.subscriber) and state.subscriber != pid and Process.alive?(state.subscriber) do
         {:reply, {:error, {:already_subscribed_by, state.subscriber}}, state}
@@ -101,24 +101,20 @@ defmodule Core.KafkaFake do
 
   @doc "Спецификация ребёнка: клиент под id `client:`."
   @spec child_spec(keyword()) :: Supervisor.child_spec()
-
   def child_spec(opts) when is_list(opts),
     do: %{id: Keyword.fetch!(opts, :client), start: {__MODULE__, :start_link, [opts]}}
 
   @doc "Запустить клиент под id `client:`."
   @spec start_link(keyword()) :: GenServer.on_start()
-
   def start_link(opts) when is_list(opts),
     do: GenServer.start_link(__MODULE__, opts, name: Keyword.fetch!(opts, :client))
 
   @doc "Принятые брокером записи в порядке публикации."
   @spec published(atom()) :: [produced()]
-
   def published(client) when is_atom(client), do: GenServer.call(client, :published)
 
   @doc "Подписка поддельного консьюмера партиции: подписчик, `begin_offset`, число подписок и подтверждения."
   @spec subscription(atom(), String.t(), non_neg_integer()) :: map()
-
   def subscription(client, topic, partition), do: GenServer.call(consumer!(client, topic, partition), :state)
 
   @doc """
@@ -128,7 +124,6 @@ defmodule Core.KafkaFake do
   смещению, как у прежних тестов.
   """
   @spec deliver(atom(), String.t(), non_neg_integer(), [tuple()], non_neg_integer(), keyword()) :: :ok
-
   def deliver(client, topic, partition, records, high_wm, opts \\ []) do
     ts = Keyword.get(opts, :ts, :offset)
 
@@ -153,18 +148,15 @@ defmodule Core.KafkaFake do
 
   @doc "Отправить подписчику партиции ошибку чтения с кодом брокера."
   @spec fetch_error(atom(), String.t(), non_neg_integer(), atom()) :: :ok
-
   def fetch_error(client, topic, partition, code),
     do: GenServer.call(consumer!(client, topic, partition), {:fetch_error, code})
 
   @doc "Перезапустить консьюмер партиции, как супервизор `:brod` после сбоя: новый pid без подписчика."
   @spec restart_consumer(atom(), String.t(), non_neg_integer()) :: :ok
-
   def restart_consumer(client, topic, partition), do: GenServer.call(client, {:restart_consumer, topic, partition})
 
   @doc "Сменить число партиций топика в метаданных клиента."
   @spec set_partitions(atom(), String.t(), pos_integer()) :: :ok
-
   def set_partitions(client, topic, count), do: GenServer.call(client, {:set_partitions, topic, count})
 
   @impl true
@@ -195,6 +187,7 @@ defmodule Core.KafkaFake do
   end
 
   @impl true
+
   def handle_call({:get_metadata, [_topic]}, _from, state), do: {:reply, {:ok, %{topics: []}}, state}
   def handle_call({:get_metadata, {:all, _topics}}, _from, state), do: {:reply, {:ok, %{topics: []}}, state}
   def handle_call(:get_workers_table, _from, state), do: {:reply, {:ok, state.table}, state}

@@ -25,7 +25,6 @@ defmodule Core.Es.Personal.Wire do
 
   @doc false
   @spec seal_payloads([{String.t(), map() | nil}]) :: Result.t([map() | nil])
-
   def seal_payloads(entries) when is_list(entries) do
     {payloads, items} =
       Enum.map_reduce(entries, [], fn {event_id, payload}, acc ->
@@ -45,7 +44,6 @@ defmodule Core.Es.Personal.Wire do
 
   @doc false
   @spec seal_records([Outbox.Record.t()]) :: Result.t([Outbox.Record.t()])
-
   def seal_records(records) when is_list(records) do
     entries = Enum.map(records, &{event_id(&1.payload), Map.fetch!(&1.payload, "payload")})
 
@@ -131,7 +129,6 @@ defmodule Core.Es.Personal.Wire do
   # исходы конвертов и исходы `extra` в их порядке.
   @doc false
   @spec open_wires([map() | :skip], [{binary(), binary()}]) :: Result.t({[opened()], [KeyStore.opened()]})
-
   def open_wires(wires, extra) when is_list(wires) and is_list(extra) do
     indexed = Enum.with_index(wires)
 

@@ -45,15 +45,13 @@ defmodule Core.Outbox.Delivery.Mq do
 
   @doc "Создать delivery. `writer_module` реализует `Mq.Writer`."
   @spec new(module(), term()) :: t()
-
   def new(writer_module, writer) when is_atom(writer_module) do
     %__MODULE__{writer_module: writer_module, writer: writer}
   end
 
   @doc "Опубликовать запись outbox через MQ writer."
-  @spec publish(t(), Record.t()) :: Result.unit()
-
   @impl true
+  @spec publish(t(), Record.t()) :: Result.unit()
   def publish(%__MODULE__{} = delivery, %Record{} = record) do
     case publish_many(delivery, [record]) do
       :ok -> :ok
@@ -62,9 +60,8 @@ defmodule Core.Outbox.Delivery.Mq do
   end
 
   @doc "Опубликовать записи по порядку; стоп на первой ошибке."
-  @spec publish_many(t(), [Record.t()]) :: :ok | {:error, non_neg_integer(), Error.t()}
-
   @impl true
+  @spec publish_many(t(), [Record.t()]) :: :ok | {:error, non_neg_integer(), Error.t()}
   def publish_many(%__MODULE__{} = delivery, records) when is_list(records) do
     case encode_messages(records, 0, []) do
       {:ok, encoded} ->
@@ -77,7 +74,6 @@ defmodule Core.Outbox.Delivery.Mq do
 
   @doc "Record → MQ Message."
   @spec to_message(Record.t()) :: Result.t(Message.t())
-
   def to_message(%Record{} = record) do
     with {:ok, topic} <- Mq.Topic.new(Outbox.Topic.value(record.topic)),
          {:ok, key} <- Mq.Key.new(Outbox.Key.value(record.key)),

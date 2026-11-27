@@ -121,9 +121,8 @@ defmodule Core.PersonalBrokenFixture do
       upcasts: %{"personal_broken.named.v1" => "personal_broken.named"}
 
     @doc "Нагрузка `personal_broken.named.v1` → нагрузка `personal_broken.named`."
-    @spec upcast(String.t(), Es.Event.Codec.wire()) :: wire_payload()
-
     @impl true
+    @spec upcast(String.t(), Es.Event.Codec.wire()) :: wire_payload()
     def upcast("personal_broken.named.v1", envelope),
       do: %{"name" => field(field(envelope, :payload), :title)}
   end
