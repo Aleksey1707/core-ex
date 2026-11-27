@@ -292,7 +292,9 @@ defmodule Core.Es.Event.CodecPersonalTest do
     payload =
       Contacted.Payload.new(
         MapSet.new(contacts, &EventFixture.Contact.new!/1),
-        if(by_kind, do: Map.new(by_kind, fn {kind, value} -> {kind, EventFixture.Contact.new!(value)} end))
+        if(by_kind,
+          do: Map.new(by_kind, fn {kind, value} -> {kind, EventFixture.Contact.new!(value)} end)
+        )
       )
 
     Contacted.new(payload, EventFixture.AggID.new(), Version.new(), EventFixture.ActorID.new(), Es.Event.At.now!())

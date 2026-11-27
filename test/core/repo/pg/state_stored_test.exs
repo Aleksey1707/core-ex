@@ -547,7 +547,8 @@ defmodule Core.Repo.Pg.StateStoredTest do
         fn _event, _measurements, metadata, config ->
           # Порт зовётся в процессе вызывающего: события соседних async-тестов в почту этого теста
           # не попадают, иначе `refute_received` ловит чужой вызов.
-          if self() == config, do: send(test, {:personal_call, metadata.op})
+          if self() == config,
+            do: send(test, {:personal_call, metadata.op})
         end,
         self()
       )

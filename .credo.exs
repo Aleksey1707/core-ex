@@ -219,45 +219,8 @@
           {CredoChecks.UseOptsPerLine, []},
           {CredoChecks.EnumValuesTable, [files: %{included: ["lib/", "test/support/"]}]},
           # `do:`-форма — 20-agreements.md, «`do:`-форма»; `@shortdoc` — «`@shortdoc`, `@deprecated`,
-          # `@since`». Исключения `ShortDo` — ratchet по файлам, где нарушения ещё есть (тикеты 03/04
-          # их убирают); список сокращается, `# credo:disable` не используется.
-          {CredoChecks.ShortDo,
-           [
-             files: %{
-               included: ["lib/", "test/"],
-               # Ratchet: файлы, где нарушения ещё есть; список только сокращается (тикеты 03/04).
-               excluded: [
-                 "test/core/bind_test.exs",
-                 "test/core/codec/plugin_fields_test.exs",
-                 "test/core/codec/plugin_redump_test.exs",
-                 "test/core/codec/plugin_variants_test.exs",
-                 "test/core/es/aggregate/load/decision_test.exs",
-                 "test/core/es/aggregate/load/source_test.exs",
-                 "test/core/es/aggregate/load_test.exs",
-                 "test/core/es/aggregate/read_repo/snapshotted_test.exs",
-                 "test/core/es/aggregate/repo/pg/snapshotted_test.exs",
-                 "test/core/es/aggregate/repo/pg_test.exs",
-                 "test/core/es/event/codec_personal_test.exs",
-                 "test/core/es/key_reservation_test.exs",
-                 "test/core/es/operation_test.exs",
-                 "test/core/es/personal/port_test.exs",
-                 "test/core/es/personal/snapshot_test.exs",
-                 "test/core/es/personal/state_test.exs",
-                 "test/core/es/projection/await_test.exs",
-                 "test/core/field/spec_test.exs",
-                 "test/core/labels/refs_test.exs",
-                 "test/core/mq/stream/writer_test.exs",
-                 "test/core/outbox/test_test.exs",
-                 "test/core/pubsub/mq_subscriber_reliable_test.exs",
-                 "test/core/repo/pg/state_stored_test.exs",
-                 "test/core/web/api_spec_case_test.exs",
-                 "test/support/es_aggregate_read_repo_contract.ex",
-                 "test/support/es_fixture/account.ex",
-                 "test/support/es_store_rows.ex",
-                 "test/support/kafka_fake.ex"
-               ]
-             }
-           ]},
+          # `@since`».
+          {CredoChecks.ShortDo, [files: %{included: ["lib/", "test/"]}]},
           {CredoChecks.Shortdoc, [files: %{included: ["lib/mix/tasks/"]}]}
         ],
         disabled: [

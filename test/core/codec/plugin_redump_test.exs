@@ -210,7 +210,8 @@ defmodule Core.Codec.PluginRedumpTest do
 
     @impl true
     def load_variant(Step.Note, fields, codec) do
-      with {:ok, at} <- codec.load(At, field(fields, :at)), do: {:ok, %Step.Note{at: at}}
+      with {:ok, at} <- codec.load(At, field(fields, :at)),
+           do: {:ok, %Step.Note{at: at}}
     end
 
     @impl true
@@ -234,7 +235,8 @@ defmodule Core.Codec.PluginRedumpTest do
 
     @impl true
     def load(mod, wire, codec) when mod in [Legacy, Legacy.Mark] do
-      with {:ok, at} <- codec.load(At, field(wire, :at)), do: {:ok, %Legacy.Mark{at: at}}
+      with {:ok, at} <- codec.load(At, field(wire, :at)),
+           do: {:ok, %Legacy.Mark{at: at}}
     end
 
     @impl true
@@ -257,7 +259,8 @@ defmodule Core.Codec.PluginRedumpTest do
 
     @impl true
     def load_variant(Cell.Dot, fields, codec) do
-      with {:ok, at} <- codec.load(At, field(fields, :at)), do: {:ok, %Cell.Dot{at: at}}
+      with {:ok, at} <- codec.load(At, field(fields, :at)),
+           do: {:ok, %Cell.Dot{at: at}}
     end
   end
 

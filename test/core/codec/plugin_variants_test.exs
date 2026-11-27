@@ -183,7 +183,10 @@ defmodule Core.Codec.PluginVariantsTest do
             cat(),
             %Pet.Dog{name: Name.new!("Шарик")}
           ] do
-        family = if is_struct(value, Pet.Cat) or is_struct(value, Pet.Dog), do: Pet, else: Shape
+        family =
+          if is_struct(value, Pet.Cat) or is_struct(value, Pet.Dog),
+            do: Pet,
+            else: Shape
 
         assert Facade.load(family, Facade.dump(value)) == {:ok, value}
         assert Facade.load(value.__struct__, Facade.dump(value)) == {:ok, value}

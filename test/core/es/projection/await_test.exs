@@ -704,7 +704,8 @@ defmodule Core.Es.Projection.AwaitTest do
         handler,
         [:core, :test_repo, :query],
         fn _event, _measurements, %{query: query}, _config ->
-          if self() == test and String.contains?(query, fragment), do: fun.()
+          if self() == test and String.contains?(query, fragment),
+            do: fun.()
         end,
         nil
       )

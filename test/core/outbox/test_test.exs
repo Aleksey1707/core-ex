@@ -369,7 +369,9 @@ defmodule Core.Outbox.TestTest do
     fn event, data, context ->
       :counters.add(counter, 1, 1)
 
-      if :counters.get(counter, 1) <= times, do: {:error, boom()}, else: on_message.(event, data, context)
+      if :counters.get(counter, 1) <= times,
+        do: {:error, boom()},
+        else: on_message.(event, data, context)
     end
   end
 

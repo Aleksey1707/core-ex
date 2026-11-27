@@ -56,7 +56,8 @@ defmodule Core.Es.Personal.StateTest do
         id,
         Telemetry.event([:es, :personal, :call]),
         fn _event, _measurements, _metadata, config ->
-          if self() == config, do: send(test, :personal_call)
+          if self() == config,
+            do: send(test, :personal_call)
         end,
         self()
       )

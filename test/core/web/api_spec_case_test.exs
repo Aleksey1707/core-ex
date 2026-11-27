@@ -102,7 +102,9 @@ defmodule Core.Web.ApiSpecCaseTest do
   end
 
   defp spec(schema, components \\ nil) do
-    body = if schema, do: %RequestBody{content: %{"application/json" => %MediaType{schema: schema}}}
+    body =
+      if schema,
+        do: %RequestBody{content: %{"application/json" => %MediaType{schema: schema}}}
 
     %OpenApi{
       info: %Info{title: "T", version: "1"},

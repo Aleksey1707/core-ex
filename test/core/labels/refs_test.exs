@@ -452,7 +452,9 @@ defmodule Core.Labels.RefsTest do
 
   # Id с резолвером в сведениях: значение-Prim с объявлением вида `:ref` / `:user`.
   defp detail_ids(%module{} = prim) do
-    if match?(%{kind: kind} when kind in ~w(ref user)a, ID.find(module)), do: [prim], else: []
+    if match?(%{kind: kind} when kind in ~w(ref user)a, ID.find(module)),
+      do: [prim],
+      else: []
   end
 
   defp detail_ids(map) when is_map(map), do: Enum.flat_map(Map.values(map), &detail_ids/1)

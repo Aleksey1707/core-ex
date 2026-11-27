@@ -180,9 +180,8 @@ defmodule Core.BindTest do
       bind do
         [] <- Fixture.zero()
 
-        with {:ok, x} <- Map.fetch(%{a: 1}, :a) do
-          x
-        end
+        with {:ok, x} <- Map.fetch(%{a: 1}, :a),
+             do: x
       end
 
     assert value == 1

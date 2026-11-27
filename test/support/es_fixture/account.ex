@@ -106,9 +106,8 @@ defmodule Core.EsFixture.Account do
     freeze = %Cmd.Freeze{by: command.by, at: command.at}
 
     with {:ok, frozen} <- decide(freeze, state),
-         {:ok, closed} <- decide(command, fold(state, freeze, frozen)) do
-      {:ok, frozen ++ closed}
-    end
+         {:ok, closed} <- decide(command, fold(state, freeze, frozen)),
+         do: {:ok, frozen ++ closed}
   end
 
   def decide(%command{}, %__MODULE__{} = state) when command in @on_existing do

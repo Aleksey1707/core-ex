@@ -319,7 +319,9 @@ defmodule Core.EsAggregateReadRepoContract do
   @spec handle_read_telemetry([atom()], map(), map(), pid()) :: :ok
 
   def handle_read_telemetry(event, measurements, metadata, test) do
-    if self() == test, do: send(test, {:telemetry, event, measurements, metadata})
+    if self() == test,
+      do: send(test, {:telemetry, event, measurements, metadata})
+
     :ok
   end
 end

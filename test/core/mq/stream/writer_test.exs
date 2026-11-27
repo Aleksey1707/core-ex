@@ -50,7 +50,13 @@ defmodule Core.Mq.Stream.WriterTest do
     def producer_sequence(topic, _ref) do
       Log.add({:sequence, topic})
 
-      Agent.get(__MODULE__, fn state -> {:ok, if(state.confirm?, do: state.sequence, else: 0)} end)
+      Agent.get(__MODULE__, fn state ->
+        {:ok,
+         if(state.confirm?,
+           do: state.sequence,
+           else: 0
+         )}
+      end)
     end
 
     def publish(_producer_id, publishing_id, binary) do
@@ -89,7 +95,9 @@ defmodule Core.Mq.Stream.WriterTest do
 
     def producer_sequence("slow_a", _ref) do
       confirmed = Agent.get(__MODULE__, &Map.get(&1, producer_id("slow_a"), 0))
-      if confirmed > 0, do: Process.sleep(45)
+
+      if confirmed > 0,
+        do: Process.sleep(45)
 
       {:ok, confirmed}
     end

@@ -229,7 +229,9 @@ defmodule Core.PubSub.MqSubscriberReliableTest do
       {:ok, calls} = Agent.start_link(fn -> 0 end)
 
       filter = fn _m ->
-        if Agent.get_and_update(calls, &{&1, &1 + 1}) == 0, do: raise("filter boom"), else: true
+        if Agent.get_and_update(calls, &{&1, &1 + 1}) == 0,
+          do: raise("filter boom"),
+          else: true
       end
 
       sub = start_sub(reader, topic, "sub-filter-crash", fn _m, _d, _c -> :ok end, filter: filter)

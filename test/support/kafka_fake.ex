@@ -141,7 +141,11 @@ defmodule Core.KafkaFake do
               value: value,
               headers: headers,
               ts_type: :create,
-              ts: if(ts == :offset, do: offset, else: ts)
+              ts:
+                if(ts == :offset,
+                  do: offset,
+                  else: ts
+                )
             )
 
     GenServer.call(consumer!(client, topic, partition), {:deliver, messages, high_wm})

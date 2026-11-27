@@ -52,7 +52,11 @@ defmodule Core.Es.Aggregate.Load.SourceTest do
 
       for {name, stream_id, version, upper, refold?, expected} <- cases do
         plan = plan(cfg, stream_id, version, upper)
-        plan = if refold?, do: Plan.refold(plan, [dump(stream_id)]), else: plan
+
+        plan =
+          if refold?,
+            do: Plan.refold(plan, [dump(stream_id)]),
+            else: plan
 
         assert triple(Rows.fetch(cfg, plan, rows: rows, snapshots: snapshots)) == expected,
                "случай #{name}: версия снапшота и версии строк хвоста"
@@ -72,7 +76,11 @@ defmodule Core.Es.Aggregate.Load.SourceTest do
 
       for {name, stream_id, version, upper, refold?, expected} <- cases do
         plan = plan(cfg, stream_id, version, upper)
-        plan = if refold?, do: Plan.refold(plan, [dump(stream_id)]), else: plan
+
+        plan =
+          if refold?,
+            do: Plan.refold(plan, [dump(stream_id)]),
+            else: plan
 
         sql = Pg.fetch(cfg, plan, [])
         test = Rows.fetch(cfg, plan, rows: rows, snapshots: snapshots)

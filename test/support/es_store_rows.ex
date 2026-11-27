@@ -42,7 +42,11 @@ defmodule Core.Es.Store.Rows do
   def fetch(cfg, %Plan{streams: streams}, opts) do
     rows = Keyword.fetch!(opts, :rows)
     snapshots = Keyword.get(opts, :snapshots, [])
-    streams = if Keyword.get(opts, :order) == :reverse, do: Enum.reverse(streams), else: streams
+
+    streams =
+      if Keyword.get(opts, :order) == :reverse,
+        do: Enum.reverse(streams),
+        else: streams
 
     Enum.map(streams, &triple(cfg, &1, rows, snapshots))
   end

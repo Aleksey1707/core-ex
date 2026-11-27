@@ -260,7 +260,8 @@ defmodule Core.Es.Personal.SnapshotTest do
   end
 
   def handle_telemetry(event, measurements, metadata, test) do
-    if self() == test, do: send(test, {:telemetry, event, measurements, metadata})
+    if self() == test,
+      do: send(test, {:telemetry, event, measurements, metadata})
   end
 
   defp attach_telemetry do

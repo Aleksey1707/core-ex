@@ -13,7 +13,8 @@ defmodule Core.Es.Personal.PortTest do
       id,
       [Telemetry.event([:es, :personal, :call]), Telemetry.event([:es, :personal, :open])],
       fn event, measurements, metadata, _config ->
-        if self() == test, do: send(test, {:telemetry, List.last(event), measurements, metadata})
+        if self() == test,
+          do: send(test, {:telemetry, List.last(event), measurements, metadata})
       end,
       nil
     )

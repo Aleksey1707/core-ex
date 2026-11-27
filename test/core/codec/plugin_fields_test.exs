@@ -121,7 +121,8 @@ defmodule Core.Codec.PluginFieldsTest do
 
     @impl true
     def load(Mark, wire, codec) do
-      with {:ok, name} <- codec.load(Name, field(wire, :name)), do: {:ok, %Mark{name: name}}
+      with {:ok, name} <- codec.load(Name, field(wire, :name)),
+           do: {:ok, %Mark{name: name}}
     end
   end
 
@@ -729,7 +730,10 @@ defmodule Core.Codec.PluginFieldsTest do
 
   defp compile_mixed(name, clauses, opts \\ []) do
     plugin = Module.concat(__MODULE__, name)
-    union = if Keyword.get(opts, :union, false), do: Module.concat(plugin, Family)
+
+    union =
+      if Keyword.get(opts, :union, false),
+        do: Module.concat(plugin, Family)
 
     quote do
       defmodule unquote(plugin) do

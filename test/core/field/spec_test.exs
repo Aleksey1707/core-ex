@@ -207,7 +207,10 @@ defmodule Core.Field.SpecTest do
     end
 
     defp compile(:view, kind) do
-      forms = if kind == :form, do: [form: [x: [type: :string]]], else: []
+      forms =
+        if kind == :form,
+          do: [form: [x: [type: :string]]],
+          else: []
 
       Code.eval_quoted(
         quote do

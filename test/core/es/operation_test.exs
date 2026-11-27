@@ -92,7 +92,9 @@ defmodule Core.Es.OperationTest do
                  [%{operation_id: operation}] = stored(id)
                  send(self(), {:attempt, operation})
 
-                 if :counters.get(attempts, 1) == 1, do: {:error, storage_refusal(id)}, else: :ok
+                 if :counters.get(attempts, 1) == 1,
+                   do: {:error, storage_refusal(id)},
+                   else: :ok
                end)
 
       assert_received {:attempt, refused}

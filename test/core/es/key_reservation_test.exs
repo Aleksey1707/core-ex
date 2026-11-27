@@ -408,7 +408,9 @@ defmodule Core.Es.KeyReservationTest do
   defp qualify(quoted, module, local) do
     Macro.prewalk(quoted, fn
       {name, meta, []} = node when is_atom(name) ->
-        if name in local, do: {{:., meta, [module, name]}, meta, []}, else: node
+        if name in local,
+          do: {{:., meta, [module, name]}, meta, []},
+          else: node
 
       node ->
         node
