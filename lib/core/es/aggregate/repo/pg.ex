@@ -215,7 +215,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
           when is_version(version) and is_list(opts) do
         case Core.Es.Aggregate.Repo.Pg.get(es_aggregate_repo(), id, version, context, opts) do
           {:ok, %unquote(cfg.aggregate){} = state} -> {:ok, state}
-          {:error, reason} -> {:error, reason}
+          {:error, _} = error -> error
         end
       end
 
@@ -224,8 +224,8 @@ defmodule Core.Es.Aggregate.Repo.Pg do
       def get_decision(%unquote(cfg.id){} = id, version, %Core.Context{} = context, fun, opts \\ [])
           when is_version(version) and is_function(fun, 1) and is_list(opts) do
         case Core.Es.Aggregate.Repo.Pg.get_decision(es_aggregate_repo(), id, version, context, fun, opts) do
-          {:ok, decision} -> {:ok, decision}
-          {:error, reason} -> {:error, reason}
+          {:ok, _} = ok -> ok
+          {:error, _} = error -> error
         end
       end
 
@@ -235,7 +235,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
           when is_list(pairs) and is_list(opts) do
         case Core.Es.Aggregate.Repo.Pg.get_many(es_aggregate_repo(), pairs, context, opts) do
           {:ok, states} when is_list(states) -> {:ok, states}
-          {:error, reason} -> {:error, reason}
+          {:error, _} = error -> error
         end
       end
 
@@ -245,7 +245,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
           when is_list(events) and is_list(opts) do
         case Core.Es.Aggregate.Repo.Pg.append(es_aggregate_repo(), events, context, opts) do
           :ok -> :ok
-          {:error, reason} -> {:error, reason}
+          {:error, _} = error -> error
         end
       end
 
@@ -260,7 +260,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
           when is_version(version) and is_list(opts) do
         case Core.Es.Aggregate.Repo.Pg.refresh(es_aggregate_repo(), state, version, context, opts) do
           {:ok, %unquote(cfg.aggregate){} = refreshed} -> {:ok, refreshed}
-          {:error, reason} -> {:error, reason}
+          {:error, _} = error -> error
         end
       end
 
@@ -274,7 +274,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
           ) do
         case Core.Es.Store.read_stream(unquote(cfg.event_codec), id, limit, offset, context) do
           {:ok, %Core.Pagination.Result{} = page} -> {:ok, page}
-          {:error, reason} -> {:error, reason}
+          {:error, _} = error -> error
         end
       end
 

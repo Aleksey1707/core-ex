@@ -417,7 +417,7 @@ defmodule Core.Outbox.Supervisor do
 
   def prim(value, mod) when is_integer(value) and is_atom(mod) do
     case mod.new(value) do
-      {:ok, prim} -> {:ok, prim}
+      {:ok, _} = ok -> ok
       {:error, _reason} -> invalid_prim(value, mod)
     end
   end

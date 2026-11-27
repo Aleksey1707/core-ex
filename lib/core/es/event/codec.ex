@@ -588,7 +588,7 @@ defmodule Core.Es.Event.Codec do
   def load_loaded_payload(payload, loaded, codec) when is_atom(payload) and is_atom(codec) do
     case codec.load(payload, loaded) do
       {:ok, %{__struct__: ^payload} = value} -> {:ok, value}
-      {:error, reason} -> {:error, reason}
+      {:error, _} = error -> error
     end
   end
 
@@ -984,7 +984,7 @@ defmodule Core.Es.Event.Codec do
 
   defp fetch_mod(mod_by_tag, tag, module) do
     case Map.fetch(mod_by_tag, tag) do
-      {:ok, mod} -> {:ok, mod}
+      {:ok, _} = ok -> ok
       :error -> {:error, unknown_type(module, tag)}
     end
   end

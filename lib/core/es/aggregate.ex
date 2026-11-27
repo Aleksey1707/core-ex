@@ -165,14 +165,14 @@ defmodule Core.Es.Aggregate do
       def execute(%__MODULE__{} = state, command) when is_struct(command) do
         case Core.Es.Aggregate.apply_decision(__MODULE__, state, command, decide(command, state)) do
           {:ok, {events, %__MODULE__{} = executed}} when is_list(events) -> {:ok, {events, executed}}
-          {:error, reason} -> {:error, reason}
+          {:error, _} = error -> error
         end
       end
 
       def execute(%__MODULE__{} = state, commands) when is_list(commands) do
         case Core.Es.Aggregate.execute_chain(__MODULE__, state, commands) do
           {:ok, {events, %__MODULE__{} = executed}} when is_list(events) -> {:ok, {events, executed}}
-          {:error, reason} -> {:error, reason}
+          {:error, _} = error -> error
         end
       end
     end

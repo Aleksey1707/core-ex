@@ -903,7 +903,7 @@ defmodule Core.Repo.Pg do
     changeset = pg.schema.changeset(struct(pg.schema), pg.to_model.(entity))
 
     case dao(pg).insert(changeset, opts) do
-      {:ok, row} -> {:ok, row}
+      {:ok, _} = ok -> ok
       {:error, %Ecto.Changeset{} = failed} -> map_constraint_error(pg, failed, entity)
     end
   end

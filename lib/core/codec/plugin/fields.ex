@@ -157,7 +157,7 @@ defmodule Core.Codec.Plugin.Fields do
     pairs = Enum.map(fields, fn field -> {field.name, var(field.name)} end)
 
     ok = quote(generated: true, do: {:ok, %unquote(type){unquote_splicing(pairs)}})
-    error = quote(generated: true, do: ({:error, reason} -> {:error, reason}))
+    error = quote(generated: true, do: ({:error, _} = error -> error))
     with_ast = {:with, [generated: true], steps ++ [[do: ok, else: error]]}
 
     quote generated: true do

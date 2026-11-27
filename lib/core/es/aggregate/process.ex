@@ -285,8 +285,8 @@ defmodule Core.Es.Aggregate.Process do
 
         case Core.Es.Aggregate.Process.execute(__MODULE__, @es_aggregate_process, call, opts) do
           {:ok, %Core.Version{} = version} -> {:ok, version}
-          {:ok, nil} -> {:ok, nil}
-          {:error, reason} -> {:error, reason}
+          {:ok, nil} = ok -> ok
+          {:error, _} = error -> error
         end
       end
 

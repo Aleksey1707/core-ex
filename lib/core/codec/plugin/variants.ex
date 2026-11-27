@@ -342,7 +342,7 @@ defmodule Core.Codec.Plugin.Variants do
     quote generated: true do
       case Core.Codec.Plugin.Variants.address_fields(unquote(wire_var()), unquote(Macro.escape(place)), unquote(mod)) do
         {:ok, fields} -> __codec_variant__(unquote(mod), fields, unquote(codec_var()))
-        {:error, reason} -> {:error, reason}
+        {:error, _} = error -> error
       end
     end
   end
@@ -354,7 +354,7 @@ defmodule Core.Codec.Plugin.Variants do
     quote generated: true do
       case Core.Codec.Plugin.Variants.resolve(unquote(wire_var()), unquote(Macro.escape(index)), unquote(family)) do
         {:ok, mod, fields} -> __codec_variant__(mod, fields, unquote(codec_var()))
-        {:error, reason} -> {:error, reason}
+        {:error, _} = error -> error
       end
     end
   end
@@ -382,7 +382,7 @@ defmodule Core.Codec.Plugin.Variants do
     quote generated: true do
       case load_variant(unquote(mod), unquote(wire_var()), unquote(codec_var())) do
         {:ok, %unquote(mod){} = value} -> {:ok, value}
-        {:error, reason} -> {:error, reason}
+        {:error, _} = error -> error
       end
     end
   end
@@ -393,7 +393,7 @@ defmodule Core.Codec.Plugin.Variants do
     quote generated: true do
       case unquote(codec_var()).__codec_prim__().load(unquote(mod), unquote(wire_var())) do
         {:ok, %unquote(mod){} = value} -> {:ok, value}
-        {:error, reason} -> {:error, reason}
+        {:error, _} = error -> error
       end
     end
   end
@@ -503,7 +503,7 @@ defmodule Core.Codec.Plugin.Variants do
     case wire_disc(fields, key, mod) do
       {:ok, ^expected} -> {:ok, fields}
       {:ok, other} -> {:error, unknown(mod, tag, other)}
-      {:error, reason} -> {:error, reason}
+      {:error, _} = error -> error
     end
   end
 

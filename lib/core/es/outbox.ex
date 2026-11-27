@@ -91,7 +91,7 @@ defmodule Core.Es.Outbox do
           def from_event(event) do
             case Core.Es.Outbox.record(@es_topic, es_codec().dump(event)) do
               {:ok, %Core.Outbox.Record{} = record} -> {:ok, %{record | headers: Core.Otel.inject(record.headers)}}
-              {:error, reason} -> {:error, reason}
+              {:error, _} = error -> error
             end
           end
         end

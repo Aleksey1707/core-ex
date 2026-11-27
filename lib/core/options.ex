@@ -299,7 +299,7 @@ defmodule Core.Options do
       :none
     else
       case NimbleOptions.validate([], compiled) do
-        {:ok, defaults} -> {:ok, defaults}
+        {:ok, _} = ok -> ok
         {:error, error} -> Helper.Opts.reject!(where, "@opts_schema: умолчание: #{Exception.message(error)}")
       end
     end

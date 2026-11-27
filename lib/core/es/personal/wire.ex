@@ -213,7 +213,7 @@ defmodule Core.Es.Personal.Wire do
 
   defp opened_value({:ok, plaintext}) do
     case Jason.decode(plaintext) do
-      {:ok, value} -> {:ok, value}
+      {:ok, _} = ok -> ok
       {:error, _reason} -> :unreadable
     end
   end

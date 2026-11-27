@@ -112,7 +112,7 @@ defmodule Core.Prim.Date do
 
   def cast(value) when is_binary(value) do
     case Date.from_iso8601(value) do
-      {:ok, date} -> {:ok, date}
+      {:ok, _} = ok -> ok
       {:error, _} -> invalid()
     end
   end

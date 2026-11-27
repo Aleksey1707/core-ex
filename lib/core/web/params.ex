@@ -92,7 +92,7 @@ defmodule Core.Web.Params do
     case expected_version(map, key) do
       {:ok, %Version{} = version} -> {:ok, version}
       {:ok, :current} -> {:error, current_not_allowed(key)}
-      {:error, reason} -> {:error, reason}
+      {:error, _} = error -> error
     end
   end
 
@@ -106,7 +106,7 @@ defmodule Core.Web.Params do
   def expected_version(map, key \\ @if_match_key) when is_map(map) and is_atom(key) do
     case get(map, key) do
       {:ok, value} -> parse_version(value)
-      {:error, reason} -> {:error, reason}
+      {:error, _} = error -> error
     end
   end
 
@@ -142,7 +142,7 @@ defmodule Core.Web.Params do
     case Version.parse(value) do
       {:ok, %Version{} = version} -> {:ok, version}
       {:ok, :current} -> {:ok, :current}
-      {:error, reason} -> {:error, reason}
+      {:error, _} = error -> error
     end
   end
 

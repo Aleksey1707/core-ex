@@ -178,7 +178,7 @@ defmodule Core.Clock.Test do
 
   defp owner(callers) do
     case NimbleOwnership.fetch_owner(@server, callers, @key) do
-      {:ok, owner} -> {:ok, owner}
+      {:ok, _} = ok -> ok
       {:shared_owner, owner} -> {:ok, owner}
       :error -> :error
     end

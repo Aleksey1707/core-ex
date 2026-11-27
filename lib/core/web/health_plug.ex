@@ -160,7 +160,7 @@ defmodule Core.Web.HealthPlug do
   defp select_one(repo, timeout) do
     case Ecto.Adapters.SQL.query(repo, "SELECT 1", [], timeout: timeout) do
       {:ok, _result} -> :ok
-      {:error, error} -> {:error, error}
+      {:error, _} = error -> error
     end
   end
 

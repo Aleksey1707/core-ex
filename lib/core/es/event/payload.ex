@@ -440,7 +440,7 @@ defmodule Core.Es.Event.Payload do
     plan = Plan.entries(fields)
     steps = Enum.map(fields, &load_step(type, &1, plan))
     ok = quote(generated: true, do: {:ok, %unquote(type){unquote_splicing(pairs(fields))}})
-    error = quote(generated: true, do: ({:error, reason} -> {:error, reason}))
+    error = quote(generated: true, do: ({:error, _} = error -> error))
 
     {:with, [generated: true], steps ++ [[do: ok, else: error]]}
   end

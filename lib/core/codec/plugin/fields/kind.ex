@@ -407,7 +407,7 @@ defmodule Core.Codec.Plugin.Fields.Kind do
       end
     end)
     |> case do
-      {:error, error} -> {:error, error}
+      {:error, _} = error -> error
       {map, _wires} -> {:ok, map}
     end
   end

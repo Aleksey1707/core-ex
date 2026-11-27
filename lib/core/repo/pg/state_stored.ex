@@ -311,7 +311,7 @@ defmodule Core.Repo.Pg.StateStored do
           ) do
         case Core.Es.Store.read_stream(unquote(cfg.event_codec), id, limit, offset, context) do
           {:ok, %Core.Pagination.Result{} = page} -> {:ok, page}
-          {:error, reason} -> {:error, reason}
+          {:error, _} = error -> error
         end
       end
     end

@@ -279,7 +279,7 @@ defmodule Core.Codec.Facade do
   defp ok_clause(pattern, :load), do: quote(generated: true, do: ({:ok, unquote(pattern) = value} -> {:ok, value}))
   defp ok_clause(pattern, :load!), do: quote(generated: true, do: ({:ok, unquote(pattern) = value} -> value))
 
-  defp error_clause(:load), do: quote(generated: true, do: ({:error, reason} -> {:error, reason}))
+  defp error_clause(:load), do: quote(generated: true, do: ({:error, _} = error -> error))
   defp error_clause(:load!), do: quote(generated: true, do: ({:error, %Core.Error{} = error} -> raise Core.Exc, error))
 
   # ===== проверки плагинов =====

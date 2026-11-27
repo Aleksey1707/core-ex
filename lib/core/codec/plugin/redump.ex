@@ -262,7 +262,7 @@ defmodule Core.Codec.Plugin.Redump do
     end)
     |> case do
       {:ok, by_tag} -> {:ok, {:tagged, by_tag}}
-      {:error, conflict} -> {:error, conflict}
+      {:error, _} = error -> error
     end
   end
 
@@ -279,7 +279,7 @@ defmodule Core.Codec.Plugin.Redump do
     |> Enum.reduce_while({:ok, %{}, %{}}, &merge_entry(&1, &2, tag))
     |> case do
       {:ok, fields, _owners} -> {:ok, fields}
-      {:error, conflict} -> {:error, conflict}
+      {:error, _} = error -> error
     end
   end
 

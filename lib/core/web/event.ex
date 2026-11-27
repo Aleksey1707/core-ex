@@ -301,7 +301,7 @@ defmodule Core.Web.Event do
         quote generated: true do
           case Core.Labels.Refs.get(page, context) do
             {:ok, refs} -> {:ok, Core.Pagination.Result.map(page, &to_wire(&1, refs))}
-            {:error, error} -> {:error, error}
+            {:error, _} = error -> error
           end
         end
       else

@@ -141,7 +141,7 @@ defmodule Core.Es.Aggregate.Load.Engine do
         stream = Map.fetch!(by_id, id)
 
         case Map.fetch(stream.captures, expected) do
-          {:ok, state} -> {:ok, state}
+          {:ok, _} = ok -> ok
           :error -> {:error, detail(cfg, stream.state, expected, :address)}
         end
       end)

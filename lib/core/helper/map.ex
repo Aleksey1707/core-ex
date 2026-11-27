@@ -13,7 +13,7 @@ defmodule Core.Helper.Map do
 
   def fetch(map, key) when is_map(map) and is_atom(key) do
     case Map.fetch(map, key) do
-      {:ok, value} -> {:ok, value}
+      {:ok, _} = ok -> ok
       :error -> Map.fetch(map, Atom.to_string(key))
     end
   end

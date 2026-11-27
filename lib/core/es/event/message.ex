@@ -52,7 +52,7 @@ defmodule Core.Es.Event.Message do
 
   defp decode(body) when is_binary(body) do
     case Jason.decode(body) do
-      {:ok, wire} -> {:ok, wire}
+      {:ok, _} = ok -> ok
       {:error, %Jason.DecodeError{position: position}} -> {:error, invalid_body(%{position: position})}
     end
   end

@@ -75,7 +75,7 @@ defmodule Core.Enum do
 
       def cast(value) when is_binary(value) do
         case Map.fetch(@enum_by_string, value) do
-          {:ok, atom} -> {:ok, atom}
+          {:ok, _} = ok -> ok
           :error -> Core.Enum.invalid(__MODULE__, @enum_name, value)
         end
       end
@@ -306,7 +306,7 @@ defmodule Core.Enum do
 
   defp fetch_code(module, name, value_by_code, code) do
     case Map.fetch(value_by_code, code) do
-      {:ok, value} -> {:ok, value}
+      {:ok, _} = ok -> ok
       :error -> invalid(module, name, code)
     end
   end
