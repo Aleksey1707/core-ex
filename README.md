@@ -28,7 +28,7 @@ PostgreSQL, event store, transactional outbox, адаптеры брокеров
 
 ```elixir
 # mix.exs потребителя
-{:core, git: "https://github.com/Aleksey1707/core-ex", tag: "v0.19.0-rc.3"}
+{:core, git: "https://github.com/Aleksey1707/core-ex", tag: "v0.19.0-rc.4"}
 ```
 
 ## Опциональные зависимости: адаптеры брокеров
