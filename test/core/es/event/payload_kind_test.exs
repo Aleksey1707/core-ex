@@ -105,7 +105,7 @@ defmodule Core.Es.Event.PayloadKindTest do
              "prim" => "а",
              "enum" => :done,
              "entity" => %{"name" => "п"},
-             "union" => %{"type" => "star", "fields" => %{"size" => 2}},
+             "union" => %{"type" => "star", "content" => %{"size" => 2}},
              "list" => ["б"],
              "set" => ["в"],
              "map" => %{"к" => 1},

@@ -153,12 +153,12 @@ defmodule Core.Codec.PluginVariantsTest do
   end
 
   describe "dump" do
-    test "тегированная форма, дискриминатор внутри fields — как объявлен" do
-      assert Facade.dump(%Shape.Circle{radius: 5}) == %{"type" => "circle", "fields" => %{"radius" => 5}}
+    test "тегированная форма, дискриминатор внутри content — как объявлен" do
+      assert Facade.dump(%Shape.Circle{radius: 5}) == %{"type" => "circle", "content" => %{"radius" => 5}}
 
       assert Facade.dump(rect()) == %{
                "type" => "polygon",
-               "fields" => %{"kind" => :rect, "width" => 2, "height" => 3}
+               "content" => %{"kind" => :rect, "width" => 2, "height" => 3}
              }
     end
 
@@ -168,7 +168,7 @@ defmodule Core.Codec.PluginVariantsTest do
     end
 
     test "ручной вариант — поля колбэком, обёртку пишет плагин" do
-      assert Facade.dump(%Shape.Blob{points: ~w(a b)}) == %{"type" => "blob", "fields" => %{"points" => "a,b"}}
+      assert Facade.dump(%Shape.Blob{points: ~w(a b)}) == %{"type" => "blob", "content" => %{"points" => "a,b"}}
     end
   end
 
@@ -194,15 +194,15 @@ defmodule Core.Codec.PluginVariantsTest do
     end
 
     test "variants: выражением — варианты из реестра модуля" do
-      assert Facade.dump(%Mood.Calm{level: 1}) == %{"type" => "calm", "fields" => %{"level" => 1}}
+      assert Facade.dump(%Mood.Calm{level: 1}) == %{"type" => "calm", "content" => %{"level" => 1}}
       assert Facade.load(Mood, Facade.dump(%Mood.Angry{level: 2})) == {:ok, %Mood.Angry{level: 2}}
     end
 
     test "wire из jsonb: строковые и атомарные ключи, дискриминатор строкой" do
-      assert Facade.load(Shape, %{"type" => "polygon", "fields" => %{"kind" => "rect", "width" => 2, "height" => 3}}) ==
+      assert Facade.load(Shape, %{"type" => "polygon", "content" => %{"kind" => "rect", "width" => 2, "height" => 3}}) ==
                {:ok, rect()}
 
-      assert Facade.load(Shape, %{type: "polygon", fields: %{kind: "triangle", sides: [1]}}) ==
+      assert Facade.load(Shape, %{type: "polygon", content: %{kind: "triangle", sides: [1]}}) ==
                {:ok, %Shape.Triangle{sides: [1]}}
 
       assert Facade.load(Pet, %{"kind" => "cat", "name" => "Барсик"}) == {:ok, cat()}
@@ -210,17 +210,17 @@ defmodule Core.Codec.PluginVariantsTest do
 
     test "поле struct дискриминатора восстановлено значением по умолчанию" do
       assert {:ok, %Shape.Rect{kind: :rect}} =
-               Facade.load(Shape, %{"type" => "polygon", "fields" => %{"kind" => "rect", "width" => 1, "height" => 1}})
+               Facade.load(Shape, %{"type" => "polygon", "content" => %{"kind" => "rect", "width" => 1, "height" => 1}})
     end
 
     test "повреждённая форма — :invalid_value" do
       for wire <- [
             "circle",
             nil,
-            %{"fields" => %{}},
-            %{"type" => 1, "fields" => %{}},
-            %{"type" => "circle", "fields" => "radius"},
-            %{"type" => "polygon", "fields" => %{"width" => 1}}
+            %{"content" => %{}},
+            %{"type" => 1, "content" => %{}},
+            %{"type" => "circle", "content" => "radius"},
+            %{"type" => "polygon", "content" => %{"width" => 1}}
           ] do
         assert {:error, %Error{ns: :codec, code: :invalid_value}} = Facade.load(Shape, wire)
       end
@@ -229,12 +229,22 @@ defmodule Core.Codec.PluginVariantsTest do
       assert {:error, %Error{ns: :codec, code: :invalid_value}} = Facade.load(Pet, [])
     end
 
+    test "legacy-ключ fields не читается" do
+      for wire <- [
+            %{"type" => "circle", "fields" => %{"radius" => 5}},
+            %{"type" => "polygon", "fields" => %{"kind" => "rect", "width" => 2, "height" => 3}},
+            %{"type" => "blob", "fields" => %{"points" => "a,b"}}
+          ] do
+        assert {:error, %Error{ns: :codec, code: :invalid_value}} = Facade.load(Shape, wire)
+      end
+    end
+
     test "адрес вне семейства — :unknown_tag с тегом и дискриминатором" do
       assert {:error, %Error{ns: :codec, code: :unknown_tag, detail: %{tag: "hexagon", discriminator: nil}}} =
-               Facade.load(Shape, %{"type" => "hexagon", "fields" => %{}})
+               Facade.load(Shape, %{"type" => "hexagon", "content" => %{}})
 
       assert {:error, %Error{code: :unknown_tag, detail: %{tag: "polygon", discriminator: "oval"}}} =
-               Facade.load(Shape, %{"type" => "polygon", "fields" => %{"kind" => "oval"}})
+               Facade.load(Shape, %{"type" => "polygon", "content" => %{"kind" => "oval"}})
 
       assert {:error, %Error{code: :unknown_tag, detail: %{tag: nil, discriminator: "cow"}}} =
                Facade.load(Pet, %{"kind" => "cow", "name" => "Зорька"})
@@ -242,13 +252,13 @@ defmodule Core.Codec.PluginVariantsTest do
 
     test "load варианта с адресом другого варианта — :unknown_tag" do
       assert {:error, %Error{code: :unknown_tag}} =
-               Facade.load(Shape.Circle, %{"type" => "square", "fields" => %{"side" => 1}})
+               Facade.load(Shape.Circle, %{"type" => "square", "content" => %{"side" => 1}})
 
       assert {:error, %Error{code: :unknown_tag, detail: %{tag: "circle", discriminator: "rect"}}} =
-               Facade.load(Shape.Rect, %{"type" => "circle", "fields" => %{"kind" => "rect"}})
+               Facade.load(Shape.Rect, %{"type" => "circle", "content" => %{"kind" => "rect"}})
 
       assert {:error, %Error{code: :unknown_tag}} =
-               Facade.load(Shape.Rect, %{"type" => "polygon", "fields" => %{"kind" => "triangle", "sides" => []}})
+               Facade.load(Shape.Rect, %{"type" => "polygon", "content" => %{"kind" => "triangle", "sides" => []}})
 
       assert {:error, %Error{code: :unknown_tag}} = Facade.load(Pet.Cat, %{"kind" => "dog", "name" => "Шарик"})
     end
@@ -257,20 +267,20 @@ defmodule Core.Codec.PluginVariantsTest do
       assert {:error, %Error{ns: :prim}} = Facade.load(Pet, %{"kind" => "cat", "name" => ""})
 
       assert {:error, %Error{code: :invalid_value, message: "нет точек"}} =
-               Facade.load(Shape, %{"type" => "blob", "fields" => %{}})
+               Facade.load(Shape, %{"type" => "blob", "content" => %{}})
     end
   end
 
   describe "поле union:" do
     test "dump — вариант в форме своего адреса" do
       assert Facade.dump(drawing()) == %{
-               "shape" => %{"type" => "circle", "fields" => %{"radius" => 5}},
+               "shape" => %{"type" => "circle", "content" => %{"radius" => 5}},
                "pet" => %{"kind" => :cat, "name" => "Барсик"},
                "shapes" => [
-                 %{"type" => "square", "fields" => %{"side" => 1}},
-                 %{"type" => "polygon", "fields" => %{"kind" => :rect, "width" => 2, "height" => 3}}
+                 %{"type" => "square", "content" => %{"side" => 1}},
+                 %{"type" => "polygon", "content" => %{"kind" => :rect, "width" => 2, "height" => 3}}
                ],
-               "backdrop" => %{"type" => "blob", "fields" => %{"points" => "a,b"}}
+               "backdrop" => %{"type" => "blob", "content" => %{"points" => "a,b"}}
              }
     end
 
@@ -283,8 +293,8 @@ defmodule Core.Codec.PluginVariantsTest do
 
       assert Facade.dump(box) == %{
                "type" => "box",
-               "fields" => %{
-                 "shape" => %{"type" => "polygon", "fields" => %{"kind" => :rect, "width" => 2, "height" => 3}}
+               "content" => %{
+                 "shape" => %{"type" => "polygon", "content" => %{"kind" => :rect, "width" => 2, "height" => 3}}
                }
              }
 
@@ -307,7 +317,7 @@ defmodule Core.Codec.PluginVariantsTest do
               %Error{
                 detail: %{field: :shapes, index: 0},
                 parent: %Error{ns: :codec, code: :unknown_tag, detail: %{tag: "hexagon"}}
-              }} = Facade.load(Drawing, %{wire | "shapes" => [%{"type" => "hexagon", "fields" => %{}}]})
+              }} = Facade.load(Drawing, %{wire | "shapes" => [%{"type" => "hexagon", "content" => %{}}]})
     end
 
     test "не struct в поле union: — FunctionClauseError" do

@@ -84,8 +84,8 @@ defmodule Core.Es.Event.DerivedPayloadTest do
       marked = event(Event.Marked, payload)
 
       assert InCodec.dump(marked)["payload"] == %{
-               "mark" => %{"type" => "star", "fields" => %{"size" => 3}},
-               "prev" => %{"type" => "dot", "fields" => %{"color" => "red"}}
+               "mark" => %{"type" => "star", "content" => %{"size" => 3}},
+               "prev" => %{"type" => "dot", "content" => %{"color" => "red"}}
              }
 
       assert InCodec.load(DerivedFixture.Event, json(InCodec.dump(marked))) == {:ok, marked}

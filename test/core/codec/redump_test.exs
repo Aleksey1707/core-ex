@@ -141,29 +141,35 @@ defmodule Core.Codec.RedumpTest do
     end
 
     test "выбирает спеку по тегу", %{spec: spec} do
-      payload = %{"type" => "weighting", "fields" => %{"value" => Decimal.new("3.5")}}
+      payload = %{"type" => "weighting", "content" => %{"value" => Decimal.new("3.5")}}
 
-      assert %{"type" => "weighting", "fields" => %{"value" => "3.5"}} =
+      assert %{"type" => "weighting", "content" => %{"value" => "3.5"}} =
                Redump.run(payload, spec, Profile)
     end
 
     test "atom-ключи envelope тоже разбираются", %{spec: spec} do
-      payload = %{type: "dating", fields: %{day: ~D[2024-06-01]}}
+      payload = %{type: "dating", content: %{day: ~D[2024-06-01]}}
 
-      assert %{type: "dating", fields: %{day: "2024-06-01"}} = Redump.run(payload, spec, Profile)
+      assert %{type: "dating", content: %{day: "2024-06-01"}} = Redump.run(payload, spec, Profile)
+    end
+
+    test "legacy-ключ fields не пере-дампится", %{spec: spec} do
+      payload = %{"type" => "weighting", "fields" => %{"value" => Decimal.new("3.5")}}
+
+      assert ^payload = Redump.run(payload, spec, Profile)
     end
 
     test "неизвестный тег проходит как есть", %{spec: spec} do
-      payload = %{"type" => "removed_step", "fields" => %{"value" => Decimal.new("3.5")}}
+      payload = %{"type" => "removed_step", "content" => %{"value" => Decimal.new("3.5")}}
 
       assert ^payload = Redump.run(payload, spec, Profile)
     end
 
     test "нет тега или нагрузки — как есть", %{spec: spec} do
-      assert %{"fields" => %{}} == Redump.run(%{"fields" => %{}}, spec, Profile)
+      assert %{"content" => %{}} == Redump.run(%{"content" => %{}}, spec, Profile)
 
-      assert %{"type" => "weighting", "fields" => nil} ==
-               Redump.run(%{"type" => "weighting", "fields" => nil}, spec, Profile)
+      assert %{"type" => "weighting", "content" => nil} ==
+               Redump.run(%{"type" => "weighting", "content" => nil}, spec, Profile)
     end
   end
 
@@ -184,7 +190,7 @@ defmodule Core.Codec.RedumpTest do
       "steps" => [
         %{
           "at" => "2024-06-01T12:00:00Z",
-          "payload" => %{"type" => "w", "fields" => %{"value" => 3.5}}
+          "payload" => %{"type" => "w", "content" => %{"value" => 3.5}}
         }
       ]
     }
@@ -193,7 +199,7 @@ defmodule Core.Codec.RedumpTest do
              "steps" => [
                %{
                  "at" => "2024-06-01T12:00:00Z",
-                 "payload" => %{"type" => "w", "fields" => %{"value" => "3.5"}}
+                 "payload" => %{"type" => "w", "content" => %{"value" => "3.5"}}
                }
              ]
            } = Redump.run(value, spec, Profile)

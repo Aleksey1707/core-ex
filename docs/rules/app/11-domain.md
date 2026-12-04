@@ -129,8 +129,8 @@ end
 # плохо — разбор тега и выбор варианта руками
 def load(Order.Discount, wire, codec) when is_map(wire) do
   case field(wire, :type) do
-    "fixed" -> load_fixed(field(wire, :fields), codec)
-    "percent" -> load_percent(field(wire, :fields), codec)
+    "fixed" -> load_fixed(field(wire, :content), codec)
+    "percent" -> load_percent(field(wire, :content), codec)
     tag -> {:error, Order.Errors.domain(__MODULE__, :unknown_discount, tag)}
   end
 end

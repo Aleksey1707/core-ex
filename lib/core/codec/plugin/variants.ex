@@ -9,8 +9,8 @@ defmodule Core.Codec.Plugin.Variants do
 
   | Адрес | Wire |
   |---|---|
-  | `"tag"` | `%{"type" => "tag", "fields" => поля}` |
-  | `{"tag", key: value}` | `%{"type" => "tag", "fields" => поля + %{"key" => value}}` |
+  | `"tag"` | `%{"type" => "tag", "content" => поля}` |
+  | `{"tag", key: value}` | `%{"type" => "tag", "content" => поля + %{"key" => value}}` |
   | `[key: value]` | поля + `%{"key" => value}` |
 
   Дискриминатор пишется как объявлен, сравнивается по строке. Поле struct с его именем в спеку не
@@ -29,7 +29,7 @@ defmodule Core.Codec.Plugin.Variants do
 
   @where "Codec.Plugin: variants"
   @tag_key :type
-  @fields_key :fields
+  @content_key :content
 
   @typedoc "Дискриминатор: ключ поля и его значение у варианта."
   @type discriminator :: {atom(), atom() | String.t()}
@@ -58,10 +58,20 @@ defmodule Core.Codec.Plugin.Variants do
 
   def tag_key, do: @tag_key
 
-  @doc "Ключ полей тегированной формы."
+  @doc "Ключ содержимого тегированной формы."
+  @spec content_key() :: atom()
+
+  def content_key, do: @content_key
+
+  @doc """
+  Legacy-ключ `fields` тегированной формы для миграции записанного.
+
+  Кодек его не читает и не пишет; `dump`/`load` используют `content_key/0`.
+  """
+  @deprecated "Используйте content_key/0: тегированная форма пишет и читает content"
   @spec fields_key() :: atom()
 
-  def fields_key, do: @fields_key
+  def fields_key, do: :fields
 
   # ===== спека =====
 
@@ -305,13 +315,13 @@ defmodule Core.Codec.Plugin.Variants do
 
   # ---
 
-  defp wrap({:tagged, tag, _disc}, fields) do
-    pairs = [{Atom.to_string(@tag_key), tag}, {Atom.to_string(@fields_key), fields}]
+  defp wrap({:tagged, tag, _disc}, content) do
+    pairs = [{Atom.to_string(@tag_key), tag}, {Atom.to_string(@content_key), content}]
 
     quote(generated: true, do: %{unquote_splicing(pairs)})
   end
 
-  defp wrap({:inline, _disc}, fields), do: fields
+  defp wrap({:inline, _disc}, content), do: content
 
   defp with_disc(dumped, nil), do: dumped
 
@@ -341,7 +351,7 @@ defmodule Core.Codec.Plugin.Variants do
   def load_body({mod, _address, place, _fields}) do
     quote generated: true do
       case Core.Codec.Plugin.Variants.address_fields(unquote(wire_var()), unquote(Macro.escape(place)), unquote(mod)) do
-        {:ok, fields} -> __codec_variant__(unquote(mod), fields, unquote(codec_var()))
+        {:ok, content} -> __codec_variant__(unquote(mod), content, unquote(codec_var()))
         {:error, _} = error -> error
       end
     end
@@ -353,7 +363,7 @@ defmodule Core.Codec.Plugin.Variants do
   def family_body(family, index) do
     quote generated: true do
       case Core.Codec.Plugin.Variants.resolve(unquote(wire_var()), unquote(Macro.escape(index)), unquote(family)) do
-        {:ok, mod, fields} -> __codec_variant__(mod, fields, unquote(codec_var()))
+        {:ok, mod, content} -> __codec_variant__(mod, content, unquote(codec_var()))
         {:error, _} = error -> error
       end
     end
@@ -387,8 +397,8 @@ defmodule Core.Codec.Plugin.Variants do
     end
   end
 
-  # Поля варианта-Prim — его wire-значение целиком: дамп пишет его в `fields`, загрузка отдаёт
-  # кодеку Prim как есть.
+  # Содержимое варианта-Prim — его wire-значение целиком: дамп пишет его в `content`, загрузка
+  # отдаёт кодеку Prim как есть.
   def variant_body({mod, _address, _place, :prim}) do
     quote generated: true do
       case unquote(codec_var()).__codec_prim__().load(unquote(mod), unquote(wire_var())) do
@@ -404,10 +414,10 @@ defmodule Core.Codec.Plugin.Variants do
   @spec resolve(term(), index(), module()) :: {:ok, module(), term()} | {:error, Error.t()}
 
   def resolve(wire, {:tagged, by_tag}, family) when is_atom(family) do
-    with {:ok, tag, fields} <- unwrap(wire, family) do
+    with {:ok, tag, content} <- unwrap(wire, family) do
       case Map.fetch(by_tag, tag) do
-        {:ok, mod} when is_atom(mod) -> resolve_target(mod, fields, family)
-        {:ok, {key, by_value}} -> pick(fields, key, by_value, tag, family)
+        {:ok, mod} when is_atom(mod) -> resolve_target(mod, content, family)
+        {:ok, {key, by_value}} -> pick(content, key, by_value, tag, family)
         :error -> {:error, unknown(family, tag, nil)}
       end
     end
@@ -453,14 +463,14 @@ defmodule Core.Codec.Plugin.Variants do
   defp prim_address_fields(_wire, _place, mod), do: {:error, invalid(mod)}
 
   defp prim_value(wire, mod) do
-    case Helper.Map.key(wire, @fields_key) do
+    case Helper.Map.key(wire, @content_key) do
       {:ok, key} -> {:ok, Map.fetch!(wire, key)}
       :error -> {:error, invalid(mod)}
     end
   end
 
   defp unwrap(wire, module) when is_map(wire) do
-    case {Helper.Map.field(wire, @tag_key), Helper.Map.key(wire, @fields_key)} do
+    case {Helper.Map.field(wire, @tag_key), Helper.Map.key(wire, @content_key)} do
       {tag, {:ok, key}} when is_binary(tag) -> {:ok, tag, Map.fetch!(wire, key)}
       _broken -> {:error, invalid(module)}
     end
@@ -468,18 +478,18 @@ defmodule Core.Codec.Plugin.Variants do
 
   defp unwrap(_wire, module), do: {:error, invalid(module)}
 
-  defp resolve_target(mod, fields, _family) when is_map(fields), do: {:ok, mod, fields}
+  defp resolve_target(mod, content, _family) when is_map(content), do: {:ok, mod, content}
 
-  defp resolve_target(mod, fields, family) do
+  defp resolve_target(mod, content, family) do
     if Prim.prim?(mod),
-      do: {:ok, mod, fields},
+      do: {:ok, mod, content},
       else: {:error, invalid(family)}
   end
 
-  defp pick(fields, key, by_value, tag, module) do
-    with {:ok, value} <- wire_disc(fields, key, module) do
+  defp pick(content, key, by_value, tag, module) do
+    with {:ok, value} <- wire_disc(content, key, module) do
       case Map.fetch(by_value, value) do
-        {:ok, mod} -> {:ok, mod, fields}
+        {:ok, mod} -> {:ok, mod, content}
         :error -> {:error, unknown(module, tag, value)}
       end
     end

@@ -17,8 +17,9 @@ defmodule Core.Codec.Redump do
   (`Core.Codec.coercible?/1`), и sensitive-Prim (read-путь чувствительных значений не
   возит — как и `Core.View`) — ошибка программиста, а не данных.
 
-  `{:tagged, _}` — тегированная форма варианта семейства: тег в ключе `type`, значения в `fields`;
-  ключи — общие с вариантами плагина (`Core.Codec.Plugin.Variants`).
+  `{:tagged, _}` — тегированная форма варианта семейства: тег в ключе `type`, значения в `content`;
+  ключи — общие с вариантами плагина (`Core.Codec.Plugin.Variants`). Legacy-ключ `fields` не
+  читается и не пере-дампится: map остаётся как есть.
 
   `{:codec, Type}` — ссылка на спеку типа другого плагина: её отдаёт `codec.__codec_redump__/1`
   при исполнении (выведенная плагином по декларации типа и реестру вариантов или колбэк
@@ -46,7 +47,7 @@ defmodule Core.Codec.Redump do
           | {:codec, module()}
 
   @tag_key Core.Codec.Plugin.Variants.tag_key()
-  @payload_key Core.Codec.Plugin.Variants.fields_key()
+  @content_key Core.Codec.Plugin.Variants.content_key()
 
   # ===== redump =====
 
@@ -99,7 +100,7 @@ defmodule Core.Codec.Redump do
 
   defp run_tagged(map, by_tag, codec) do
     case Map.fetch(by_tag, Helper.Map.field(map, @tag_key)) do
-      {:ok, spec} -> run_fields(map, %{@payload_key => spec}, codec)
+      {:ok, spec} -> run_fields(map, %{@content_key => spec}, codec)
       :error -> map
     end
   end

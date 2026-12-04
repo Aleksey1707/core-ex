@@ -4,6 +4,14 @@
 
 ### Ломающие изменения контракта
 
+- **Тегированная форма union — ключ содержимого `content` вместо `fields`.** `dump` пишет
+  `%{"type" => тег, "content" => содержимое}`, `load` читает только `content`; запись с
+  `fields` — `:invalid_value`. Ключ был частью wire с 0.13.0 (`Core.Codec.Plugin, variants:`);
+  сохранённые jsonb и события с `fields` переписываются до выкладки, upcast'ов у семейств нет.
+  Ренейм wire жёсткий; `Core.Codec.Plugin.Variants.fields_key/0` оставлена
+  `@deprecated`-константой для миграции, кодек её не использует, замена — `content_key/0`. Было:
+  `%{"type" => тег, "fields" => …}` → стало: `%{"type" => тег, "content" => …}`.
+
 - **`layout_lint` проверяет порядок блока описания и пустую строку после него.** Норма
   (`docs/rules/20-agreements.md`, «Порядок блока»): `@doc`/`@doc false` → `@deprecated` → `@since` →
   `@impl` → `@spec`; между `@spec` и первой клаузой — ровно одна пустая строка, блок без `@spec`
@@ -399,7 +407,8 @@
   берутся из `__core_fields__/0`, у Prim — это значение Prim, у типа с ручным Codec — колбэки
   `dump_variant/2` / `load_variant/3`. Порождаются `__core_variants__/0`, `types/0` и `variant/1`;
   `Core.Codec.Plugin, union: Family` берёт состав из реестра. Вариант-Prim (телефон/email)
-  поддержан в тегированной форме. Было — `union: F, variants: [...]` в плагине; стало —
+  поддержан в тегированной форме; содержимое несёт ключ `content`. Было —
+  `union: F, variants: [...]` в плагине; стало —
   `use Core.Union, variants: [...]` у `F` и `union: F` у плагина.
 - **Общая декларация полей и интроспекция `__core_fields__/0`.** Декларация типа нормализуется в
   единый внутренний IR (`Core.Field`), метаданные поля обрабатывает реестр; Codec, нагрузка,

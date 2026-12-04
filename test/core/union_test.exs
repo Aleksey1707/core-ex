@@ -116,7 +116,7 @@ defmodule Core.UnionTest do
 
   describe "round-trip через фасад" do
     test "тегированная форма: дамп и загрузка по семейству и по варианту" do
-      assert Facade.dump(%Circle{radius: 5}) == %{"type" => "circle", "fields" => %{"radius" => 5}}
+      assert Facade.dump(%Circle{radius: 5}) == %{"type" => "circle", "content" => %{"radius" => 5}}
 
       for value <- [%Circle{radius: 5}, %Square{side: 2}] do
         wire = Facade.dump(value)
@@ -126,10 +126,10 @@ defmodule Core.UnionTest do
       end
     end
 
-    test "общий тег: дискриминатор в fields, загрузка оставляет поле по умолчанию" do
+    test "общий тег: дискриминатор в content, загрузка оставляет поле по умолчанию" do
       assert Facade.dump(%Rect{width: 2, height: 3}) == %{
                "type" => "polygon",
-               "fields" => %{"kind" => "rect", "width" => 2, "height" => 3}
+               "content" => %{"kind" => "rect", "width" => 2, "height" => 3}
              }
 
       for value <- [%Rect{width: 2, height: 3}, %Triangle{sides: [3, 4, 5]}] do
@@ -148,11 +148,11 @@ defmodule Core.UnionTest do
       assert Facade.load(Dog, Facade.dump(%Dog{name: Name.new!("Шарик")})) == {:ok, %Dog{name: Name.new!("Шарик")}}
     end
 
-    test "вариант-Prim: fields — дамп Prim, загрузка — load(Prim, fields)" do
+    test "вариант-Prim: content — дамп Prim, загрузка — load(Prim, content)" do
       phone = Phone.new!("+79990000000")
       email = Email.new!("a@b.c")
 
-      assert Facade.dump(phone) == %{"type" => "phone", "fields" => "+79990000000"}
+      assert Facade.dump(phone) == %{"type" => "phone", "content" => "+79990000000"}
 
       for value <- [phone, email] do
         wire = Facade.dump(value)
@@ -161,13 +161,16 @@ defmodule Core.UnionTest do
         assert Facade.load(value.__struct__, wire) == {:ok, value}
       end
 
-      assert {:error, %Error{ns: :prim}} = Facade.load(Recipient, %{"type" => "phone", "fields" => ""})
+      assert {:error, %Error{ns: :prim}} = Facade.load(Recipient, %{"type" => "phone", "content" => ""})
+
+      assert {:error, %Error{ns: :codec, code: :invalid_value}} =
+               Facade.load(Recipient, %{"type" => "phone", "fields" => "+79990000000"})
     end
 
     test "вариант с ручным Codec: поля колбэком, обёртку пишет плагин" do
       blob = %Blob{points: ~w(a b)}
 
-      assert Facade.dump(blob) == %{"type" => "blob", "fields" => %{"points" => "a,b"}}
+      assert Facade.dump(blob) == %{"type" => "blob", "content" => %{"points" => "a,b"}}
       assert Facade.load(Drawing, Facade.dump(blob)) == {:ok, blob}
       assert Facade.load(Blob, Facade.dump(blob)) == {:ok, blob}
     end
@@ -177,20 +180,20 @@ defmodule Core.UnionTest do
 
       wire = Facade.dump(canvas)
 
-      assert wire["shape"] == %{"type" => "circle", "fields" => %{"radius" => 1}}
+      assert wire["shape"] == %{"type" => "circle", "content" => %{"radius" => 1}}
       assert wire["recipient"] == nil
-      assert wire["drawing"] == %{"type" => "blob", "fields" => %{"points" => "a"}}
+      assert wire["drawing"] == %{"type" => "blob", "content" => %{"points" => "a"}}
 
       assert Facade.dump(%Canvas{shape: %Circle{radius: 1}, recipient: nil, drawing: %Star{points: 3}})["drawing"] ==
-               %{"type" => "star", "fields" => %{"points" => 3}}
+               %{"type" => "star", "content" => %{"points" => 3}}
 
       assert Facade.load(Canvas, wire) == {:ok, canvas}
 
       assert {:error, %Error{ns: :codec, code: :invalid_value}} =
-               Facade.load(Shape, %{"type" => "circle", "fields" => "radius"})
+               Facade.load(Shape, %{"type" => "circle", "content" => "radius"})
 
       assert {:error, %Error{ns: :codec, code: :unknown_tag, detail: %{tag: "polygon"}}} =
-               Facade.load(Shape, %{"type" => "polygon", "fields" => %{}})
+               Facade.load(Shape, %{"type" => "polygon", "content" => %{}})
     end
   end
 
