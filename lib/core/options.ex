@@ -34,10 +34,12 @@ defmodule Core.Options do
 
   ## Подмена `def`
 
-  `use Core.Options` исключает `Kernel.def/1,2` из импорта и импортирует `def/1,2` отсюда. Голова
-  клаузы не меняется: паттерны и guards прочих аргументов, домен функции для вывода типов и кадр
-  стека остаются авторскими. Тело клаузы оборачивается маркером, который раскрывается вместе с
-  телом, когда определение сохраняется: в этот момент атрибут над функцией уже вычислен.
+  Механика аннотации над `def` — у `Core.DefAnnotation` (ADR-0102): `use Core.Options` ставит
+  движок с атрибутом `@opts_schema` и меткой `Options`, а `Core.Options` — его владелец
+  (`c:Core.DefAnnotation.declare/1` и `c:Core.DefAnnotation.wrap/3`). Голова клаузы не меняется:
+  паттерны и guards прочих аргументов, домен функции для вывода типов и кадр стека остаются
+  авторскими. Тело клаузы оборачивается движком вместе с аннотацией: в этот момент атрибут над
+  функцией уже вычислен.
 
   - Атрибута нет — тело остаётся как есть.
   - Атрибут есть — первым выражением тела последний аргумент перепривязывается проверенным
@@ -59,23 +61,36 @@ defmodule Core.Options do
 
   ## Ошибки объявления
 
-  `CompileError` (`Core.Helper.Opts.reject!/2`, метка `Options`):
+  `CompileError`; метку, имя функции и арность добавляет движок. Общие отказы
+  `Core.DefAnnotation`:
+
+  - `@opts_schema` над `defp` / `defmacro` / `defmacrop` — «аннотация — только у def»; над
+    `defdelegate` и `def`, раскрытым мимо движка, — «раскрыт мимо движка»;
+  - `@opts_schema` перед второй и следующей клаузой функции или между головой без тела и первой
+    клаузой;
+  - висячий `@opts_schema` — за ним нет `def` до конца модуля.
+
+  Отказы `Core.Options`:
 
   - схема не keyword или некорректна для NimbleOptions; ключ схемы без `doc:` строкой; умолчание
     не проходит свою схему;
-  - `@opts_schema` над `defp` / `defmacro` / `defmacrop` или над `def`, который раскрыт не здесь
-    (`defdelegate`, `Kernel.def`);
-  - `@opts_schema` перед второй и следующей клаузой функции или между головой без тела и первой
-    клаузой;
-  - висячий `@opts_schema` — за ним нет `def` до конца модуля;
   - видимый `@doc` функции со схемой без вставки `docs/1` её схемы; функция со схемой без `@doc`
     и без `@impl` в модуле, у которого `@moduledoc` не `false`;
   - последний аргумент функции со схемой — не переменная или на него стоит guard, кроме
     `is_list/1`.
 
-  Модуль занимает в вызывающем атрибуты `@opts_schema` и `@core_options_schemas`.
+  Публичный API — `use Core.Options`, `docs/1`, `validate!/3`, `unique!/4`. Подменного
+  `Core.Options.def/1,2` нет: `def` один, у `Core.DefAnnotation`; прямой вызов заменяется
+  `Kernel.def`.
+
+  Модуль занимает в вызывающем атрибуты `@opts_schema`, `@core_def_annotations` и
+  `@core_def_annotation_state`.
   """
 
+  @behaviour Core.DefAnnotation
+
+  alias Core.DefAnnotation.Context
+  alias Core.DefAnnotation.Head
   alias Core.Helper
 
   @label "Options"
@@ -92,121 +107,101 @@ defmodule Core.Options do
     Helper.Opts.validate!(opts, @required_keys, @optional_keys, @label)
     Helper.Opts.literal!(opts, @expression_keys, @label)
 
-    quote do
-      import Kernel, except: [def: 1, def: 2]
-      import Core.Options, only: [def: 1, def: 2]
+    Core.DefAnnotation.install(__CALLER__, Core.Options, attribute: :opts_schema, label: "Options")
+  end
 
-      Module.register_attribute(__MODULE__, :opts_schema, [])
-      @on_definition Core.Options
-      @before_compile Core.Options
-    end
+  # ===== аннотация =====
+
+  @doc false
+  @impl true
+  @spec declare(Context.t()) :: Core.Result.t(term(), Core.DefAnnotation.reason())
+
+  def declare(%Context{} = ctx) do
+    with :ok <- schema_form(ctx.value),
+         {:ok, schema} <- new(ctx.value),
+         :ok <- documented_keys(schema.schema),
+         {:ok, defaults} <- defaults(schema),
+         :ok <- documented(ctx.env.module, schema),
+         do: {:ok, %{schema: schema, defaults: defaults}}
   end
 
   @doc false
-  @spec __on_definition__(Macro.Env.t(), atom(), atom(), [Macro.t()], [Macro.t()], Macro.t()) :: :ok
+  @impl true
+  @spec wrap(Context.t(), term(), Macro.t()) :: Core.Result.t(Macro.t(), Core.DefAnnotation.reason())
 
-  def __on_definition__(%Macro.Env{module: module}, kind, name, args, _guards, body) do
-    if body != nil and Module.get_attribute(module, :opts_schema) != nil,
-      do: Helper.Opts.reject!("#{@label}: #{name}/#{length(args)}", misplaced(kind))
+  def wrap(%Context{} = ctx, %{schema: schema, defaults: defaults}, body) do
+    var = Head.last_arg(ctx.call)
 
-    :ok
-  end
-
-  @doc false
-  defmacro __before_compile__(%Macro.Env{module: module}) do
-    if Module.get_attribute(module, :opts_schema) != nil,
-      do: Helper.Opts.reject!("#{@label}: @opts_schema", "висячий атрибут: за ним нет def")
-
-    nil
+    with {:ok, var} <- options_var(var),
+         :ok <- options_guard(var, Head.guards(ctx.call)),
+         {:ok, checked} <- checked(var, schema, defaults, ctx, body),
+         do: {:ok, checked}
   end
 
   # ---
 
-  defp misplaced(:def),
-    do: "@opts_schema стоит над def, раскрытым мимо Core.Options (defdelegate, Kernel.def, тело не do:)"
+  defp schema_form(raw) do
+    if Keyword.keyword?(raw) and raw != [],
+      do: :ok,
+      else: {:error, "@opts_schema: ожидается непустая keyword-схема, получено #{inspect(raw)}"}
+  end
 
-  defp misplaced(kind), do: "@opts_schema стоит над #{kind}: схема опций — только у def"
+  defp new(raw) do
+    {:ok, NimbleOptions.new!(raw)}
+  rescue
+    error in ArgumentError -> {:error, "@opts_schema: #{Exception.message(error)}"}
+  end
 
-  # ===== def =====
-
-  @doc """
-  Голова без тела — `Kernel.def/1`. В модуле с `use Core.Options` схема над головой объявляется на
-  ней.
-  """
-  # Credo читает `defmacro def(…)` как `def` без `@spec`, а `@spec def(…)` разобрать не может.
-  # credo:disable-for-next-line Credo.Check.Readability.Specs
-  defmacro def(call) do
-    case options_module?(__CALLER__) and head_fun(call) do
-      {_name, _arity} = fun ->
-        quote do
-          Core.Options.__head__(__MODULE__, unquote(fun))
-          Kernel.def(unquote(call))
-        end
-
-      _plain ->
-        quote(do: Kernel.def(unquote(call)))
+  defp documented_keys(keys) do
+    case undocumented(keys, []) do
+      [] -> :ok
+      missing -> {:error, "@opts_schema: ключи без doc: строкой: #{inspect(missing)}"}
     end
   end
 
-  @doc """
-  `Kernel.def/2`, у которого тело раскрывается вместе с проверкой опций по `@opts_schema` над
-  функцией (`@moduledoc`, «Подмена `def`»).
-
-  В модуле без `use Core.Options` — `Kernel.def/2` как есть: так раскрывается `def` из `quote`
-  модуля с `use Core.Options`, вставленный в чужой модуль.
-  """
-  # credo:disable-for-next-line Credo.Check.Readability.Specs
-  defmacro def(call, expr) do
-    if options_module?(__CALLER__) and Keyword.keyword?(expr) and Keyword.has_key?(expr, :do) do
-      {var, problem} = opts_arg(call)
-
-      quote do
-        Kernel.def(unquote(call), do: Core.Options.__body__(unquote(var), unquote(problem), unquote(body(expr))))
-      end
+  defp defaults(%NimbleOptions{schema: schema} = compiled) do
+    if Enum.any?(schema, fn {_key, spec} -> spec[:required] end) do
+      {:ok, :none}
     else
-      quote(do: Kernel.def(unquote(call), unquote(expr)))
+      case NimbleOptions.validate([], compiled) do
+        {:ok, _} = ok -> {:ok, ok}
+        {:error, error} -> {:error, "@opts_schema: умолчание: #{Exception.message(error)}"}
+      end
     end
   end
 
-  # ---
+  defp documented(module, schema) do
+    case Module.get_attribute(module, :doc) do
+      {_line, false} ->
+        :ok
 
-  defp options_module?(env), do: {:macro, __MODULE__} in Macro.Env.lookup_import(env, {:def, 2})
+      {_line, text} when is_binary(text) ->
+        if String.contains?(text, NimbleOptions.docs(schema)),
+          do: :ok,
+          else: {:error, "в @doc нет описания опций: #{@insert_hint}"}
 
-  defp head_fun({name, _, args}) when is_atom(name) and is_list(args), do: {name, length(args)}
-  defp head_fun({name, _, context}) when is_atom(name) and is_atom(context), do: {name, 0}
-  defp head_fun(_call), do: nil
-
-  defp body(do: body), do: body
-  defp body(expr), do: {:try, [], [expr]}
-
-  defp opts_arg({:when, _, [head | guards]}), do: opts_arg(head, guards)
-  defp opts_arg(head), do: opts_arg(head, [])
-
-  defp opts_arg({_name, _, [_ | _] = args}, guards) do
-    case List.last(args) do
-      {:\\, _, [arg, _default]} -> opts_var(arg, guards)
-      arg -> opts_var(arg, guards)
+      _none ->
+        if Module.get_attribute(module, :impl) in [nil, false] and not hidden?(module),
+          do: {:error, "нет @doc с описанием опций: #{@insert_hint}"},
+          else: :ok
     end
   end
 
-  defp opts_arg(_head, _guards), do: {nil, "у функции нет аргумента опций"}
+  defp hidden?(module), do: match?({_line, false}, Module.get_attribute(module, :moduledoc))
 
-  defp opts_var({name, _, context} = var, guards) when is_atom(name) and name != :_ and is_atom(context) do
-    if guarded?(var, guards),
-      do: {nil, "на опциях допустим только guard is_list/1"},
-      else: {var, nil}
+  defp options_var(nil), do: {:error, "у функции нет аргумента опций"}
+
+  defp options_var({name, _meta, context} = var)
+       when is_atom(name) and name != :_ and is_atom(context),
+       do: {:ok, var}
+
+  defp options_var(arg), do: {:error, "опции — переменная, а не паттерн: #{Macro.to_string(arg)}"}
+
+  defp options_guard(var, guards) do
+    if Enum.any?(guards, &(not list_guard?(&1, var) and mentions?(&1, var))),
+      do: {:error, "на опциях допустим только guard is_list/1"},
+      else: :ok
   end
-
-  defp opts_var(arg, _guards), do: {nil, "опции — переменная, а не паттерн: #{Macro.to_string(arg)}"}
-
-  defp guarded?(var, guards) do
-    guards
-    |> Enum.flat_map(&conjuncts/1)
-    |> Enum.any?(&(not list_guard?(&1, var) and mentions?(&1, var)))
-  end
-
-  defp conjuncts({:and, _, [left, right]}), do: conjuncts(left) ++ conjuncts(right)
-  defp conjuncts(guard), do: [guard]
 
   defp list_guard?({:is_list, _, [arg]}, var), do: same_var?(arg, var)
   defp list_guard?(_guard, _var), do: false
@@ -220,135 +215,45 @@ defmodule Core.Options do
   defp same_var?({name, _, context}, {name, _, context}) when is_atom(name) and is_atom(context), do: true
   defp same_var?(_node, _var), do: false
 
-  # ===== схема функции =====
-
-  @doc false
-  @spec __head__(module(), {atom(), arity()}) :: :ok
-
-  def __head__(module, {name, arity} = fun) when is_atom(module) do
-    case Module.get_attribute(module, :opts_schema) do
-      nil -> :ok
-      raw -> declare!(module, fun, raw, "#{@label}: #{name}/#{arity}")
-    end
-
-    :ok
-  end
-
-  @doc false
-  defmacro __body__(var, problem, body) do
-    %Macro.Env{module: module, function: {name, arity} = fun} = __CALLER__
-    where = "#{@label}: #{name}/#{arity}"
-
-    case schema!(module, fun, where) do
-      nil ->
-        body
-
-      %{} = entry ->
-        if problem,
-          do: Helper.Opts.reject!(where, problem)
-
-        checked(generated(var), entry, "#{inspect(module)}.#{name}/#{arity}", body, where)
+  defp checked(var, schema, :none, ctx, body) do
+    with {:ok, schema} <- escape(schema) do
+      rebinding = quote(do: Core.Options.validate!(unquote(var), unquote(schema), unquote(label(ctx))))
+      {:ok, rebind_body(var, rebinding, body)}
     end
   end
 
-  # ---
-
-  defp schema!(module, fun, where) do
-    case Module.get_attribute(module, :opts_schema) do
-      nil -> Map.get(schemas(module), fun)
-      raw -> declare!(module, fun, raw, where)
-    end
-  end
-
-  defp declare!(module, fun, raw, where) do
-    case Module.get_definition(module, fun) do
-      nil -> :ok
-      {:v1, _kind, _meta, []} -> Helper.Opts.reject!(where, "@opts_schema ставится перед головой функции")
-      {:v1, _kind, _meta, _clauses} -> Helper.Opts.reject!(where, "@opts_schema ставится перед первой клаузой функции")
-    end
-
-    Module.delete_attribute(module, :opts_schema)
-    entry = compile!(raw, where)
-    documented!(module, entry.schema, where)
-    Module.put_attribute(module, :core_options_schemas, Map.put(schemas(module), fun, entry))
-    entry
-  end
-
-  defp schemas(module), do: Module.get_attribute(module, :core_options_schemas) || %{}
-
-  defp compile!(raw, where) do
-    unless Keyword.keyword?(raw) and raw != [],
-      do: Helper.Opts.reject!(where, "@opts_schema: ожидается непустая keyword-схема, получено #{inspect(raw)}")
-
-    schema = new!(raw, where)
-
-    case undocumented(schema.schema, []) do
-      [] -> %{schema: schema, defaults: defaults!(schema, where)}
-      keys -> Helper.Opts.reject!(where, "@opts_schema: ключи без doc: строкой: #{inspect(keys)}")
-    end
-  end
-
-  defp new!(raw, where) do
-    NimbleOptions.new!(raw)
-  rescue
-    error in ArgumentError -> Helper.Opts.reject!(where, "@opts_schema: #{Exception.message(error)}")
-  end
-
-  defp defaults!(%NimbleOptions{schema: schema} = compiled, where) do
-    if Enum.any?(schema, fn {_key, spec} -> spec[:required] end) do
-      :none
-    else
-      case NimbleOptions.validate([], compiled) do
-        {:ok, _} = ok -> ok
-        {:error, error} -> Helper.Opts.reject!(where, "@opts_schema: умолчание: #{Exception.message(error)}")
-      end
-    end
-  end
-
-  defp documented!(module, schema, where) do
-    case Module.get_attribute(module, :doc) do
-      {_line, false} ->
-        :ok
-
-      {_line, text} when is_binary(text) ->
-        unless String.contains?(text, NimbleOptions.docs(schema)),
-          do: Helper.Opts.reject!(where, "в @doc нет описания опций: #{@insert_hint}")
-
-      _none ->
-        if Module.get_attribute(module, :impl) in [nil, false] and not hidden?(module),
-          do: Helper.Opts.reject!(where, "нет @doc с описанием опций: #{@insert_hint}")
-    end
-  end
-
-  defp hidden?(module), do: match?({_line, false}, Module.get_attribute(module, :moduledoc))
-
-  defp generated({name, meta, context}), do: {name, Keyword.put(meta, :generated, true), context}
-
-  defp checked(var, %{schema: schema, defaults: :none}, label, body, where) do
-    quote generated: true do
-      unquote(var) = Core.Options.validate!(unquote(var), unquote(escape!(schema, where)), unquote(label))
-      unquote(body)
-    end
-  end
-
-  defp checked(var, %{schema: schema, defaults: {:ok, defaults}}, label, body, where) do
-    quote generated: true do
-      unquote(var) =
-        case unquote(var) do
-          [] -> unquote(escape!(defaults, where))
-          given -> Core.Options.validate!(given, unquote(escape!(schema, where)), unquote(label))
+  defp checked(var, schema, {:ok, defaults}, ctx, body) do
+    with {:ok, schema} <- escape(schema),
+         {:ok, defaults} <- escape(defaults) do
+      rebinding =
+        quote do
+          case unquote(var) do
+            [] -> unquote(defaults)
+            given -> Core.Options.validate!(given, unquote(schema), unquote(label(ctx)))
+          end
         end
 
+      {:ok, rebind_body(var, rebinding, body)}
+    end
+  end
+
+  defp rebind_body(var, checked, body) do
+    quote generated: true do
+      unquote(generated(var)) = unquote(checked)
       unquote(body)
     end
   end
 
-  defp escape!(value, where) do
-    Macro.escape(value)
+  defp escape(value) do
+    {:ok, Macro.escape(value)}
   rescue
-    error in ArgumentError ->
-      Helper.Opts.reject!(where, "@opts_schema: схема не сохраняется в коде: #{Exception.message(error)}")
+    error in ArgumentError -> {:error, "@opts_schema: схема не сохраняется в коде: #{Exception.message(error)}"}
   end
+
+  defp label(%Context{env: %Macro.Env{module: module}, function: {name, arity}}),
+    do: "#{inspect(module)}.#{name}/#{arity}"
+
+  defp generated({name, meta, context}), do: {name, Keyword.put(meta, :generated, true), context}
 
   # ===== описание =====
 

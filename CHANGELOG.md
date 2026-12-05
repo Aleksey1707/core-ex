@@ -315,6 +315,16 @@
   от заданной метки реализуется на месте вызова. Правка нужна только тем, кто обращался
   к `UUIDv7` напрямую: `Core.Prim.UUID` и все v7-Prim переходят без правок кода.
 
+- **`Core.Options.def/1,2` удалены: подменный `def` один — у `Core.DefAnnotation`.**
+  `use Core.Options` и `@opts_schema` работают как прежде; код потребителя, вызывавший
+  `Core.Options.def/1,2` напрямую, заменяет его `Kernel.def`.
+
+- **Тексты `CompileError` для `@opts_schema` над `defp` / `defmacro` / `defdelegate` и висячего
+  атрибута — общие тексты `Core.DefAnnotation`.** Диагностика размещения больше не называет схему
+  опций: было «схема опций — только у def» / «раскрыт мимо Core.Options» → стало
+  «аннотация — только у def» / «раскрыт мимо движка». Потребитель, сверяющий текст отказа,
+  обновляет ожидание.
+
 ### Новое
 
 - **`len:` у `Core.Prim.String` и `exact:` у `Core.Prim.Integer` / `Core.Prim.Decimal`.**
@@ -478,6 +488,10 @@
   `@type t`, `@type write_t`, позиционный `new/N` и `Inspect` по местам; `__core_fields__/0`
   заменяет `__es_payload_fields__/0` и `__es_value_changed__/0`. `default:` у нагрузки —
   `CompileError`; непрозрачный тип — обязательный `personal: true/false`.
+- **`use Core.Options` ставит `Core.DefAnnotation` и его атрибуты.** Вместо собственных
+  `@on_definition` / `@before_compile` и подменного `def` аннотацию ведёт движок; он занимает
+  `@core_def_annotations` и `@core_def_annotation_state`, схема остаётся в `@opts_schema`.
+  Публичный API `docs/1`, `validate!/3`, `unique!/4` и поведение вызовов не изменились.
 
 ## 0.18.0
 

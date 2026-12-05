@@ -130,6 +130,11 @@ defmodule Core.OptionsTest do
       assert Subject.own_attribute() == [size: 1]
     end
 
+    test "подменного def/1,2 в публичном API нет" do
+      refute {:def, 1} in Core.Options.__info__(:macros)
+      refute {:def, 2} in Core.Options.__info__(:macros)
+    end
+
     test "def из quote такого модуля в модуле без use Core.Options — обычный def" do
       assert Plain.generated(any: 1) == [any: 1]
     end
@@ -220,7 +225,7 @@ defmodule Core.OptionsTest do
 
     test "атрибут над defp, defmacro, defmacrop" do
       for kind <- ~w(defp defmacro defmacrop) do
-        assert_compile_error(~r/^Options: f\/1: @opts_schema стоит над #{kind}: схема опций — только у def$/, """
+        assert_compile_error(~r/^Options: f\/1: @opts_schema стоит над #{kind}: аннотация — только у def$/, """
         @opts_schema [size: [type: :integer, doc: "Размер."]]
         #{kind} f(opts), do: opts
         def g(opts), do: opts
@@ -229,7 +234,7 @@ defmodule Core.OptionsTest do
     end
 
     test "атрибут над defdelegate" do
-      assert_compile_error(~r/^Options: f\/1: @opts_schema стоит над def, раскрытым мимо Core.Options/, """
+      assert_compile_error(~r/^Options: f\/1: @opts_schema стоит над def, раскрытым мимо движка/, """
       @opts_schema [size: [type: :integer, doc: "Размер."]]
       defdelegate f(opts), to: Keyword, as: :keys
       """)
