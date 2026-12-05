@@ -132,7 +132,8 @@ defmodule Core.Options do
   def wrap(%Context{} = ctx, %{schema: schema, defaults: defaults}, body) do
     var = Head.last_arg(ctx.call)
 
-    with {:ok, var} <- options_var(var),
+    with :ok <- options_arg?(ctx.call),
+         {:ok, var} <- options_var(var),
          :ok <- options_guard(var, Head.guards(ctx.call)),
          do: checked(generated(var), schema, defaults, ctx, body)
   end
@@ -188,7 +189,11 @@ defmodule Core.Options do
 
   defp hidden?(module), do: match?({_line, false}, Module.get_attribute(module, :moduledoc))
 
-  defp options_var(nil), do: {:error, "у функции нет аргумента опций"}
+  defp options_arg?(call) do
+    if Head.args(call) == [],
+      do: {:error, "у функции нет аргумента опций"},
+      else: :ok
+  end
 
   defp options_var({name, _meta, context} = var)
        when is_atom(name) and name != :_ and is_atom(context),

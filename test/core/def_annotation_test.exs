@@ -301,6 +301,34 @@ defmodule Core.DefAnnotationTest do
   end
 
   describe "атрибут владельца" do
+    test "nil — значение атрибута, а не его отсутствие" do
+      module =
+        compile("""
+        @probe nil
+        def f(value), do: value
+        """)
+
+      state = %{value: nil, function: {:f, 1}, options: []}
+
+      assert module.f(:ok) == {:probe, nil, state, :ok}
+
+      assert [declared] = declares(module)
+      assert declared.value == nil
+
+      assert [wrapped] = wraps(module)
+      assert wrapped.value == nil
+    end
+
+    test "висячий атрибут nil — CompileError" do
+      assert_compile_error(
+        ~r/^Probe: @probe: висячий атрибут: за ним нет def$/,
+        """
+        def f(value), do: value
+        @probe nil
+        """
+      )
+    end
+
     test "не накопительный: разные значения не делят список, plain после аннотированной не обёрнут" do
       module =
         compile("""

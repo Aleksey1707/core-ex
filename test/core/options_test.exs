@@ -294,6 +294,24 @@ defmodule Core.OptionsTest do
       """)
     end
 
+    test "nil вместо схемы — непустая keyword-схема" do
+      assert_compile_error(
+        ~r/^Options: f\/1: @opts_schema: ожидается непустая keyword-схема, получено nil$/,
+        """
+        @opts_schema nil
+        def f(opts), do: opts
+        """,
+        ~s(@moduledoc "Модуль.")
+      )
+    end
+
+    test "nil вместо переменной опций — паттерн" do
+      assert_compile_error(~r/^Options: f\/1: опции — переменная, а не паттерн: nil$/, """
+      @opts_schema [size: [type: :integer, doc: "Размер."]]
+      def f(nil), do: nil
+      """)
+    end
+
     test "функция без аргументов" do
       assert_compile_error(~r/^Options: f\/0: у функции нет аргумента опций$/, """
       @opts_schema [size: [type: :integer, doc: "Размер."]]

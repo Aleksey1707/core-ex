@@ -250,3 +250,14 @@ API конструктора за свои границы.
 
 Снимается: заходом «doctest» с покрытием чистых модулей (`Core.Result`, `Core.Version`,
 `Core.Pagination`, `Core.Enum`).
+
+## Удаление `Core.Options.def/1,2` без `@deprecated`
+
+`20-agreements.md`, «`@shortdoc`, `@deprecated`, `@since`»: `@deprecated` MUST стоять при снятии
+публичного API — с заменой и доком. Макросы `Core.Options.def/1,2` удалены без deprecated-делегата.
+
+Почему остаётся: спека `.scratch/def-annotation/` и user story 19 требуют, чтобы макроса не было:
+делегат сохранил бы вторую подмену `def` рядом с `Core.DefAnnotation`, и две подмены разошлись бы
+по краям. Миграция — `Kernel.def`, описана в CHANGELOG.
+
+Снимается: если появится требование переходного периода — тогда deprecated-делегат на один выпуск.

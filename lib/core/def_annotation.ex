@@ -20,10 +20,11 @@ defmodule Core.DefAnnotation do
 
   `use` владельца исключает `Kernel.def/1,2` из импорта и импортирует `def/1,2` движка.
   Атрибут владельца ставится над `def`: `declare/1` вызывается один раз на функцию (имя и
-  арность), `wrap/3` — на каждую клаузу с её state. `declare/1` видит `@doc` функции, а голова
-  без тела с умолчаниями объявляет аннотацию на полной арности. Порядок вложенности обёрток —
-  порядок `use`: первый `use` — внешний слой. Голова, паттерны, guards и домен функции остаются
-  авторскими.
+  арность), `wrap/3` — на каждую клаузу с её state. Значение атрибута — любой терм, включая
+  `nil`; отсутствие атрибута — отдельное состояние, и `nil` аннотацию не снимает. `declare/1`
+  видит `@doc` функции, а голова без тела с умолчаниями объявляет аннотацию на полной арности.
+  Порядок вложенности обёрток — порядок `use`: первый `use` — внешний слой. Голова, паттерны,
+  guards и домен функции остаются авторскими.
 
   `{:error, reason}` владельца поднимается как `CompileError`
   `<label>: <name>/<arity>: <reason>`; исключение в reason рендерится `Exception.message/1`.
@@ -51,6 +52,7 @@ defmodule Core.DefAnnotation do
   @label "DefAnnotation"
   @annotations :core_def_annotations
   @state :core_def_annotation_state
+  @unset :"$core_def_annotation_unset"
   @required_keys ~w(attribute label)a
   @optional_keys ~w(options)a
 
@@ -123,10 +125,10 @@ defmodule Core.DefAnnotation do
   def __install__(module, owner, {attribute, label, options}) do
     entries = owners(module)
 
-    if Enum.any?(entries, fn {used, _attribute, _label, _options} -> used == owner end),
+    if Enum.any?(entries, fn {used_owner, _attribute, _label, _options} -> used_owner == owner end),
       do: Helper.Opts.reject!("#{label}: #{inspect(owner)}", "повторный use владельца аннотации")
 
-    case Enum.find(entries, fn {_owner, used, _label, _options} -> used == attribute end) do
+    case Enum.find(entries, fn {_owner, used_attribute, _label, _options} -> used_attribute == attribute end) do
       nil ->
         :ok
 
@@ -141,6 +143,7 @@ defmodule Core.DefAnnotation do
     end
 
     Module.register_attribute(module, attribute, [])
+    Module.put_attribute(module, attribute, @unset)
     Module.put_attribute(module, @annotations, {owner, attribute, label, options})
     :ok
   end
@@ -201,7 +204,9 @@ defmodule Core.DefAnnotation do
   Подмена `Kernel.def/2`: тело клаузы раскрывается движком вместе с аннотациями над функцией.
 
   Голова не меняется: паттерны, guards, домен и кадр стека — авторские. Неявный `try` клаузы
-  остаётся внутри обёртки. В модуле без движка и для тела без `do:` — `Kernel.def/2` как есть.
+  остаётся внутри обёртки. В модуле без движка — `Kernel.def/2` как есть; в модуле с движком тело
+  без `do:` — тоже `Kernel.def/2` как есть, если над головой нет аннотации, иначе `CompileError`
+  «раскрыт мимо движка».
   """
   # credo:disable-for-next-line Credo.Check.Readability.Specs
   defmacro def(call, expr) do
@@ -271,6 +276,8 @@ defmodule Core.DefAnnotation do
   end
 
   @doc false
+  @spec __body__(Macro.t(), Macro.t()) :: Macro.t()
+
   defmacro __body__(call, body) do
     %Macro.Env{module: module, function: {_name, _arity} = fun} = env = __CALLER__
     {body, states} = annotate_body(module, env, call, fun, body)
@@ -284,11 +291,11 @@ defmodule Core.DefAnnotation do
 
   defp annotate_head(module, env, call, {_name, _arity} = fun) do
     Enum.reduce(owners(module), states(module), fn {owner, attribute, label, options}, states ->
-      case Module.get_attribute(module, attribute) do
-        nil ->
+      case attribute_value(module, attribute) do
+        :none ->
           states
 
-        value ->
+        {:ok, value} ->
           check_placement!(module, fun, attribute, label)
           Module.delete_attribute(module, attribute)
           ctx = context(env, call, value, fun, options)
@@ -310,24 +317,24 @@ defmodule Core.DefAnnotation do
   end
 
   defp annotate_clause(module, env, call, fun, {owner, attribute, label, options}, {wrappers, states}) do
-    value = Module.get_attribute(module, attribute)
     key = {owner, fun}
 
-    cond do
-      value != nil ->
+    case attribute_value(module, attribute) do
+      {:ok, value} ->
         check_placement!(module, fun, attribute, label)
         Module.delete_attribute(module, attribute)
         ctx = context(env, call, value, fun, options)
         declared = declare!(owner, ctx, label)
         {[{owner, ctx, declared, label} | wrappers], Map.put(states, key, {value, declared})}
 
-      Map.has_key?(states, key) ->
-        {value, state} = Map.fetch!(states, key)
-        ctx = context(env, call, value, fun, options)
-        {[{owner, ctx, state, label} | wrappers], states}
-
-      true ->
-        {wrappers, states}
+      :none ->
+        if Map.has_key?(states, key) do
+          {value, state} = Map.fetch!(states, key)
+          ctx = context(env, call, value, fun, options)
+          {[{owner, ctx, state, label} | wrappers], states}
+        else
+          {wrappers, states}
+        end
     end
   end
 
@@ -382,7 +389,6 @@ defmodule Core.DefAnnotation do
 
   defp reason_text(reason) when is_binary(reason), do: reason
   defp reason_text(reason) when is_exception(reason), do: Exception.message(reason)
-  defp reason_text(reason), do: inspect(reason)
 
   defp static_fun({:when, _meta, [head | _guards]}), do: static_fun(head)
 
@@ -430,6 +436,8 @@ defmodule Core.DefAnnotation do
   end
 
   @doc false
+  @spec __before_compile__(Macro.Env.t()) :: Macro.t()
+
   defmacro __before_compile__(%Macro.Env{module: module}) do
     case pending(module) do
       nil ->
@@ -444,8 +452,19 @@ defmodule Core.DefAnnotation do
 
   defp pending(module) do
     Enum.find(owners(module), fn {_owner, attribute, _label, _options} ->
-      Module.get_attribute(module, attribute) != nil
+      attribute_value(module, attribute) != :none
     end)
+  end
+
+  defp attribute_value(module, attribute) do
+    if Module.has_attribute?(module, attribute) do
+      case Module.get_attribute(module, attribute) do
+        @unset -> :none
+        value -> {:ok, value}
+      end
+    else
+      :none
+    end
   end
 
   defp misplaced(:def, attribute),
