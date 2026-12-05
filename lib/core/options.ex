@@ -134,8 +134,7 @@ defmodule Core.Options do
 
     with {:ok, var} <- options_var(var),
          :ok <- options_guard(var, Head.guards(ctx.call)),
-         {:ok, checked} <- checked(var, schema, defaults, ctx, body),
-         do: {:ok, checked}
+         do: checked(generated(var), schema, defaults, ctx, body)
   end
 
   # ---
