@@ -183,7 +183,7 @@ defmodule Core.DefAnnotation do
   defmacro def(call) do
     env = __CALLER__
 
-    if engine?(env) and static_fun(call) do
+    if engine?(env) do
       quote do
         Core.DefAnnotation.__head__(
           unquote(Macro.escape(env)),
@@ -205,15 +205,25 @@ defmodule Core.DefAnnotation do
   """
   # credo:disable-for-next-line Credo.Check.Readability.Specs
   defmacro def(call, expr) do
-    if engine?(__CALLER__) and Keyword.keyword?(expr) and Keyword.has_key?(expr, :do) do
-      quote do
-        Kernel.def(
-          unquote(call),
-          do: Core.DefAnnotation.__body__(unquote(call), unquote(clause_body(expr)))
-        )
-      end
-    else
-      quote(do: Kernel.def(unquote(call), unquote(expr)))
+    env = __CALLER__
+
+    cond do
+      not engine?(env) ->
+        quote(do: Kernel.def(unquote(call), unquote(expr)))
+
+      Keyword.keyword?(expr) and Keyword.has_key?(expr, :do) ->
+        quote do
+          Kernel.def(
+            unquote(call),
+            do: Core.DefAnnotation.__body__(unquote(call), unquote(clause_body(expr)))
+          )
+        end
+
+      true ->
+        quote do
+          Core.DefAnnotation.__misplaced_def__(unquote(env.module), unquote(Macro.escape(call)))
+          Kernel.def(unquote(call), unquote(expr))
+        end
     end
   end
 
@@ -238,6 +248,9 @@ defmodule Core.DefAnnotation do
   def __head__(%Macro.Env{module: module} = env, call) do
     case static_fun(call) do
       nil ->
+        if pending(module) != nil,
+          do: reject_dynamic_head!(module)
+
         :ok
 
       {_name, _arity} = fun ->
@@ -245,6 +258,16 @@ defmodule Core.DefAnnotation do
         Module.put_attribute(module, @state, states)
         :ok
     end
+  end
+
+  @doc false
+  @spec __misplaced_def__(module(), Macro.t()) :: :ok
+
+  def __misplaced_def__(module, call) do
+    if pending(module) != nil,
+      do: reject_misplaced_def!(module, call)
+
+    :ok
   end
 
   @doc false
@@ -361,20 +384,46 @@ defmodule Core.DefAnnotation do
   defp reason_text(reason) when is_exception(reason), do: Exception.message(reason)
   defp reason_text(reason), do: inspect(reason)
 
+  defp static_fun({:when, _meta, [head | _guards]}), do: static_fun(head)
+
+  defp static_fun({name, _meta, args}) when is_atom(name) and name != :unquote and is_list(args),
+    do: {name, length(args)}
+
+  defp static_fun({name, _meta, context}) when is_atom(name) and name != :unquote and is_atom(context),
+    do: {name, 0}
+
+  defp static_fun(_call), do: nil
+
+  @spec reject_dynamic_head!(module()) :: no_return()
+
+  defp reject_dynamic_head!(module) do
+    {_owner, attribute, label, _options} = pending(module)
+    Helper.Opts.reject!("#{label}: @#{attribute}", "динамическая голова без тела не поддерживается")
+  end
+
+  @spec reject_misplaced_def!(module(), Macro.t()) :: no_return()
+
+  defp reject_misplaced_def!(module, call) do
+    {_owner, attribute, label, _options} = pending(module)
+
+    case static_fun(call) do
+      {name, arity} -> Helper.Opts.reject!("#{label}: #{name}/#{arity}", misplaced(:def, attribute))
+      nil -> Helper.Opts.reject!("#{label}: @#{attribute}", misplaced(:def, attribute))
+    end
+  end
+
   # ===== отказы объявления =====
 
   @doc false
   @spec __on_definition__(Macro.Env.t(), atom(), atom(), [Macro.t()], [Macro.t()], Macro.t()) :: :ok
 
-  def __on_definition__(%Macro.Env{module: module}, kind, name, args, _guards, body) do
-    if body != nil do
-      case pending(module) do
-        nil ->
-          :ok
+  def __on_definition__(%Macro.Env{module: module}, kind, name, args, _guards, _body) do
+    case pending(module) do
+      nil ->
+        :ok
 
-        {_owner, attribute, label, _options} ->
-          Helper.Opts.reject!("#{label}: #{name}/#{length(args)}", misplaced(kind, attribute))
-      end
+      {_owner, attribute, label, _options} ->
+        Helper.Opts.reject!("#{label}: #{name}/#{length(args)}", misplaced(kind, attribute))
     end
 
     :ok
@@ -391,7 +440,7 @@ defmodule Core.DefAnnotation do
     end
   end
 
-  # ---
+  # ===== общее =====
 
   defp pending(module) do
     Enum.find(owners(module), fn {_owner, attribute, _label, _options} ->
@@ -400,21 +449,9 @@ defmodule Core.DefAnnotation do
   end
 
   defp misplaced(:def, attribute),
-    do: "@#{attribute} стоит над def, раскрытым мимо Core.DefAnnotation (defdelegate, Kernel.def, тело не do:)"
+    do: "@#{attribute} стоит над def, раскрытым мимо движка (defdelegate, Kernel.def, тело не do:)"
 
   defp misplaced(kind, attribute), do: "@#{attribute} стоит над #{kind}: аннотация — только у def"
-
-  # ===== общее =====
-
-  defp static_fun({:when, _meta, [head | _guards]}), do: static_fun(head)
-
-  defp static_fun({name, _meta, args}) when is_atom(name) and name != :unquote and is_list(args),
-    do: {name, length(args)}
-
-  defp static_fun({name, _meta, context}) when is_atom(name) and name != :unquote and is_atom(context),
-    do: {name, 0}
-
-  defp static_fun(_call), do: nil
 
   defp owners(module) do
     case Module.get_attribute(module, @annotations) do

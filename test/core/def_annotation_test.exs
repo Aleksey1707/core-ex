@@ -364,6 +364,133 @@ defmodule Core.DefAnnotationTest do
     end
   end
 
+  describe "отказы объявления" do
+    test "атрибут над defp, defmacro, defmacrop — только у def" do
+      for kind <- ~w(defp defmacro defmacrop) do
+        assert_compile_error(
+          ~r/^Probe: f\/1: @probe стоит над #{kind}: аннотация — только у def$/,
+          """
+          @probe :value
+          #{kind} f(value), do: value
+          """
+        )
+      end
+    end
+
+    test "атрибут над defdelegate — def раскрыт мимо движка" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над def, раскрытым мимо движка \(defdelegate, Kernel\.def, тело не do:\)$/,
+        """
+        @probe :value
+        defdelegate f(value), to: Keyword, as: :keys
+        """
+      )
+    end
+
+    test "атрибут над Kernel.def — def раскрыт мимо движка" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над def, раскрытым мимо движка \(defdelegate, Kernel\.def, тело не do:\)$/,
+        """
+        @probe :value
+        Kernel.def f(value), do: value
+        """
+      )
+    end
+
+    test "атрибут над Kernel.def без тела — def раскрыт мимо движка" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над def, раскрытым мимо движка \(defdelegate, Kernel\.def, тело не do:\)$/,
+        """
+        @probe :value
+        Kernel.def f(value)
+        """
+      )
+    end
+
+    test "атрибут над def без do: — def раскрыт мимо движка" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над def, раскрытым мимо движка \(defdelegate, Kernel\.def, тело не do:\)$/,
+        """
+        @probe :value
+        def f(value), rescue: value
+        """
+      )
+    end
+
+    test "атрибут перед второй клаузой — ставится перед первой клаузой" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe ставится перед первой клаузой функции$/,
+        """
+        def f(:a), do: :a
+        @probe :value
+        def f(:b), do: :b
+        """
+      )
+    end
+
+    test "атрибут между головой без тела и клаузой — ставится перед головой функции" do
+      assert_compile_error(
+        ~r/^Probe: f\/2: @probe ставится перед головой функции$/,
+        """
+        def f(value, opts \\\\ [])
+        @probe :value
+        def f(value, opts), do: {value, opts}
+        """
+      )
+    end
+
+    test "висячий атрибут — за ним нет def" do
+      assert_compile_error(
+        ~r/^Probe: @probe: висячий атрибут: за ним нет def$/,
+        """
+        def f(value), do: value
+        @probe :value
+        """
+      )
+    end
+
+    test "динамическая голова без тела с атрибутом — CompileError" do
+      assert_compile_error(
+        ~r/^Probe: @probe: динамическая голова без тела не поддерживается$/,
+        """
+        name = :dynamic
+        @probe :value
+        def unquote(name)(value)
+        """
+      )
+    end
+
+    test "динамическая голова без тела без атрибута — Kernel.def как есть" do
+      output =
+        ExUnit.CaptureIO.capture_io(:stderr, fn ->
+          assert_raise CompileError, ~r/cannot compile module /, fn ->
+            compile("""
+            name = :dynamic
+            def unquote(name)(value)
+            """)
+          end
+        end)
+
+      assert output =~ "implementation not provided for predefined def dynamic/1"
+    end
+
+    test "повторный use владельца — CompileError" do
+      assert_compile_error(
+        ~r/^Probe: Core\.DefAnnotationTest\.Probe: повторный use владельца аннотации$/,
+        ~s|use Core.DefAnnotationTest.Probe, attribute: :probe, label: "Probe"|
+      )
+    end
+
+    test "атрибут, занятый другим владельцем, — CompileError" do
+      assert_compile_error(
+        ~r/^Probe: @a_tag: атрибут уже занят владельцем Core\.DefAnnotationTest\.ProbeA$/,
+        ~s|use Core.DefAnnotationTest.Probe, attribute: :a_tag, label: "Probe"|,
+        [],
+        "Core.DefAnnotationTest.ProbeA"
+      )
+    end
+  end
+
   describe "install" do
     test "обязательные attribute: и label:" do
       assert_compile_error(
@@ -406,7 +533,7 @@ defmodule Core.DefAnnotationTest do
 
   @probe_opts [attribute: :probe, label: "Probe"]
 
-  defp assert_compile_error(message, body, opts, owner \\ "Core.DefAnnotationTest.Probe") do
+  defp assert_compile_error(message, body, opts \\ @probe_opts, owner \\ "Core.DefAnnotationTest.Probe") do
     assert_raise CompileError, message, fn -> compile_with(owner, body, opts) end
   end
 
