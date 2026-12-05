@@ -12,8 +12,8 @@ defmodule Core.DefAnnotation.Context do
   `install`.
   """
 
-  @enforce_keys [:env, :call, :value, :function, :options]
-  defstruct [:env, :call, :value, :function, :options]
+  @enforce_keys ~w(env call value function options)a
+  defstruct @enforce_keys
 
   @typedoc "Контекст объявления и обёртки одной функции."
   @type t :: %__MODULE__{
