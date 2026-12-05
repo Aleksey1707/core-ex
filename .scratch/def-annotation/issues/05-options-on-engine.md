@@ -49,7 +49,7 @@
 
 ## Comments
 
-Реализовано на `feature/def-annotation` (7966222): `lib/core/options.ex` — владелец движка
+Реализовано на `feature/def-annotation` (870848c): `lib/core/options.ex` — владелец движка
 (`declare/1`, `wrap/3`), `use Core.Options` зовёт `install/3`. `Core.Options.def/1,2` и внутренние
 хуки удалены; `docs/1`, `validate!/3`, `unique!/4` не тронуты. Регрессия —
 `test/core/options_test.exs` (включая `refute {:def, 1} in Core.Options.__info__(:macros)`) и

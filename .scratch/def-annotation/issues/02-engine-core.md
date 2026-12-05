@@ -48,7 +48,7 @@
 
 ## Comments
 
-Реализовано на `feature/def-annotation` (7966222): `lib/core/def_annotation.ex`,
+Реализовано на `feature/def-annotation` (870848c): `lib/core/def_annotation.ex`,
 `lib/core/def_annotation/context.ex`, тесты `test/core/def_annotation_test.exs` (локальные владельцы,
 `Code.compile_string`). CHANGELOG — «Новое», один пункт `Core.DefAnnotation`; `Head` влит в него
 (03). Полный `make` — в 06.

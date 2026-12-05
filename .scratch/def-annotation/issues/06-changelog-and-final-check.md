@@ -26,7 +26,7 @@ Decisions»
 
 ## Comments
 
-Сведено на `feature/def-annotation` (7966222).
+Сведено на `feature/def-annotation` (870848c).
 
 **CHANGELOG, «Не выпущено».** «Новое» — один пункт `Core.DefAnnotation`: `Context` из пяти полей
 (`env`, `call`, `value`, `function`, `options`), `Head` с четырьмя функциями, `declare/1` один раз

@@ -28,7 +28,7 @@
 
 ## Comments
 
-Реализовано на `feature/def-annotation` (7966222): `__on_definition__` / `__before_compile__` и
+Реализовано на `feature/def-annotation` (870848c): `__on_definition__` / `__before_compile__` и
 `__head__` в `lib/core/def_annotation.ex`; отказы закреплены в `test/core/def_annotation_test.exs`
 (разделы «отказы объявления», «отказы владельца»). Общие тексты диагностики — в CHANGELOG,
 «Ломающие изменения контракта». Полный `make` — в 06.

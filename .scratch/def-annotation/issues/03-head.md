@@ -25,6 +25,6 @@ guards, последний аргумент и связываемые патте
 
 ## Comments
 
-Реализовано на `feature/def-annotation` (7966222): `lib/core/def_annotation/head.ex`, тесты
+Реализовано на `feature/def-annotation` (870848c): `lib/core/def_annotation/head.ex`, тесты
 `test/core/def_annotation/head_test.exs`. Пункт CHANGELOG влит в запись `Core.DefAnnotation` (02).
 Полный `make` — в 06.

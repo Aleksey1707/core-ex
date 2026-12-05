@@ -30,6 +30,6 @@ Decisions», «Документация и контракт выпуска»
 
 ## Comments
 
-Закрыт волной `feature/def-annotation` (7966222): ADR-0102 (`docs/adr/0102-def-annotation-engine.md`),
+Закрыт волной `feature/def-annotation` (870848c): ADR-0102 (`docs/adr/0102-def-annotation-engine.md`),
 ссылка из ADR-0086, норма `docs/rules/20-agreements.md` («Аннотация над `def`»). `make rules-check`
 и полный `make` — зелёные (итог проверок — в 06).
