@@ -122,7 +122,7 @@ defmodule Core.Field.MetaTest do
           meta: [prim: Core.StructFixture.Name]
         )
 
-      assert Meta.inspect_hidden(Map.values(declared), %{}) == [:holder, :secret]
+      assert Enum.sort(Meta.inspect_hidden(Map.values(declared), %{})) == [:holder, :secret]
     end
 
     test "write_reject? и plan — обработчики ничего не добавляют" do

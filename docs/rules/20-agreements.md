@@ -1003,8 +1003,9 @@ def owner_id(raw), do: Result.map_error(Owner.ID.new(raw), &to_string/1)
 Отказ вызова — `ArgumentError` `"<Mod.fun/n>: <сообщение NimbleOptions>"` до входа в тело. Почему
 подмена `def`, а не обёртка, — ADR-0086 (`docs/adr/0086-function-opts-schema.md`).
 
-Проверяется: `CompileError` сборки (`Core.Options`) — ключ без `doc:`, атрибут над `defp` /
-`defmacro`, висячий атрибут, атрибут между головой без тела и первой клаузой, паттерн или guard
+Проверяется: `CompileError` сборки. `Core.DefAnnotation` — размещение атрибута: над `defp` /
+`defmacro` / `defmacrop` / `defdelegate`, перед второй клаузой, между головой без тела и первой
+клаузой, висячий атрибут. `Core.Options` — ключ без `doc:`, значение вне схемы, паттерн или guard
 кроме `is_list/1` на опциях, видимый `@doc` без вставки `docs/1` её схемы, функция со схемой без
 `@doc` и `@impl` в модуле, у которого `@moduledoc` не `false`; функция
 `lib/`, читающая опции мимо схемы, — `mix credo --strict` (`CredoChecks.OptsSchema`,

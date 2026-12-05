@@ -7,23 +7,29 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Spec:** [Аннотация над `def`: движок `Core.DefAnnotation`](../spec.md) — «Implementation
 Decisions», «Документация и контракт выпуска»
 
-- [ ] ADR-0102: контекст и проблема; три дизайна (минимальный, частый случай, гибкий) с
+- [x] ADR-0102: контекст и проблема; три дизайна (минимальный, частый случай, гибкий) с
       отвергнутыми удобствами; принятый контракт — `Context` из пяти полей (`env`, `call`,
       `value`, `function`, `options`), `declare/1` один раз, `wrap/3` на клаузу, `install/3`,
       `Head` из четырёх функций; порядок `use` (первый — внешний); тайминг `@doc`, голова без
       тела, динамические головы, неявный `try`; формат ошибок `<label>: fun/arity: reason`.
-- [ ] Границы ADR: только compile-time; нет inline MFA-адаптера, `annotations:`-бандла,
+- [x] Границы ADR: только compile-time; нет inline MFA-адаптера, `annotations:`-бандла,
       публичной интроспекции, owner-facing `before_compile`, поля `clause`.
-- [ ] Цена ADR: `def` с аннотацией — не `Kernel.def`; динамическая голова без тела не
+- [x] Цена ADR: `def` с аннотацией — не `Kernel.def`; динамическая голова без тела не
       поддерживается; тексты размещения общие для владельцев; порядок слоёв задаёт `use`.
-- [ ] ADR-0086: ссылка на ADR-0102 как на реализацию подмены `def`; решение о схеме опций не
+- [x] ADR-0086: ссылка на ADR-0102 как на реализацию подмены `def`; решение о схеме опций не
       переписывается.
-- [ ] `docs/rules/20-agreements.md`, подраздел «Аннотация над `def`»: атрибут только над `def`;
+- [x] `docs/rules/20-agreements.md`, подраздел «Аннотация над `def`»: атрибут только над `def`;
       `declare` один раз на функцию; `wrap` на каждую клаузу; ошибки владельца — `Core.Result`;
       порядок слоёв — порядок `use`; обход головы — `Core.DefAnnotation.Head`.
-- [ ] `make rules-check` и `make` зелёные.
+- [x] `make rules-check` и `make` зелёные.
+
+## Comments
+
+Закрыт волной `feature/def-annotation` (7966222): ADR-0102 (`docs/adr/0102-def-annotation-engine.md`),
+ссылка из ADR-0086, норма `docs/rules/20-agreements.md` («Аннотация над `def`»). `make rules-check`
+и полный `make` — зелёные (итог проверок — в 06).
