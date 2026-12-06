@@ -7,8 +7,8 @@
 # Режим библиотеки проверяет два яруса разом: `docs/rules` по стандарту `docs/rules/00-index.md`
 # и ярус потребителя `docs/rules/app` по стандарту `docs/rules/app/00-index.md` — та же форма,
 # своя карта, скиллов нет, путей модулей с корнем конкретного приложения быть не должно. Плюс
-# нейтральность доставки: вход — `AGENTS.md`, скиллы — `.agents/skills`, `.claude/skills` — только
-# симлинк на канон, файлов инструкций конкретного инструмента нет (ADR-0106). Режим потребителя
+# нейтральность доставки: вход — `AGENTS.md`, скиллы — `.agents/skills`, файлов инструкций
+# конкретного инструмента нет (ADR-0106). Режим потребителя
 # проверяет локальный свод `docs/rules`: его форму, индекс, карты и то, что ссылки на оба
 # приехавших яруса разрешаются, а скиллы ведут на все файлы темы — и у тем ярусов, которых
 # в локальном своде нет. Агентские файлы потребителя — его собственные, нейтральность там
@@ -28,7 +28,6 @@ defmodule RulesLint do
   @dep_dir "deps/core/docs/rules"
   @dep_app_dir "deps/core/docs/rules/app"
   @skills_dir ".agents/skills"
-  @shim ".claude/skills"
   @entry "AGENTS.md"
   # Файлы инструкций конкретного инструмента: вход один — `AGENTS.md` (ADR-0106).
   @forbidden ~w(
@@ -615,10 +614,10 @@ defmodule RulesLint do
   # ===== нейтральная доставка =====
 
   # Вход один — `AGENTS.md`, скиллы — `.agents/skills`; файлы инструкций конкретного инструмента
-  # запрещены, `.claude/skills` допустим только симлинком на канон (ADR-0106). Проверка — только
-  # в библиотеке: у потребителя агентские файлы свои, их состав свод не нормирует.
+  # запрещены (ADR-0106). Проверка — только в библиотеке: у потребителя агентские файлы свои,
+  # их состав свод не нормирует.
   defp check_delivery do
-    forbidden_files() ++ check_skills_dir() ++ check_shim()
+    forbidden_files() ++ check_skills_dir()
   end
 
   # `lstat` видит и битый симлинк: имя занято, значит вход существует.
@@ -644,27 +643,6 @@ defmodule RulesLint do
       []
     else
       [err(@skills_dir, 1, "нет каталога скиллов — канон доставки (ADR-0106)")]
-    end
-  end
-
-  # Симлинк сравнивается по разрешённому пути: `../.agents/skills` и `.agents/skills` — один
-  # каталог. Реальный каталог на этом месте — второй источник скиллов, а не шим.
-  defp check_shim do
-    case File.lstat(@shim) do
-      {:ok, %File.Stat{type: :symlink}} -> check_shim_target()
-      {:ok, _} -> [err(@shim, 1, "должен быть симлинком на `#{@skills_dir}`, а не каталогом")]
-      {:error, _} -> [err(@shim, 1, "нет симлинка на `#{@skills_dir}`")]
-    end
-  end
-
-  defp check_shim_target do
-    target = File.read_link!(@shim)
-    resolved = Path.expand(target, Path.dirname(@shim))
-
-    if resolved == Path.expand(@skills_dir) do
-      []
-    else
-      [err(@shim, 1, "симлинк ведёт на `#{target}`, ожидается `#{@skills_dir}`")]
     end
   end
 

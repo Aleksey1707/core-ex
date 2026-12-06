@@ -707,5 +707,4 @@ make infra-down
 Свод правил, которым следует код библиотеки, — в `docs/rules/`: карта свода и стандарт его
 оформления — `docs/rules/00-index.md`, осознанные отступления — `docs/rules/DEBT.md`,
 проверка формы — `make rules-check`. Для агентов своды подключаются скиллами
-`.agents/skills/*/SKILL.md`, точка входа — `AGENTS.md`; `.claude/skills` — только симлинк-шим
-на канон для инструментов, которые ищут этот путь.
+`.agents/skills/*/SKILL.md`, точка входа — `AGENTS.md`.

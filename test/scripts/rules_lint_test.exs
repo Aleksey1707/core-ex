@@ -193,34 +193,6 @@ defmodule RulesLintTest do
       assert out =~ ".cursor/rules/style.mdc:1: вендор-специфичный файл"
     end
 
-    test "реальный каталог `.claude/skills` вместо симлинка — нарушение", %{tmp_dir: dir} do
-      library(dir)
-      shim = Path.join(dir, ".claude/skills")
-      File.rm!(shim)
-      File.mkdir_p!(shim)
-
-      assert {out, 1} = lint_library(dir)
-      assert out =~ ".claude/skills:1: должен быть симлинком на `.agents/skills`"
-    end
-
-    test "нет `.claude/skills` — нарушение", %{tmp_dir: dir} do
-      library(dir)
-      File.rm!(Path.join(dir, ".claude/skills"))
-
-      assert {out, 1} = lint_library(dir)
-      assert out =~ ".claude/skills:1: нет симлинка на `.agents/skills`"
-    end
-
-    test "симлинк `.claude/skills` ведёт не туда — нарушение", %{tmp_dir: dir} do
-      library(dir)
-      shim = Path.join(dir, ".claude/skills")
-      File.rm!(shim)
-      File.ln_s!("../docs", shim)
-
-      assert {out, 1} = lint_library(dir)
-      assert out =~ ".claude/skills:1: симлинк ведёт на `../docs`"
-    end
-
     test "нет канона `.agents/skills` — нарушение", %{tmp_dir: dir} do
       library(dir)
       File.rm_rf!(Path.join(dir, ".agents"))
@@ -239,7 +211,6 @@ defmodule RulesLintTest do
 
       {out, _code} = lint(dir)
       refute out =~ "вендор-специфичный файл"
-      refute out =~ ".claude/skills"
       refute out =~ ".agents/skills:1"
     end
   end
@@ -250,8 +221,6 @@ defmodule RulesLintTest do
       File.cp_r!(Path.join(@root, path), Path.join(dir, path))
     end
 
-    File.mkdir_p!(Path.join(dir, ".claude"))
-    File.ln_s!("../.agents/skills", Path.join(dir, ".claude/skills"))
     File.ln_s!(Path.join(@root, "test"), Path.join(dir, "test"))
   end
 
