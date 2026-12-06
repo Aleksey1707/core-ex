@@ -304,7 +304,7 @@ Version-аргумент: `%Version{} | :current`.
 
 ## Generic `use Core.Repo.Pg`
 
-Для агрегатов **без событий**, read-репо и role-reads. State-stored агрегат с событиями —
+Для агрегатов **без событий**, read-репо и репозиториев актора. State-stored агрегат с событиями —
 `Repo.Pg.StateStored` (см. ниже), он же пробрасывает все перечисленные опции внутрь.
 
 ```elixir
@@ -326,7 +326,7 @@ use Repo.Pg,
 ```
 
 `errors:` — модуль через родителя агрегата (`<Aggregate>.Errors`), не leaf-alias `Errors`.
-Role `*.Repo.Pg` MUST NOT дублировать тексты ошибок.
+Репозиторий актора `*.Repo.Pg` MUST NOT дублировать тексты ошибок.
 
 Макрос кладёт в модуль атрибут `@pg` — `%Core.Repo.Pg.Config{}`, единственную форму конфигурации
 для обоих write-builder'ов и кастомных методов (`Repo.Pg.get_by(@pg, …)`,
@@ -451,8 +451,8 @@ Read-репозиторий над таблицей (исключение — re
 |---|---|---|---|
 | `to_entity/1` | DB row → domain | `Result.t(entity)` | руками |
 | `to_entity!/1` | DB row → domain | `entity`; ошибка → `raise Exc` | `use Repo.Pg.Schema` |
-| `to_model/1` (или `/2` для children) | domain → map | `Result.t(map())` | руками |
-| `to_model!/1` (или `/2`) | domain → map | `map()`; ошибка → `raise Exc` | `use Repo.Pg.Schema` |
+| `to_model/1` (у дочерних схем — `to_models/1`) | domain → map | `Result.t(map())` | руками |
+| `to_model!/1` | domain → map | `map()`; ошибка → `raise Exc` | `use Repo.Pg.Schema` |
 | `dump_id/1` | domain ID → binary_id string | `InCodec.dump(id)` | `use Repo.Pg.Schema` |
 | `changeset/2` | schema + attrs | `Ecto.Changeset.t()` | руками |
 
@@ -773,7 +773,7 @@ defmodule MyApp.Domain.<BC>.Account.<Actor>.Repo.Pg do
 end
 
 # хорошо — один репозиторий агрегата; роль проверяет usecase, владение — decide по by команды
-Es.Transact.run(fn ->
+Core.Es.Transact.run(fn ->
   with {:ok, {events, _account}} <-
          @repo.get_decision(id, version, context, &Account.execute(&1, command)),
        do: @repo.append(events, context)
@@ -797,7 +797,7 @@ defp blank({:error, %Error{code: :version_mismatch, detail: %{actual: nil}}}, id
 end)
 
 # хорошо — решение на незаведённом агрегате: отказ — ошибка decide, принятие — :version_mismatch
-Es.Transact.run(fn ->
+Core.Es.Transact.run(fn ->
   with {:ok, {events, _account}} <-
          @repo.get_decision(id, version, context, &Account.execute(&1, command)),
        do: @repo.append(events, context)
@@ -902,10 +902,11 @@ use Core.Es.Aggregate.Repo.Pg,
 - Модуль ключа называет агрегат одной опцией `aggregate:`: кодек событий и Prim идентификатора
   в `find/2` сборка берёт у агрегата. В `key_reservations:` репозитория MUST стоять ключи его
   агрегата.
-- `append` пишет события → резервы → outbox одной транзакцией: конкурентная команда того же потока
-  получает `:version_mismatch`, до резервов не доходя. События и резервы идут на `dao` команды
-  (`repo:` репозитория), а outbox — через `Core.Config.outbox_repo/0`: отдельная настройка, из
-  `repo:` не следует.
+- `append` пишет события и резервы одной транзакцией на `dao` команды (`repo:` репозитория):
+  конкурентная команда того же потока получает `:version_mismatch`, до резервов не доходя.
+  Outbox пишется на своём репозитории `Core.Config.outbox_repo/0` — отдельная настройка, из
+  `repo:` не следует; при подменённом outbox-репозитории у outbox своя транзакция. Атомарность
+  событий и резервов обязательна в любом случае.
 - На каждое событие пачки в её порядке: `{:reserve, value}` занимает `to_key(value)` за агрегатом
   события и снимает его прежний ключ в области, ключ, уже занятый этим агрегатом, — успех;
   `:release` снимает ключ агрегата; `:keep` — без запросов. У агрегата в области один ключ.
@@ -1024,7 +1025,7 @@ Transact.run(DAO, fn ->
 end)
 
 # хорошо — повтор по источнику отказа
-Es.Transact.run(fn ->
+Core.Es.Transact.run(fn ->
   with {:ok, {events, _account}} <- @repo.get_decision(id, version, context, decide),
        :ok <- @repo.append(events, context),
        do: Notifications.enqueue(events, context)
@@ -1177,7 +1178,7 @@ Transact.run(DAO, fn ->
 end)
 
 # хорошо — команда на два агрегата: usecase → repo одной транзакцией
-Es.Transact.run(fn ->
+Core.Es.Transact.run(fn ->
   pairs = [{from, :current}, {to, :current}]
 
   with {:ok, [source, target]} <- @repo.get_many(pairs, context),
@@ -1271,7 +1272,7 @@ MUST NOT: «история» — имя экрана у потребителя (
   `Core.Es.Store.read_stream/5` (`@doc false`) звать из usecase MUST NOT: кодек и ID в ней —
   параметры, сборка их не сверяет, и ID другого агрегата молча даёт пустую страницу.
 - `page_stream` доступ не проверяет и `:not_found` не отдаёт: пустой поток — страница с
-  `count: 0`. Читающий usecase MUST до чтения проверить права по `Context`, а существование
+  `total: 0`. Читающий usecase MUST до чтения проверить права по `Context`, а существование
   агрегата — авторитетным для этого агрегата источником
   (`deps/core/docs/rules/app/13-repos.md`, «Страница потока»).
 - Элемент страницы — `Es.Event`, а не View (отступление от «Read (`<Aggregate>.ReadRepo`)»): Prim
@@ -1461,7 +1462,8 @@ elixir deps/core/scripts/boundary_lint.exs --consumer lib test
 
 ## Связанные правила
 
-- Архитектура / usecases — `10-architecture.md`
+- Архитектура — `10-architecture.md`; usecases приложения —
+  `deps/core/docs/rules/app/10-architecture.md`
 - Ошибки — `12-errors.md`
 - События и outbox flush — `14-events-outbox.md`
 - Кеш ReadRepo — `deps/core/docs/rules/app/16-caching.md`

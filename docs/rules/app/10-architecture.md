@@ -13,13 +13,14 @@
 ## Top-level namespaces
 
 Потребитель — один Mix-проект с одним `otp_app` и одним `DAO`; umbrella не поддерживается.
-`otp_app:` списком у `TagsCase` — частный случай ратчета, а не заявка на поддержку.
+`otp_app:` списком у `Core.Es.Event.TagsCase` — частный случай ратчета, а не заявка на
+поддержку.
 
 | Namespace | Path | Назначение |
 |---|---|---|
 | `Core` | зависимость `:core` | shared-фундамент: `Prim`, `Enum`, `Codec`, `View`, `Context`, `Error`, `Es`, `Repo`, `Outbox`, `Mq`, `PubSub`, `Web`, `Helper` |
 | `MyAppApp` | `lib/my_app_app.ex`, `lib/my_app_app/` | композиционный корень — одна граница: список контекстов, дерево процессов, очередь, метрики, настройка трассировки (сэмплер `MyAppApp.Otel.Sampler`), задачи релиза и mix-таски (см. «Корень и сток») |
-| `MyApp.Codec` | `lib/my_app/codec.ex`, `lib/my_app/codec/` | граница кодека: Prim-профили `Prim.{Internal,External}`, entity-фасады `{Internal,External}`, реестр плагинов (см. «Boundary») |
+| `MyApp.Codec` | `lib/my_app/codec.ex`, `lib/my_app/codec/` | граница кодека: Prim-профили `MyApp.Codec.Prim.{Internal,External}`, entity-фасады `MyApp.Codec.{Internal,External}`, реестр плагинов (см. «Boundary») |
 | `MyApp.Domain.<BC>` | `lib/my_app/domain/<bc>.ex`, `lib/my_app/domain/<bc>/` | bounded context — граница верхнего уровня: оглавление — корень границы, каталоги агрегатов и уровня контекста (см. «Раскладка», «Boundary») |
 | `MyApp.Infra` | `lib/my_app/infra.ex`, `lib/my_app/infra/` | граница-сток без зависимостей на домен: `DAO`, `StreamID`, Ecto-типы схем (`MyApp.Infra.Types.<Type>`) (см. «Корень и сток») |
 | `MyApp.Authz` | `lib/my_app/authz.ex`, `lib/my_app/authz/` | порт проверки доступа: behaviour, макрос декларации, каталог ошибок отказа, заглушка (см. «Проверка доступа») |
@@ -359,7 +360,7 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Repo do
 
 ## Обязательства перед библиотекой
 
-Всё, что библиотека знает о приложении, лежит под её собственным ключом `config :core`. Ключи,
+Всё, что библиотека требует от приложения, лежит под её собственным ключом `config :core`. Ключи,
 их обязательность и дефолты — `deps/core/docs/rules/10-architecture.md`, «Контракт конфигурации».
 
 - `MyApp.Infra.DAO` MUST объявляться через `use Core.DAO`, а не `use Ecto.Repo`: иначе after-commit

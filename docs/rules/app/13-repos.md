@@ -184,7 +184,7 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Event do
   defmodule Opened do
     defmodule Payload do ... end
 
-    use Es.Event,
+    use Core.Es.Event,
       family: MyApp.Domain.<BC>.<Aggregate>.Event,
       payload: Payload
   end
@@ -198,7 +198,7 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Event.Opened do
 
   defmodule Payload do ... end
 
-  use Es.Event,
+  use Core.Es.Event,
     family: <Aggregate>.Event,
     payload: Payload
 end
@@ -317,7 +317,7 @@ def insert(%<Aggregate>{} = agg, %Context{} = context, opts \\ []),
 MyApp.Transact.run(version, fn -> ... end)
 
 # хорошо — вручную
-Es.Transact.run(fn -> ... end)
+Core.Es.Transact.run(fn -> ... end)
 
 # хорошо — аннотацией над usecase-функцией: та же транзакция и повтор
 defmodule MyApp.Domain.<BC>.<Aggregate>.Take do
@@ -560,8 +560,9 @@ end
 (`deps/core/docs/rules/22-projections.md`). Раскладка в приложении:
 
 - проекция MUST быть одна на read-модель — `<ReadModel>.Projection` в её каталоге («Read-модель»),
-  `name:` SHOULD называть read-модель. Одна проекция на контекст MUST NOT: подъём её `version:`
-  пересобирал бы таблицы всех read-моделей контекста. На время перехода на новую проекцию
+  `name:` — `deps/core/docs/rules/22-projections.md`, «Объявление». Одна проекция на контекст
+  MUST NOT: подъём её `version:` пересобирал бы таблицы всех read-моделей контекста. На время
+  перехода на новую проекцию
   (`deps/core/docs/rules/22-projections.md`, «Новая проекция») вторая проекция лежит в том же
   каталоге;
 - проекция MUST писать свои таблицы сама — приватной функцией на событие под клаузой `project/1`.
@@ -665,8 +666,7 @@ end
   чью реализацию держит зависящая от него граница: его ключ читается в рантайме
   (`10-architecture.md`, «Проверка доступа»).
 
-Проверяется: `make boundary-check`
-(`elixir deps/core/scripts/boundary_lint.exs --consumer lib test`).
+Проверяется: `elixir deps/core/scripts/boundary_lint.exs --consumer lib test`.
 
 ## Наименование
 

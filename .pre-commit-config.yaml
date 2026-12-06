@@ -12,9 +12,10 @@ repos:
       - id: check-executables-have-shebangs
       - id: check-symlinks
 
-  # Порядок как у `make` (Makefile default):
-  #   boundary-check → rules-check → layout-check → spec-check → format-check → compile →
-  #   compile-no-optional → consumer-check → deps-clean → xref → dialyzer → test → credo → audit
+  # Порядок как у `make` (Makefile default), затем `changelog-lint` после `rules-check`:
+  #   boundary-check → rules-check → changelog-lint → layout-check → spec-check → format-check →
+  #   compile → compile-no-optional → consumer-check → deps-clean → xref → dialyzer → test →
+  #   credo → audit
   - repo: local
     hooks:
       - id: boundary-lint
@@ -30,6 +31,14 @@ repos:
         language: system
         require_serial: true
         pass_filenames: false
+
+      - id: changelog-lint
+        name: "Changelog: правка app-яруса отмечена в CHANGELOG.md"
+        entry: elixir scripts/changelog_lint.exs
+        language: system
+        require_serial: true
+        pass_filenames: false
+        files: ^docs/rules/app/
 
       - id: layout-lint
         name: "Layout: разделители внутри модуля"

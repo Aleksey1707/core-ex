@@ -166,7 +166,7 @@ config :core,
 
 | Ключ | Тип | Назначение |
 |---|---|---|
-| `otp_app` | `atom()` | приложение, в app-env которого потребитель держит свои DI-ключи «behaviour → реализация». Читается `Core.Config.repo!/1` на компиляции call site, поэтому задаётся в `config.exs`, а не в `runtime.exs`. Единственное место, где Core обращается к конфигурации не под `:core` |
+| `otp_app` | `atom()` | приложение, в app-env которого потребитель держит свои DI-ключи «behaviour → реализация». Читается `Core.Config.repo!/1` на компиляции call site, поэтому задаётся в `config.exs`, а не в `runtime.exs`. Второе чтение не под `:core` — `Core.Config.ecto_repos/0`: `:ecto_repos` приложения на каждой пробе readiness, чтобы `Core.Web.HealthPlug` видел тот же список репозиториев |
 | `dao` | `module()` | `Ecto.Repo` приложения |
 | `codec` | `module()` | entity-фасад Codec для внутреннего wire (БД / outbox) |
 
@@ -707,4 +707,5 @@ make infra-down
 Свод правил, которым следует код библиотеки, — в `docs/rules/`: карта свода и стандарт его
 оформления — `docs/rules/00-index.md`, осознанные отступления — `docs/rules/DEBT.md`,
 проверка формы — `make rules-check`. Для агентов своды подключаются скиллами
-`.claude/skills/*/SKILL.md`, точка входа — `AGENTS.md` (`CLAUDE.md` — симлинк на него).
+`.agents/skills/*/SKILL.md`, точка входа — `AGENTS.md`; `.claude/skills` — только симлинк-шим
+на канон для инструментов, которые ищут этот путь.

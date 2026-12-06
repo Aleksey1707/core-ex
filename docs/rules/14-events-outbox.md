@@ -8,22 +8,24 @@
 
 ## Domain events
 
-Событие агрегата: `use Es.Event` (см. `11-domain.md`) + вложенный `Payload` (или `nil`).
+Событие агрегата: `use Core.Es.Event` (см. `11-domain.md`) + вложенный `Payload` (или `nil`).
 
 Dump/load события — только через фасад (`11-domain.md`, «Dump/load только через фасад»).
 Неизвестный тег → `:unknown_event_type` (`ns: :es`): ошибку строит кодек агрегата, clause с этим
-кодом в каталоге `<Aggregate>.Errors` MUST NOT. Момент постановки в outbox:
-`Outbox.CreatedAt.now()` (usec); `event.at` — только в конверте (`"at"`), не в
-`Record.created_at`.
+кодом в каталоге `<Aggregate>.Errors` MUST NOT. `Record.created_at` — `Outbox.CreatedAt` (usec)
+из `DateTime.utc_now()`; `event.at` — только в конверте (`"at"`), не в `Record.created_at`.
 
 Правила:
 
 - Агрегат при мутациях **копит** `events` в struct; сам не пишет в event store и outbox.
-- Flush — задача Repo, **в одной DB-транзакции** со state.
-- Flush руками не пишется: его генерирует `use Core.Repo.Pg.StateStored` по опциям `event_codec:`
-  и `outbox:` (см. `13-repos.md`). Порядок внутри транзакции:
-  `Core.Es.Operation.stamp` → `Outbox.from_events` → `Core.Es.Store.append` → шифрование
-  ПДн-значений записей → `Outbox.Repo.append`, затем `events` очищаются.
+- Flush — задача Repo: события и резервы ключей пишутся одной DB-транзакцией с записью агрегата
+  на `dao` команды; outbox — на своём репозитории `Core.Config.outbox_repo/0`, при подменённом
+  outbox-репозитории — своей транзакцией. Атомарность событий и резервов обязательна.
+- Flush руками не пишется: его генерирует `use Core.Repo.Pg.StateStored` (state-stored, опции
+  `event_codec:` и `outbox:`) или `use Core.Es.Aggregate.Repo.Pg` (event-sourced, опция
+  `outbox:`; см. `13-repos.md`). Порядок шагов:
+  `Core.Es.Operation.stamp` → `Outbox.from_events` → `Core.Es.Store.append` → резервы ключей
+  (только event-sourced) → шифрование ПДн-значений записей → `Outbox.Repo.append`.
 - Кодек событий агрегата — `use Core.Es.Event.Codec` (`family:` + `type:` + `tags:`, необязательный
   `upcasts:`; колбэк — только `upcast/2`); конверт, выбор типа по тегу, клаузы нагрузки и сборку
   события генерирует билдер, наружу кодек виден только через фасад. Формат нагрузки задаёт её
@@ -89,20 +91,21 @@ state-stored агрегата целиком — тем же `Core.Es.Transact.r
 
 ## Aggregate → Outbox.Record
 
-Модуль `<Aggregate>.Outbox` целиком генерируется — руками только `@moduledoc` и две опции:
+Модуль `<Aggregate>.Outbox` целиком генерируется — руками только `@moduledoc` и опции:
 
 ```elixir
-use Es.Outbox,
+use Core.Es.Outbox,
   topic: "<topic>",
   family: Agg.Event
 ```
 
 `topic` валидируется `Outbox.Topic` на этапе компиляции: опечатка — `CompileError`, а не ошибка
 в рантайме на каждом событии. `family:` — семейство событий агрегата, то же, что у кодека; так же
-объявляют `Outbox` event-sourced и state-stored агрегат.
+объявляют `Outbox` event-sourced и state-stored агрегат. Необязательный `codec:` — фасад Codec
+(по умолчанию `Core.Config.codec()`).
 
 Проверяется: `CompileError` в `use` write-репозитория (`Repo.Pg.StateStored`,
-`Es.Aggregate.Repo.Pg`) — `family:` `Outbox` не равно семейству кодека `event_codec:`.
+`Es.Aggregate.Repo.Pg`) — `family:` `Outbox` не равно семейству кодека агрегата.
 
 Агрегат, чьи события наружу не публикуются, модуля `<Aggregate>.Outbox` не заводит: его
 write-репозиторий объявляет `outbox: :none` (`13-repos.md`).
@@ -168,7 +171,8 @@ MUST NOT: переименованный ключ обнаружится не т
 ## Совместимость событий
 
 Строки в event store живут вечно и читаются текущим кодом. Единственный источник wire-имён —
-`@tag_by_mod` в `<Aggregate>.Event.Codec`; формат payload задаёт спека нагрузки или плагин её типа.
+`tags:` кодека событий агрегата (`@tag_by_mod` в примерах); формат payload задаёт спека нагрузки
+или плагин её типа.
 Оттуда же его берут запись outbox и её заголовки (`Core.Es.Event.Codec.to_fields/1`).
 Любое несовместимое изменение обнаружится не в тесте, а на проде — при чтении истории.
 
@@ -220,7 +224,7 @@ use Core.Prim.String,
 @tag_by_mod %{Event.Registered => "delivery.registered.v2"}
 @upcasts %{"delivery.registered" => "delivery.registered.v2"}
 
-use Es.Event.Codec,
+use Core.Es.Event.Codec,
   family: Event,
   type: "delivery",
   tags: @tag_by_mod,
@@ -345,8 +349,9 @@ File.write!("#{dir}/destroyed/account.holder_set.json", Jason.encode!(destroyed,
   (depth / rollback-safe).
 
 `retry` и `failed` в исходе цикла считаются по **записям пачки**, а не по повторам доставки:
-при fail-stop в `:new` возвращается и сбойная запись, и весь хвост после неё. Читать как
-«не опубликовано в этом цикле». Те же измерения уходят в метрику (README, «Имена метрик»).
+при fail-stop сбойная запись встаёт в `:new` или `:failed` по `max_attempts`, а хвост после
+неё — в `:new`. Читать как «не опубликовано в этом цикле». Те же измерения уходят в метрику
+(README, «Имена метрик»).
 
 `Delivery.publish_many/2` MUST возвращать индекс **внутри** пачки; индекс за границей поллер
 трактует как провал с нулевого и пишет `error` с `index=` и `size=`. Досчитать такую пачку
@@ -360,7 +365,7 @@ ADR-0002.
 
 ### Порядок доставки
 
-- Один Poller + один `Stream.Writer`; concurrency > 1 запрещён (порядок в stream).
+- Один Poller на топик-группу + один writer; concurrency > 1 запрещён (порядок публикации).
 - Порядок publish = `order_by: [created_at, id]` при `fetch_and_reserve`.
 - Ошибка на index `i` в батче — fail-stop: `0..i-1` published, `i` failure/retry, `i+1..` →
   `Record.requeue` (`:new`, без инкремента attempts, токен аренды сохраняется).
@@ -441,8 +446,8 @@ nullable-колонка, новый индекс `concurrently`; переиме�
 **Порядок внутри пачки** — `order_by: [created_at, id]`: `created_at` ставится на каждое событие
 отдельно и может совпасть в микросекунде, `id` (UUIDv7 от монотонного в пределах ноды генератора)
 даёт tiebreaker — порядок вставки при условии MUST из «Порядок доставки». Часть ошибок —
-`Error.app` + `raise Exc`. Persist `Record` в Schema — через `Outbox.Codec` / `InCodec.load`/`dump`
-(remap JSON errors string↔atom keys). `append` чанкует `insert_all` (лимит параметров PostgreSQL
+`Error.app` + `raise Exc`. Persist `Record` в Schema — через фасад `Core.Config.codec()`
+(плагин `Core.Outbox.Codec`). `append` чанкует `insert_all` (лимит параметров PostgreSQL
 при больших batch).
 
 ### Единственность поллера

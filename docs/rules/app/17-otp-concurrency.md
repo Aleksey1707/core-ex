@@ -376,14 +376,14 @@ defmodule MyAppApp do
       MyAppIngest
     ]
 
-  def contexts, do: [MyApp.Domain.Billing.Supervision, MyApp.Domain.Orders.Supervision]
+  def contexts, do: [MyApp.Domain.Orders.Supervision, MyApp.Domain.Billing.Supervision]
 end
 ```
 
 ## Тумблер компонента
 
 Компонент, который можно выключить, отдаёт `:ignore` из `start_link/1` и пишет причину на
-`info` — «запущено» / «отключено» / «пропущено: нет зависимости»
+`info` — «запущен» / «отключён» / «пропущен: нет зависимости»
 (`deps/core/docs/rules/17-otp-concurrency.md`, «Дерево процессов»): приложение обязано стартовать
 без него, а молча отсутствующее поддерево не отличить от упавшего.
 
@@ -391,7 +391,7 @@ end
   `projections: []` отдаёт `:ignore` с `info` «пропущен: нет проекций». Недоступная внешняя
   система к нему не относится: подключение идёт в `handle_continue/2` с backoff
   (`deps/core/docs/rules/17-otp-concurrency.md`, «`init/1`»).
-- Тумблер компонента и его значения из env (tunables очереди, проекций, кеша) живут **только** в
+- Тумблер компонента и его значения из env (tunables очереди, проекций) живут **только** в
   `config/runtime.exs`; дублировать их в `config.exs` MUST NOT: у значения появились бы два
   источника, и они разойдутся.
 - Тумблер читается из того же ключа, что и остальная конфигурация компонента, — под `:my_app`.
@@ -509,11 +509,12 @@ config :my_app, MyApp.Domain.<BC>.Account.Process,
 
 ## Очередь outbox
 
-Очередь поднимает только дерево библиотеки `Core.Outbox.Supervisor` — соединение, writer'ы,
-поллеры и cleaner под `rest_for_one`, проверки старта, тумблер `enabled:` и `watch_list/1`
-(`14-events-outbox.md`, «Единственность поллера»; `docs/adr/0045-outbox-ready-tree.md`). Свой
-супервизор очереди — MUST NOT: поллер вне дерева не стартует, а wake после вставки будит только
-поллеры из отметки дерева.
+Очередь поднимает только дерево библиотеки `Core.Outbox.Supervisor`: соединение (если задано) →
+writer (если задан) и поллер каждого элемента `pollers:` → cleaner, дети под `rest_for_one`;
+проверки старта, тумблер `enabled:` и `watch_list/1` (`14-events-outbox.md`,
+«Единственность поллера»; `deps/core/docs/adr/0045-outbox-ready-tree.md`). Свой супервизор
+очереди — MUST NOT: поллер вне дерева не стартует, а wake после вставки будит только поллеры
+из отметки дерева.
 
 - Опции MUST собирать одна функция приложения — `MyAppApp.Application.outbox_opts/0` из
   `config :my_app, Core.Outbox.Supervisor`: её же принимает `Core.Outbox.Supervisor.watch_list/1`.
@@ -600,7 +601,7 @@ children = [{Core.Outbox.Supervisor, outbox_opts()}]
   старт: элемент выключенного компонента дал бы вечный алерт «процесс отсутствует»
   (`deps/core/docs/rules/17-otp-concurrency.md`, «Дерево процессов»). Вычислять тумблер компонента
   второй раз в реестре приложения MUST NOT: у тумблера два места, и они расходятся молча.
-- Имя процесса берётся у его владельца (функция супервизора, `cache/0` фасада), а не
+- Имя процесса берётся у его владельца (функция супервизора или фасада, объявившего процесс), а не
   повторяется литералом в двух местах. `name:` элемента `watch_list/0` — `GenServer.name()`: атом,
   `{:global, _}` или `{:via, _, _}`; процесс под реестром (`Oban` — `Oban.Registry`) ставится под
   наблюдение тем же элементом, имя отдаёт реестр (`Oban.Registry.via/1`).
@@ -653,7 +654,9 @@ end
 - Ошибка недоступной БД MAY прийти как `exit`: цикл MUST его ловить и уходить в backoff, а не
   падать вместе с супервизором.
 - Цикл, который нужно прогнать синхронно (тест, оператор), MUST отдавать `run_once/1` с явным
-  таймаутом; ожидание таймера в тесте MUST NOT.
+  таймаутом; ожидание таймера в тесте MUST NOT. Расчёт следующего тика проверяется таблицей
+  исходов без процесса (`deps/core/docs/rules/17-otp-concurrency.md`, «Backoff у периодических
+  циклов»).
 - Таймаут `GenServer.call` к процессу цикла — `deps/core/docs/rules/17-otp-concurrency.md`,
   «`GenServer.call`».
 

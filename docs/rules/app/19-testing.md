@@ -307,10 +307,10 @@ ExUnit.start()
   `Core.PubSub.MqSubscriberReliable.Supervisor`), и тест (`Core.Outbox.Test.drain/2`, реактор).
   Копия списка в тесте расходится с деревом по составу и опциям обработки, и тест проверяет не
   тех подписчиков, что работают в проде.
-- Дерево очереди `Core.Outbox.Supervisor` в тестовом окружении MUST быть выключено: тумблер
-  `OUTBOX_ENABLED` (`14-events-outbox.md`, «Конфигурация») в `:test` даёт `enabled: false`.
-  Включённый поллер резервирует те же записи, что дублёр, и уводит их мимо подписчиков теста.
-  Дублёр дерево не трогает и без него работает.
+- Дерево очереди `Core.Outbox.Supervisor` в тестовом окружении MUST быть выключено: в `:test`
+  runtime-блок очереди пропускается, а `config/test.exs` задаёт `enabled: false`
+  (`14-events-outbox.md`, «Конфигурация»). Включённый поллер резервирует те же записи, что
+  дублёр, и уводит их мимо подписчиков теста. Дублёр дерево не трогает и без него работает.
 - Приложение с реактором `Core.Outbox.Test.Reactor` MUST задать тестовому repo
   `queue_target: 5_000` в `config/test.exs`. Реактор работает на соединении sandbox теста и ждёт,
   пока тест или его HTTP-запрос держит это соединение. Ожидающего sandbox отбрасывает через
@@ -330,9 +330,8 @@ end
 topics: Enum.map(subscribers(), &[reader: reader(&1), subscriber: &1])
 :ok = Core.Outbox.Test.drain(MyApp.<Component>.subscribers())
 
-# config/runtime.exs — в :test очередь выключена независимо от env
-config :my_app, Core.Outbox.Supervisor,
-  enabled: config_env() != :test and System.get_env("OUTBOX_ENABLED") == "true"
+# config/test.exs — runtime-блок очереди в :test пропущен, дерево выключено
+config :my_app, Core.Outbox.Supervisor, enabled: false
 
 # config/test.exs — реактор дождётся соединения, которое держит тест
 config :my_app, MyApp.Infra.DAO,

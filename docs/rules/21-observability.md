@@ -1,7 +1,8 @@
 # Наблюдаемость
 
 - **Область.** `lib/core/otel.ex`, `lib/core/otel/**`, `lib/core/telemetry.ex`,
-  `lib/core/*/prom_ex.ex`, `lib/core/web/critical_error.ex`, `lib/core/external.ex`.
+  `lib/core/*/prom_ex.ex`, `lib/core/prom_ex/**`, `lib/core/web/critical_error.ex`,
+  `lib/core/external.ex`.
 - **Читать перед.** Новой метрикой, span'ом или атрибутом; правкой `Core.Otel` и словарей semconv;
   переносом контекста трассировки через асинхронный транспорт; алертом на подсистему библиотеки;
   правкой отчёта о критической ошибке; обёрткой вызова внешней системы.
@@ -32,8 +33,8 @@ OTel-метрики библиотека **не** вводит: дублиров
 `opentelemetry_api` — **обычная** зависимость, не optional: без SDK её вызовы no-op
 (`otel_tracer_noop`), экспортёров и сетевых соединений она не тянет, и приём
 `if Code.ensure_loaded?/1` (как у клиентов брокеров, `10-architecture.md`) здесь
-не нужен. SDK (`opentelemetry`, `opentelemetry_exporter`) подключает потребитель;
-у библиотеки он `only: :test`.
+не нужен. SDK (`opentelemetry`) и экспортёр (`opentelemetry_exporter`) подключает потребитель;
+у библиотеки SDK — `only: :test`.
 
 Любая правка `Core.Otel` MUST оставаться no-op без SDK: ветки «если трассировка
 включена» в вызывающем коде запрещены — их роль исполняет сам no-op tracer.
@@ -171,7 +172,7 @@ usecase; ставит его `Core.External.call/4`. Когда адаптер �
 | `timeout` | ответа нет за отведённое время | `:error`, `error.type` = `timeout` |
 | `down` | система недоступна: нет соединения, ответ 5xx | `:error`, `error.type` = `down` |
 | `rejected` | система ответила отказом по существу | не ставится: отказ — исход, а не сбой |
-| `exception` | исключение, `exit` или `throw` в вызове; ставит обёртка и поднимает его заново | `:error`, `error.type` = модуль исключения |
+| `exception` | исключение, `exit` или `throw` в вызове; ставит обёртка и поднимает его заново | `:error`, `error.type` = модуль исключения, у `exit` / `throw` — имя вида |
 
 - Текст исключения в span MUST NOT: адаптер держит в нём запрос, а в запросе — секреты и ПДн
   («Атрибуты»). `record_exception/3` ставит только тип.
@@ -316,9 +317,9 @@ Core.Otel.set_attributes(%{"client.id" => InCodec.dump(client.id)})
 отказа; `test/core/es/event/codec_personal_test.exs` — `inspect/1` нагрузки и маркера, `detail`
 ошибки `load` под ПДн-местом, `Jason.Encoder` маркера;
 `test/core/es/aggregate/process/server_test.exs`, describe «format_status/1», и
-`test/core/es/aggregate/process_test.exs`, тест «raise в decide роняет процесс» — отчёт о падении и
-`:sys.get_status/1` процесса агрегата с ПДн; `test/core/es/personal/events_test.exs`, describe
-«счёт: исключение загрузки» — `:upcast_raised`.
+`test/core/es/aggregate/process_test.exs`, тест «raise в decide — исключение, записи нет,
+следующая команда работает» — отчёт о падении и `:sys.get_status/1` процесса агрегата с ПДн;
+`test/core/es/personal/events_test.exs`, describe «счёт: исключение загрузки» — `:upcast_raised`.
 
 ## Тесты
 
@@ -408,9 +409,10 @@ Core.Otel.set_attributes(%{"client.id" => InCodec.dump(client.id)})
 
 ### Отставание чтения Kafka
 
-Gauge'и `mq_kafka_reader_*` (`Core.Mq.PromEx`, опция `kafka_readers:`) снимает только владелец
-аренды топика (ADR-0033); нода без аренды отдаёт нули по партициям, которые читала, — иначе
-`last_value` держал бы отставание, снятое при потере аренды.
+Gauge'и отставания `mq_kafka_reader_lag_*` (`Core.Mq.PromEx`, опция `kafka_readers:`) снимает
+только владелец аренды топика (ADR-0033); нода без аренды отдаёт нули по партициям, которые
+читала, — иначе `last_value` держал бы отставание, снятое при потере аренды. `lease` отдаёт
+каждая нода с читателем: по нему `MqKafkaReaderNoLease` видит топик без владельца.
 
 - Агрегировать SHOULD через `max` по `(component, topic, partition)`: отставание партиции есть
   только у одной ноды.

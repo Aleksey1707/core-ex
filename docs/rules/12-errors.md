@@ -30,7 +30,7 @@
 | `ns` | атом предметной категории ошибки (обязателен); **не** namespace разрешений приложения |
 | `module` | модуль-источник (кто создал) |
 | `code` | атом кода ошибки |
-| `message` | текст для клиента / логов; **обязателен и непуст для `:domain`** (`nil` / `""` — `CompileError` на литерале, `ArgumentError` при сборке; то же у доменного контейнера `Error.many`), опционален для `:app` (`nil` или `""` → `String.Chars` fallback `"#{ns}/#{code}"`) |
+| `message` | текст для клиента / логов; **обязателен и непуст для `:domain`** (`nil` / `""` — `CompileError` у литерала `Error.domain`, `ArgumentError` у динамических attrs и доменного `Error.many`), опционален для `:app` (`nil` или `""` → `String.Chars` fallback `"#{ns}/#{code}"`) |
 | `detail` | произвольный контекст ошибки (`term()`) — без фиксированной формы; `nil`, map, struct, exception, … |
 | `parent` | опциональная внутренняя ошибка (cause); default `nil` |
 | `errors` | состав множества независимых отказов; default `[]` — см. «Множество ошибок» |
@@ -76,7 +76,7 @@ Error.domain(OtherMod, code: :not_found, ns: :product, message: "…", detail: i
 ### Prim: `sensitive: true`
 
 Что делает опция — скрытие в `inspect/1`, редактирование `Error.detail`, наследование в
-`Prim.Compose` — `11-domain.md`, «Prim (value object)».
+`Prim.Compose` — `11-domain.md`, «Prim (доменный примитив)».
 
 ```elixir
 use Core.Prim.String,
@@ -87,25 +87,8 @@ use Core.Prim.String,
 ```
 
 MUST помечать: пароли (plaintext и хеши), токены и ключи, коды подтверждения, платёжные
-реквизиты. ПДн помечаются `personal: true` («Prim: `personal: true`»).
-
-### Prim: `personal: true`
-
-Значение `personal: true` скрывается в `inspect/1` и `Error.detail` (`{:redacted, n}` /
-`:redacted` по всей cause-цепочке) так же, как у `sensitive: true`, но read-путь (`Core.View`,
-Redump) ему открыт. Флаги независимы; что делает опция — `11-domain.md`, «Prim (value object)»,
-какие значения так помечаются — `23-personal-data.md`, «Разметка».
-
-ПДн MUST помечаться `personal: true`, а не `sensitive: true`: уничтожение ключа субъекта и форма
-`{"$pd": …}` в событиях работают по разметке ПДн-места (`personal: true` у Prim или поля), а
-`sensitive:` закрыл бы значению read-путь. Значение, которое к тому же не показывается клиенту,
-MAY нести оба флага.
-
-Ошибку базового Prim `Core.Codec.load_composite/3` отдаёт вместо ошибки композита, поэтому её
-`detail` редактирует флаг композита, а не базы.
-
-Проверяется: `test/core/prim/personal_test.exs`, `test/core/codec_test.exs`, describe
-«load_composite/3».
+реквизиты. ПДн — не секрет: помечаются `personal: true`; разметка, флаги, read-путь и
+`load_composite/3` — `23-personal-data.md`, «Разметка».
 
 ### Структуры и колонки
 
@@ -148,7 +131,7 @@ MUST NOT класть в `Error.detail` сырой credential — заголов
 | `unwrap/1` | parent или `nil` |
 | `root/1` | самая внутренняя |
 | `chain/1` | `[outer, …, root]` |
-| `has?/2` | есть ли в цепочке узел по keyword (`ns:`, `code:`, `kind:`, `module:`); критерий непустой, иной ключ или не keyword-пара — `ArgumentError` |
+| `has?/2` | есть ли в цепочке узел по keyword (`ns:`, `code:`, `kind:`, `module:`); пустой критерий — `FunctionClauseError`, иной ключ или не keyword-пара — `ArgumentError` |
 | `find/2` | первый узел по предикату |
 | `format_chain/1` | `"outer: …: root"` по `message` (или fallback `ns/code`) — для логов; узел с непустым `errors` печатается вместе с составом — `"outer (e1 | e2): root"`, элемент состава — своей цепочкой причин |
 
@@ -307,7 +290,7 @@ Fallback-контроллер состав сам не собирает: он о
 Проверяется: `CompileError` в `use Core.Repo.Pg`, `use Core.Repo.Pg.StateStored` и
 `use Core.Es.Aggregate.Repo.Pg` — у модуля `errors:` нет `domain/3` или clause обязательного кода.
 
-Каталог в приложении — имя (путь следует из него), `ns/0`, `domain/4`, тексты по умолчанию —
+Сборка проверяет каталог через `domain/3`; форма каталога и тексты по умолчанию —
 `deps/core/docs/rules/app/12-errors.md`, «Каталоги агрегатов».
 
 ## Источники `%Error{}` в проекте
@@ -334,8 +317,9 @@ Fallback-контроллер состав сам не собирает: он о
   код и `behaviour` задаёт write-репозиторий (`Repo.Pg.StateStored`, `Es.Aggregate.Repo.Pg`), а не
   хранилище — см. `13-repos.md`. У `get` / `get_decision` / `refresh` event-sourced
   репозитория, когда `%Version{}` не равна голове потока, detail той же формы, у `get_many` — их
-  список. `source:` — источник отказа (`:storage` у хранилища, `:expected` у сверки): по нему
-  решается повтор команды, и вкладывать в `detail` свой ключ с этим именем MUST NOT.
+  список. `source:` — источник отказа (`:storage` у хранилища, `:expected` у сверки, `:address`
+  у чтения на версии): по нему решается повтор команды, и вкладывать в `detail` свой ключ с этим
+  именем MUST NOT.
 - Чтение событий (`Core.Es.Store`, пакетный шаг загрузки): ПДн-значение, которое хранилище ключей
   не открыло, → `%Error{kind: :domain}` (`ns: :es`, `code: :unreadable_personal_value`,
   `detail: %{event_id, field}`); исключение апкаста или `load` на строке с расшифрованным `$pd` →
@@ -362,9 +346,10 @@ Fallback-контроллер состав сам не собирает: он о
 ### `ns`, которые ставит библиотека
 
 Коды репозиториев (`:not_found`, `:version_mismatch`, …) строит каталог `errors:` приложения —
-у них `ns` каталога. Остальные ошибки библиотека собирает сама:
+у них `ns` каталога. Остальные ошибки библиотека собирает сама. Компонент — тот, из API которого
+ошибка выходит; поле `module` — создатель, он может быть внутренним (`Step`, `Lease`):
 
-| Модуль-источник | `ns` | Kind | Коды |
+| Компонент | `ns` | Kind | Коды |
 |---|---|---|---|
 | `Core.Prim` и обёртки `Core.Prim.*` | `:prim` | `:domain` | код шага валидации |
 | `Core.Enum` | `:enum` | `:domain` | `:invalid_value` |
@@ -386,7 +371,8 @@ Fallback-контроллер состав сам не собирает: он о
 | `Core.Outbox.Delivery.Mq` | `:outbox` | `:app` | `:encode_payload_failed` |
 | `Core.Security.Secret` | `:secret` | `:app` | `:encrypt_failed`, `:decrypt_failed` |
 | `Core.Repo.Pg` | `:repo` | `:app` | `:write_failed` |
-| `Core.Codec.Plugin.Fields` (модуль ошибки — тип плагина по полям или модуль нагрузки события) | `:codec` | `:domain` | `:invalid_value` |
+| `Core.Codec.Plugin.Fields` (модуль ошибки — тип плагина по полям или модуль нагрузки события) | `:codec` | `:domain` | `:invalid_value`, `:sealed_personal_value` |
+| `Core.Codec.Plugin.Variants` (модуль ошибки — семейство или тип варианта) | `:codec` | `:domain` | `:invalid_value`, `:unknown_tag` |
 | `Core.Es.Event.Payload` (модуль ошибки — модуль нагрузки события) | `:codec` | `:domain` | `:invalid_value`, `:sealed_personal_value` |
 | `Core.Es.Event.Codec` (модуль ошибки — кодек агрегата) | `:es` | `:domain` | `:invalid_envelope`, `:unknown_event_type` |
 | `Core.Es.Store` | `:es` | `:domain` | `:unreadable_personal_value` |
@@ -394,6 +380,7 @@ Fallback-контроллер состав сам не собирает: он о
 | `Core.Es.Event.Message` | `:es` | `:domain` | `:invalid_body` |
 | `Core.Es.Events` | `:events` | `:domain` | `:not_found` |
 | `Core.Es.KeyReservation` | `:es` | `:app` | `:reservation_unresolved` |
+| `Core.Es.Personal` (внутренний повтор `destroy_key`) | `:es` | `:app` | `:already_written` |
 | `Core.Es.Aggregate.Process.Execution` (`Server`) | `:es` | `:app` | `:deadline_exceeded` |
 | `Core.Es.Personal.KeyStore` (порт; своя реализация отказывает тем же кодом) | `:key_store` | `:domain` | `:subject_destroyed` |
 | `Core.Es.Personal.KeyStore.Pg` | `:key_store` | `:app` | `:kek_unknown`, `:key_unresolved`, `:unavailable` |
@@ -410,3 +397,5 @@ Fallback-контроллер состав сам не собирает: он о
 - События и outbox — `14-events-outbox.md`
 - Граница HTTP (`ErrorMapper`) — `10-architecture.md`
 - Логирование — `20-agreements.md`
+- Персональные данные — `23-personal-data.md`
+- Отчёт о критической ошибке и наблюдаемость — `21-observability.md`

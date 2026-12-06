@@ -13,7 +13,7 @@
 Запускай `make` для проверки корректности кода, сразу после внесения изменений. При обнаружении
 ошибок сразу их исправь.
 
-Состав пайплайна: в библиотеке — `CLAUDE.md`, «Команды»; у потребителя —
+Состав пайплайна: в библиотеке — `AGENTS.md`, «Команды»; у потребителя —
 `deps/core/docs/rules/app/20-agreements.md`, «Пайплайн проверок».
 
 Физическая строка исходника ≤ 120 символов (Credo `Readability.MaxLineLength`). `mix format`
@@ -51,11 +51,12 @@
 - Compile-time вычисление имени модуля в макросе — допустимо, с `# credo:disable-for-...`
   и комментарием, почему `safe_concat` непригоден.
 
-Проверяется `Credo.Check.Warning.UnsafeToAtom` (включён для `lib/`).
+Проверяется `Credo.Check.Warning.UnsafeToAtom` (`test/` исключён).
 
 ## Экспорт модуля
 
-В коде библиотеки (`lib/`, `test/`) экспорт модуля проверяется `Core.Helper.Module.exports?/3`.
+В коде библиотеки (`lib/`, `test/`) экспорт модуля проверяется
+`Core.Helper.Module.exports?/3`.
 `function_exported?/3` и `:erlang.function_exported/3` — MUST NOT, в том числе за
 `Code.ensure_loaded?/1`.
 
@@ -111,7 +112,9 @@ Logger.debug(
 ответ оператору — `IO.puts`, исключение `Credo` — на её файлы. Так же и скрипт библиотеки
 `scripts/*.exs`: его запускает `elixir`, без Mix-проекта.
 
-Проверяется: `mix credo --strict` (`Credo.Check.Refactor.IoPuts`, исключены `test/` и `scripts/`).
+Проверяется: `mix credo --strict` (`Credo.Check.Refactor.IoPuts`, исключены `test/`, `scripts/`
+и модули релиза — `lib/core/release.ex`, `lib/core/outbox/release.ex`,
+`lib/core/mq/dlq/release.ex`).
 
 ## Разделение изменения и чтения (CQS)
 
@@ -145,12 +148,12 @@ Logger.debug(
   с событиями — с очищенными `events`), то есть значение, от которого мутируют дальше;
 - `Repo.Pg.insert_many/4` → число записанных строк: при `on_conflict: :nothing` это единственный
   сигнал о пропущенных дублях;
-- команда usecase → версия агрегата после записи (у event-sourced агрегата — вместе с его id,
-  `{:accepted, id, version}`), команда-создание → идентификатор созданного агрегата
+- команда event-sourced агрегата → `{:ok, {:accepted, id, version}}`: версия после записи вместе
+  с его id; команда-создание → `{:ok, id}` — идентификатор созданного агрегата
   (`deps/core/docs/rules/app/10-architecture.md`, «Usecases»).
 
 Изменяющий usecase event-sourced агрегата с `wait:` MAY вернуть представление read-модели —
-`{:projected, view}`, прочитанное после commit, вне транзакции записи: проекция в `exports`
+`{:ok, {:projected, view}}`, прочитанное после commit, вне транзакции записи: проекция в `exports`
 контекста не входит, и дождаться её, чтобы прочитать запись, может только сам usecase. Особого
 имени такой usecase не требует: исключение задано здесь, а возврат представления виден по тегу
 `:projected` (`22-projections.md`, «Read-after-write»;
@@ -203,8 +206,8 @@ Transact.run(DAO, fn ->
 end)
 
 # event-sourced — получить и решить → записать события; следующая команда той же функции
-# идёт от состояния из execute/2 без повторного чтения; транзакцию открывает Es.Transact
-Es.Transact.run(fn ->
+# идёт от состояния из execute/2 без повторного чтения; транзакцию открывает Core.Es.Transact
+Core.Es.Transact.run(fn ->
   with {:ok, {events, _account}} <-
          @repo.get_decision(id, version, context, &Account.execute(&1, command)),
        do: @repo.append(events, context)
@@ -268,8 +271,12 @@ def find(%Prim{value: value}), do: value
 
 def get(prim) do
   case find(prim) do
-    nil -> {:error, Error.domain(__MODULE__, :no_value, prim, message: "Значение не найдено")}
-    value -> {:ok, value}
+    nil ->
+      {:error,
+       Error.domain(code: :no_value, ns: :prim, message: "Значение не найдено", detail: prim)}
+
+    value ->
+      {:ok, value}
   end
 end
 
@@ -510,7 +517,7 @@ def same(value), do: value
 
 Исключение — функция, часть клауз которой генерирует сборка: `dump/2` / `load/3` плагина с
 `fields:`. Спека ручной клаузы стала бы контрактом и сгенерированных, поэтому `@spec` там MUST NOT —
-контракт задаёт `@callback` behaviour (`11-domain.md`, «Плагин по полям (`fields:`)»).
+контракт задаёт `@callback` behaviour (`11-domain.md`, «Плагин по полям»).
 
 Проверяется: `CompileError` сборки плагина.
 
@@ -829,8 +836,9 @@ end
 
 ## Стиль кодирования
 
-В `use` каждый передаваемый параметр обязан быть на отдельной строке.
-Список атомов должен описываться через ~w(...)a
+Опции `use` — каждая на отдельной строке, и ни одна не в строке `use`; единственная опция MAY
+оставаться в строке `use` (`use ExUnit.Case, async: true`). Список атомов должен описываться
+через ~w(...)a
 
 Проверяется для опций `use`: `mix credo --strict` (`CredoChecks.UseOptsPerLine`,
 `scripts/credo_checks.exs`).

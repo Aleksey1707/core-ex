@@ -71,7 +71,7 @@ lib/my_app_web/<api>/<version>/schemas/*.ex
 lib/my_app_web/<api>/schemas/*.ex
 lib/my_app_web/{schemas,params}/*.ex
 lib/my_app_web/{presenters,plugs}/*.ex
-lib/my_app_web/{error_mapper,fallback_controller,error_json,accepted,response}.ex
+lib/my_app_web/{error_mapper,fallback_controller,error_json,accepted}.ex
 lib/my_app_web/{endpoint,router,telemetry}.ex
 ```
 
@@ -140,8 +140,7 @@ defmodule MyAppWeb.Accepted do
   `unauthorized_message:`, что у маппера приложения (удобнее — функцией самого маппера); свой
   литерал кода или текста — MUST NOT: код и текст константны независимо от причины (нет заголовка,
   битый токен, истёкшая сессия) и одни на всех путях отказа
-  (`deps/core/docs/rules/10-architecture.md`, «Граница HTTP»). Причина уходит в `Logger.debug`
-  (`12-errors.md`).
+  (`deps/core/docs/rules/10-architecture.md`, «Граница HTTP»). Причина уходит в `Logger.debug`.
 - Сеанс инициатора кладёт web-плаг приложения — функцией фабрики `with_session/2`, после плага
   аутентификации: без него события запроса уходят без сеанса (`11-domain.md`, «Context»).
 - Существование и права пользователя плаг не проверяет — это работа usecase, иначе authz
@@ -255,7 +254,7 @@ ADR-0039 (`deps/core/docs/adr/0039-usecase-awaits-projection-by-wait.md`).
 | `Prefer` | `wait:` usecase | Ответ | `Preference-Applied` |
 |---|---|---|---|
 | нет, неизвестное или неразборчивое предпочтение | предел хелпера (`await_timeout_ms:`) | `:projected` — 200, `:accepted` — 202 | нет |
-| `respond-async`, `wait=0` | `:none` | 202 с `{id, version}` | `respond-async` / `wait=0` |
+| `respond-async`, `wait=0` | `:none` | 202 с `{id, version}` | `respond-async, wait=0` |
 | `wait=N` | `min(N с, предел)` | `:projected` — 200, `:accepted` — 202 | `wait=<применённое>` |
 | `respond-async, wait=N` | как `wait=N` | как `wait=N` | `wait=<применённое>`; на 202 — и `respond-async` |
 | любое (пакетная команда с пустым пакетом) | любой | `:unchanged` — 204 без тела | нет |
@@ -268,12 +267,13 @@ ADR-0039 (`deps/core/docs/adr/0039-usecase-awaits-projection-by-wait.md`).
 (`parse/1`, `mode/2`, `applied/3`). Команда state-stored агрегата и чтение `Prefer` не разбирают и
 `Preference-Applied` не ставят: ждать им нечего.
 
-- Usecase команды, создания и upsert отдаёт `{:projected, view}` или `{:accepted, id, version}`,
-  удаление — `{:projected | :accepted, id, version}` (`10-architecture.md`, «Usecases»):
+- Usecase команды, создания и upsert отдаёт `{:ok, {:projected, view}}` или
+  `{:ok, {:accepted, id, version}}`, удаление — `{:ok, {:projected | :accepted, id, version}}`
+  (`10-architecture.md`, «Usecases»):
   `:projected` — ответ 200, `:accepted` — 202 с `{id, version}`. `:projection_timeout` и
   `:projection_rebuilding` usecase уже перевёл в `:accepted`: запись применена, и до экшена ошибкой
   они не доходят.
-  Пакетная команда с пустым пакетом отдаёт `:unchanged` — ответ 204 без тела и без
+  Пакетная команда с пустым пакетом отдаёт `{:ok, :unchanged}` — ответ 204 без тела и без
   `Preference-Applied`: записи не было, и ни 200 («`GET` уже видит запись»), ни 202 («ещё не
   видит») не верны (`deps/core/docs/adr/0051-batch-command-unchanged.md`).
 - Операция такой команды MUST объявлять ответ `accepted:` со схемой `MyAppWeb.Schemas.Written`,
@@ -288,8 +288,8 @@ ADR-0039 (`deps/core/docs/adr/0039-usecase-awaits-projection-by-wait.md`).
   `respond/3` и `written/2` по результату usecase ставят `Preference-Applied` и отвечают 200 или
   202, `respond/3` на `:unchanged` — 204. Свой разбор `Prefer` в хелпере или экшене MUST NOT:
   разборы разойдутся.
-- Экшен команды MUST передавать usecase `wait: MyAppWeb.Accepted.wait(conn)`: без опции usecase не
-  ждёт, и команда отвечает 202 при любом `Prefer`.
+- Экшен команды с read-моделью MUST передавать usecase `wait: MyAppWeb.Accepted.wait(conn)`:
+  без опции usecase не ждёт, и команда отвечает 202 при любом `Prefer`.
 - Ответ удаления MUST собирать тот же хелпер — `MyAppWeb.Accepted.written/2` (`conn`, результат
   usecase удаления): ветка 202 у хелпера одна, и её тест покрывает и удаление.
 - Ветку `:accepted` проверяет тест usecase, ответ 202 на неё и 204 на `:unchanged` — тест хелпера
@@ -354,7 +354,8 @@ def respond(conn, :unchanged, _render), do: send_resp(conn, 204, "")
   «Граница HTTP»).
 - Доменная ошибка в своей клозе — `Core.Web.Response.error(err)`
   (`deps/core/docs/rules/10-architecture.md`, «Граница HTTP»).
-- `%Ecto.Changeset{}` в клозах MUST NOT: репозиторий его не отдаёт (`13-repos.md`).
+- `%Ecto.Changeset{}` в клозах MUST NOT: репозиторий его не отдаёт
+  (`deps/core/docs/rules/13-repos.md`).
 - Ошибку, не дошедшую до контроллера (неизвестный маршрут, неразобранное тело, отказ плага,
   непойманное исключение), MUST отдавать той же обёрткой: клиент разбирает ответ одинаково на
   любой ошибке API, и сгенерированный фреймворком формат здесь MUST NOT.
@@ -532,7 +533,7 @@ identity. `to_wire/2` со словарём остаётся для точечн
 
 ```elixir
 # плохо — свой презентер события; на событии с ПДн-полем Jason.encode отказывает на маркере
-fields = event |> OutCodec.dump() |> Es.Event.Codec.to_fields()
+fields = event |> OutCodec.dump() |> Core.Es.Event.Codec.to_fields()
 %{id: fields.id, aggregateId: fields.aggregate_id, payload: Keys.camelize(fields.payload)}
 
 # плохо — своя схема события

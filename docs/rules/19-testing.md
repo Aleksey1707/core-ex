@@ -34,11 +34,11 @@
 
 Проверяется: `Credo.Check.Refactor.PassAsyncInTestCases` — `async:` задаётся явно.
 
-Фикстуры MUST собирать агрегат доменными конструкторами (`<Aggregate>.new`,
-`test/support/prim_fixture.ex`), а не Ecto fixtures и не строками в БД мимо репозитория: иначе
-тест проверяет схему, а не домен. Фикстура event-sourced агрегата собирает состояние командами и
-пишет события `append`, а не строки в таблицу проекции: иначе тест проверяет проекцию, а не
-агрегат.
+Фикстуры MUST собирать агрегат доменными конструкторами (`Event.Mod.new`,
+`test/support/prim_fixture.ex`), начальное состояние — `struct(Agg, id: id)`, а не Ecto fixtures
+и не строками в БД мимо репозитория: иначе тест проверяет схему, а не домен.
+Фикстура event-sourced агрегата собирает состояние командами и пишет события `append`, а не
+строки в таблицу проекции: иначе тест проверяет проекцию, а не агрегат.
 
 Репозитории тестируются через behaviour: `@repo Config.repo!(Behaviour)` атрибутом в теле
 тест-модуля (`13-repos.md`, «DI»). Это `compile_env` под макросом — внутри `setup` и `test` он
@@ -162,7 +162,7 @@ end
 Квалификацию тега типом агрегата и уникальность тега на всё приложение
 (`app/14-events-outbox.md`, «Wire-тег события») приложение MUST проверять тест-модулем
 `use Core.Es.Event.TagsCase` — один на все свои кодеки: `type:` не в snake_case, тег без префикса
-`type:`, тег или `type:` двух кодеков валят сборку. Кодеки отбираются
+`type:`, тег или `type:` двух кодеков валят тест. Кодеки отбираются
 `Core.Es.Event.Codec.codec?/1`, а не перечнем; теги кодека — значения `tags:` плюс ключи
 `upcasts:`; опции и семантика пропуска — moduledoc `Core.Es.Event.TagsCase`; место теста в
 приложении — `deps/core/docs/rules/app/19-testing.md`, «Ратчеты».
@@ -173,8 +173,7 @@ end
 
 Записанный тег переименовать нельзя (ADR-0010), поэтому исключения адресные —
 `except_tags: %{Кодек => ["тег"]}` и `except_types: [Кодек]`; уникальность ими не снимается.
-Список MUST быть заморожен и пополняться только вместе со строкой `DEBT.md`
-(`deps/core/docs/rules/app/19-testing.md`, «Ратчеты»).
+Порядок пополнения списка — `deps/core/docs/rules/app/19-testing.md`, «Ратчеты».
 
 ```elixir
 # плохо — своя копия сверки: свой отбор модулей и своё представление о префиксе
@@ -471,7 +470,7 @@ assert {:ok, {:accepted, ^id, %Version{}}} = result
 
 Описание значений в `@moduledoc` (`11-domain.md`, «Описание значений в `@moduledoc`») приложение
 MUST проверять тест-модулем `use Core.Enum.DocsCase` — один на все свои enum: enum без таблицы
-значений, не описанное значение и описанное несуществующее валят сборку. Enum отбирает
+значений, не описанное значение и описанное несуществующее валят тест. Enum отбирает
 `Core.Enum.enum?/1`, а не перечень; разбор таблицы и опции — moduledoc `Core.Enum.DocsCase`; место
 теста в приложении — `deps/core/docs/rules/app/19-testing.md`, «Ратчеты».
 
@@ -630,9 +629,9 @@ end
 
 - `freeze/1` останавливает время процесса теста, `advance/1` сдвигает остановленное на `Duration`
   или keyword `DateTime.shift/2`; `advance/1` без `freeze/1` — `ArgumentError`.
-- Время владельца видят процессы с ним в `$callers` (`Task`) — без настройки, поэтому тест
-  остаётся `async: true`. Процессу вне `$callers` (реактор, подписчик, `GenServer`) время MUST
-  открывать `allow/2`, а не глобальный режим.
+- Время владельца видят процессы с ним в `$callers` (`Task`, `Core.Outbox.Test.Reactor`) — без
+  настройки, поэтому тест остаётся `async: true`. Процессу вне `$callers` (подписчик, `GenServer`)
+  время MUST открывать `allow/2`, а не глобальный режим.
 - Глобальный режим `global/0` — только при `async: false`: время теста видят все процессы VM.
   Вызов `global/0` MUST сопровождаться возвратом `on_exit(&Core.Clock.Test.private/0)`: уборка
   видна в тесте, а не держится на выходе его процесса.
@@ -724,7 +723,7 @@ use MyAppTest.DataCase, async: false
 :ok = MyApp.<Component>.on_message(event, nil, Core.Context.new())
 
 # хорошо — запись через usecase, доставка тем же списком подписчиков, что у дерева
-{:accepted, id, _version} = <Aggregate>.Client.Usecases.open(attrs, context)
+{:ok, {:accepted, id, _version}} = <Aggregate>.Client.Usecases.open(attrs, context)
 :ok = Core.Outbox.Test.drain(MyApp.<Component>.subscribers())
 
 # хорошо — тест через HTTP: реактор гонит цепочку, пока запрос ждёт проекцию реакции

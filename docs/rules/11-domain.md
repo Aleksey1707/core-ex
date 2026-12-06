@@ -17,9 +17,9 @@
 - модели и контекст вызова — `core/view`, `core/context`, `core/es`;
 - сквозные типы — `Version`, `Pagination`, `Result` / `Option`.
 
-## Prim (value object)
+## Prim (доменный примитив)
 
-`Core.Prim` — макрос value object: `%Mod{value:}`, `new/1`, `new!/1`, `value/1`, `name/0`,
+`Core.Prim` — макрос доменного примитива: `%Mod{value:}`, `new/1`, `new!/1`, `value/1`, `name/0`,
 `__domain_kind__/0`, `__domain_type_opts__/0`, `__domain_sensitive__/0`, `__domain_personal__/0`;
 на модуле — `prim?/1`, `composed?/1`, `unwrap/1`.
 
@@ -52,21 +52,15 @@ use Core.Prim,
 зеркальные behaviour, мутатор меняет значение, валидатор только проверяет его.
 
 `sensitive: true` и `personal: true` (оба default `false`, флаги независимы) — значение Prim не
-попадает ни в `inspect/1`, ни в `Error.detail`; `sensitive: true` вдобавок закрывает ему read-путь:
-
-| Эффект | `sensitive: true` | `personal: true` |
-|---|---|---|
-| `inspect/1` не печатает значение | `@derive {Inspect, except: [:value]}` → `#Password<...>` | то же |
-| `Error.detail` не содержит raw | `{:redacted, byte_size}` для binary, `:redacted` для остального | то же |
-| `Core.View`, Redump | `CompileError` / поле вырезается | значение проходит |
-| флаг доступен коду | `__domain_sensitive__/0` | `__domain_personal__/0` |
+попадает ни в `inspect/1`, ни в `Error.detail`; `sensitive: true` вдобавок закрывает ему read-путь
+(`Core.View`, Redump), `personal: true` — нет. Какие значения MUST помечаться и чек-лист секрета —
+`12-errors.md`, «Чувствительные данные»; ПДн — `23-personal-data.md`, «Разметка».
 
 Опции есть у всех обёрток (`Prim.String` / `Integer` / `UUID` / `Decimal` / `Date` / `DateTime` /
 `Compose`). `Prim.Compose` наследует каждую от базового Prim, явный `true` перебивает
 наследование, а понижение (`sensitive: false` поверх чувствительной базы, `personal: false` поверх
 персональной) — `CompileError`: композит строит внешнюю ошибку сам, и без флага raw ушёл бы в её
-`detail` целым. Какие значения MUST помечаться и чек-лист секрета — `12-errors.md`,
-«Чувствительные данные»; ПДн — `23-personal-data.md`.
+`detail` целым.
 
 | Функция | Возврат |
 |---|---|
@@ -317,8 +311,8 @@ use Core.Enum,
 
 | Тип кодов | `from_code/1` принимает | Не принимает |
 |---|---|---|
-| целые | целое и его строковую запись (`20` и `"20"`) | прочее → `FunctionClauseError` |
-| строки | строку, совпадающую **точно** | целое → `FunctionClauseError` |
+| целые | целое и его строковую запись (`20` и `"20"`) | `:atom`, `1.0` и прочее не число и не строка → `FunctionClauseError`; неизвестное число и нечисловая строка → доменная ошибка |
+| строки | строку, совпадающую **точно** | целое и прочее не строка → `FunctionClauseError`; неизвестная строка → доменная ошибка |
 
 Коды в карте MUST быть одного типа: смешанная карта делает `from_code/1` неоднозначным
 (`"5"` пришлось бы искать и как строку, и как число) — `CompileError`. По той же причине
@@ -382,8 +376,8 @@ Wire: atom или binary (`Atom.to_string/1`). Schema: `Ecto.Enum, values: Statu
 | `decimal:` | да | `:decimal`, `:string` |
 | `date:` | нет, default `:date` | `:date`, `:iso8601` |
 
-Неизвестная или пропущенная обязательная опция — `CompileError`, значение вне списка —
-`ArgumentError` при сборке профиля.
+Неизвестная или пропущенная обязательная опция, значение вне списка — `CompileError` при
+сборке профиля.
 
 Оси datetime: `datetime:` — форма (`:datetime` → `%DateTime{}`, `:iso8601` → строка); `datetime_tz:`
 — `:keep`, `:app` (tz приложения из `Core.Config.tz/0`, резолв в рантайме) или IANA binary
@@ -463,8 +457,8 @@ use Core.Codec.Facade,
   через `field/2` — и строковый, и атомарный; запись по ключу — `13-repos.md`, «Schema»
 - `<Aggregate>.Codec` MUST предоставлять `dump`/`load` для самого агрегата и его вложенных сущностей
   (если есть). Поле `events` в dump/load агрегата **не** участвует (события — только через
-  `<Aggregate>.Event.Codec`). `Repo.Pg.Schema` **обязан** вызывать фасад (`InCodec.load` /
-  `InCodec.dump`) сущности; Presenter может мапить поля вручную под shape API. Реестр плагинов
+  `<Aggregate>.Event.Codec`). Вызов фасада из `Repo.Pg.Schema` — `13-repos.md`, «Schema»; ручной
+  маппинг в презентере — `deps/core/docs/rules/app/15-web-api.md`, «Presenters». Реестр плагинов
   приложения, включая кодеки `Core.*` (`Core.Outbox.Codec`), —
   `deps/core/docs/rules/app/11-domain.md`, «Фасады и реестр плагинов».
 
@@ -1054,23 +1048,15 @@ end
 `deps/core/docs/rules/app/13-repos.md`, «Read-модель»), а с **представлением**
 (`<BC>.<ReadModel>.View`, в подкаталог актора — вместе со своей формой) — структурой из примитивных
 значений (`String.t()`, `DateTime.t()`, `Decimal.t()`, `pos_integer()`, атомы `Core.Enum`).
-
-- View — не домен: инвариантов не держит, мутаций не имеет, Prim в нём **MUST NOT**.
-- Prim на read-пути был бы вредом, а не пользой: `Prim.new/1` на строке из БД поднимает
-  доменную ошибку там, где её обработать нечем — валидировать значение, уже прошедшее
-  запись, поздно и незачем.
-- При этом **формат** значения задаёт именно Prim: поля View объявляются Prim-модулями
-  (`use Core.View`), и по ним `Codec.Helper.dump_raw/3` приводит значение к Prim с его
-  kind, tz и precision. Prim участвует в декларации, но в структуру не попадает.
-- Обратного пути нет: собрать агрегат из View запрещено (`13-repos.md`).
+View — не домен: инвариантов не держит и мутаций не имеет.
 
 Полные правила View, его кодека и read-схемы — «View (read-модель)» в `13-repos.md`.
 
 ## Context
 
-`%Context{data: map}` + `find` / `get` / `get!` / `put` / `delete`. Ключ — атом: словарь ключей
-закрыт кодом, а не приходит извне. `inspect/1` печатает только список ключей — контекст целиком
-уходит в crash-репорты OTP-процессов, а его значения чувствительны (`12-errors.md`).
+`%Context{data: map}` + `exists?` / `find` / `get` / `get!` / `put` / `delete`. Ключ — атом: словарь
+ключей закрыт кодом, а не приходит извне. `inspect/1` печатает только список ключей — контекст
+целиком уходит в crash-репорты OTP-процессов, а его значения чувствительны (`12-errors.md`).
 
 `Context.Accessor` — типизированный доступ к ключу (пример:
 `MyApp.Domain.<BC>.<Aggregate>.CurrentUser` с `use Core.Context.Accessor` → `:current_user_id`):
@@ -1093,10 +1079,12 @@ end
 автора событие берёт у него. `aggregate_id:` / `by:` у события — `CompileError` с недостающими и
 неизвестными опциями (решение — ADR-0084).
 
-Сгенерированные поля: `id`, `payload`, `aggregate_id`, `aggregate_version`, `at`, `by`.
+Сгенерированные поля: `id`, `payload`, `aggregate_id`, `aggregate_version`, `at`, `by`; ещё
+`operation_id`, `session_id`, `basis_id` (default `nil`) — `14-events-outbox.md`, «Операция, сеанс
+инициатора и основание».
 
-Wire-имя события (**единственный источник**) — в `<Aggregate>.Event.Codec` (`type/1`, `types/0`,
-`@tag_by_mod`).
+Wire-имя события (**единственный источник**) — `tags:` в `<Aggregate>.Event.Codec` (`type/1`,
+`types/0`; `@tag_by_mod` в примерах).
 
 `payload:` — модуль `Payload` или `nil` (событие без нагрузки).
 
@@ -1107,7 +1095,7 @@ defmodule Created do
     def new(%Agg.Name{} = name), do: %__MODULE__{name: name}
   end
 
-  use Es.Event,
+  use Core.Es.Event,
     family: Agg.Event,
     payload: Payload
 end
@@ -1171,7 +1159,7 @@ defmodule Renamed do
       fields: [name: [prim: Agg.Name], note: [prim: Agg.Note, optional: true]]
   end
 
-  use Es.Event,
+  use Core.Es.Event,
     family: Agg.Event,
     payload: Payload
 end
@@ -1189,8 +1177,8 @@ end
 - Поля `set:` и `map:` — с тем же типом и wire, что у плагина («Плагин по полям»);
   голова `new/N` закрывает множество `MapSet`, словарь — map не struct. ПДн в элементе и значении,
   непрозрачный тип и `set:`/`map:` с ПДн — `23-personal-data.md`, «ПДн-место»
-- В фасаде нагрузка не регистрируется — её кодирует кодек события. Нагрузка-value object со
-  своим плагином и нестандартная wire-форма — «Нагрузка-сущность» ниже
+- В фасаде нагрузка не регистрируется — её кодирует кодек события. Нагрузка — структура
+  доменного типа со своим плагином; нестандартная wire-форма — «Нагрузка-сущность» ниже
 - ПДн-значение — ПДн-место (`personal: true` у Prim или поля, `subject:` — субъект):
   `23-personal-data.md`, «ПДн-место» и «Уничтоженное ПДн-значение»
 
@@ -1208,12 +1196,12 @@ end
 
 ### Нагрузка-сущность
 
-Нагрузку любого другого вида — struct сущности или value object — `<Aggregate>.Event.Codec`
-передаёт фасаду целиком: `codec.dump(payload)` / `codec.load(Payload, wire)`. Её wire-форму задаёт
-плагин её типа — по полям или ручной (ADR-0060).
+Нагрузку любого другого вида — struct сущности или структуру доменного типа —
+`<Aggregate>.Event.Codec` передаёт фасаду целиком: `codec.dump(payload)` /
+`codec.load(Payload, wire)`. Её wire-форму задаёт плагин её типа — по полям или ручной (ADR-0060).
 
-- Событие объявляет тип value object нагрузкой прямо: `payload: Address`, а не модуль `Payload`,
-  повторяющий его поля
+- Событие объявляет структуру доменного типа нагрузкой прямо: `payload: Address`, а не модуль
+  `Payload`, повторяющий его поля
 - Нестандартная wire-форма нагрузки — ручной плагин её типа, а не код в кодеке событий:
   `dump_payload/2` или `load_payload/3` в модуле `use Core.Es.Event.Codec` — `CompileError`, у
   нагрузки один источник wire
@@ -1243,7 +1231,7 @@ defmodule Renamed do
       labels: [name: "Название", source: :hidden]
   end
 
-  use Es.Event,
+  use Core.Es.Event,
     family: Agg.Event,
     payload: Payload
 
@@ -1484,6 +1472,7 @@ use Core.Labels.Text, with: &Agg.Currency.title/1
 | `:set` | `set:` — элементы `%{kind, value}` вида спеки элемента, без подписи, по возрастанию значения (даты — хронологически, числа — по величине) |
 | `:map` | `map:` — пары `%{key, value}`: ключ и значение — `%{kind, value}` своих видов; с подписями ключа и значения — `%{label, kind, value}`; пары по возрастанию ключа |
 | `:change` | struct изменения (`change:`) — вместо `value` стороны `old` и `new`: `%{kind, value}` вида значения изменения, без подписи |
+| `:destroyed` | уничтоженное ПДн-место — подпись без `value`; сторона изменения — `%{kind: :destroyed}` (`23-personal-data.md`, «Уничтоженное ПДн-значение») |
 
 - Сведения идут в порядке спеки полей; `:hidden` в них не попадает
 - Элементы `:set` и пары `:map` идут по возрастанию значения — порядок для человека: даты
@@ -1688,11 +1677,8 @@ end
 У `Offset` верхней границы нет намеренно: любой предел произволен, а от deep pagination
 защищает переход на курсорную пагинацию, а не отказ на большом смещении.
 
-Repo-методы `page/4` возвращают `Pagination.Result`.
-
-На HTTP страница — query-параметры `limit` / `offset`: разбор — `Core.Web.Params.page/2`, описание
-в `operation/2` — `Core.Web.Params.Schema.page/1` (`deps/core/docs/rules/app/15-web-api.md`,
-«Поверхности и версии»).
+Страница репозитория — `13-repos.md`, «Read (`<Aggregate>.ReadRepo`)»; разбор `limit` / `offset`
+на HTTP — `deps/core/docs/rules/app/15-web-api.md`, «Controller».
 
 ## Result / Option
 

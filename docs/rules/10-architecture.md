@@ -42,22 +42,26 @@ AST `lib/**/*.ex` и проверяет три правила:
 литерал, а не обращение. Чтение app-env по имени в **переменной** правилом 2 не ограничено
 (`Mq.Stream.Credentials.from_env/2`): имя даёт вызывающий, библиотека его не знает.
 
-Доступ к app-env потребителя целиком живёт в `Core.Config` (`repo!/1`) — правило 3 и есть
-машинная форма этого инварианта.
+Доступ к app-env потребителя по имени, известному самой библиотеке, живёт только
+в `Core.Config` (`repo!/1`; ADR-0006, `DEBT.md`) — правило 3 и есть машинная форма
+этого инварианта.
 
 ## Компиляция не имеет права требовать конфиг потребителя
 
 Библиотека собирается как зависимость — раньше, чем загружается конфигурация приложения,
 и всегда раньше `runtime.exs`. Поэтому:
 
-- значения `Core.Config` резолвятся **в рантайме**, а не модульными атрибутами;
+- значения `Core.Config`, которые читает библиотечный код, резолвятся **в рантайме**, а не
+  модульными атрибутами; исключение — `repo!/1` на call site потребителя
+  (`Application.compile_env/3`, ADR-0006);
 - макрос, которому нужен фасад или `Ecto.Repo`, при отсутствии явной опции подставляет
   **вызов** (`Core.Config.codec()` / `Core.Config.dao()`), а не запечённый модуль: резолв
   делает `Core.Helper.Opts.module_or_config!/4` (`Repo.Pg.Schema`, `Repo.Pg.StateStored`,
   `Es.Aggregate.Repo.Pg`, `Es.Outbox`, `Es.Projection`); `Repo.Pg` хранит `repo:` как есть и
   берёт DAO на каждом вызове — `Core.Repo.Pg.dao/1`;
 - реализация outbox-репозитория — вызов `Core.Config.outbox_repo()` в момент записи
-  (`Repo.Pg.StateStored`, `Es.Aggregate.Repo.Pg`), а не опция макроса;
+  (`Core.Es.Store.Write`, общий путь `Repo.Pg.StateStored` и `Es.Aggregate.Repo.Pg`), а не
+  опция макроса;
 - `tz` у `Prim.DateTime` / `Prim.Date` без опции `tz:` — вызов `Core.Config.tz()` в теле
   функции (`now/0`, `today/0`);
 - реализация доменного времени — вызов `Core.Config.clock()` на каждый `Core.Clock.now/0`
@@ -69,13 +73,13 @@ AST `lib/**/*.ex` и проверяет три правила:
 `Core.Config: не задан config :core, ...` у любого потребителя.
 
 Проверяется: `test/core/macro_config_test.exs` — компилирует макросы репозиториев, `Es.Outbox`
-и `Es.Projection` со снятыми ключами `:core`.
+и `Es.Projection` со снятыми ключами `codec` и `dao`.
 
 ## Контракт конфигурации
 
 ```elixir
 config :core,
-  otp_app: :my_app,          # обязателен: app-env с DI-ключами потребителя; читается на компиляции call site
+  otp_app: :my_app,          # обязателен: app-env с DI-ключами потребителя; читает repo!/1 на компиляции call site
   dao: MyApp.Infra.DAO,      # обязателен
   codec: MyApp.Codec.Internal, # обязателен
   tz: "Etc/UTC",             # опционален, дефолт "Etc/UTC"
@@ -119,8 +123,9 @@ config :core, Core.Es.Personal.KeyStore.Pg,
   (`Mq.Stream.Writer` работает с любым connection-модулем и компилируется всегда; DDL и запросы
   смещений `Mq.Kafka.Reader` — `Mq.Kafka.Migration` и `Mq.Kafka.Reader.Store`: миграция
   потребителя накатывается независимо от состава его `deps`);
-- ссылки на условные модули из безусловных (`Mq.PromEx` → `Mq.Stream.Reader`, `Mq.Kafka.Reader`)
-  MUST попадать в `elixirc_options: [no_warn_undefined: [...]]` в `mix.exs`;
+- ссылки на условные модули из безусловных MUST попадать в
+  `elixirc_options: [no_warn_undefined: [...]]` в `mix.exs`; там перечислены
+  `Core.Mq.Stream.Reader`, `Core.Mq.Kafka.Writer`, `Core.Mq.Kafka.Reader`;
 - новый брокер подключается реализацией behaviour `Mq.Writer` / `Mq.ReaderReliable` —
   как в библиотеке, так и на стороне потребителя;
 - у адаптера MUST быть `ensure_available!/0` на модуле брокера, делегирующая общей проверке
@@ -220,8 +225,8 @@ Sentry (ADR-0071): то, что в таблице помечено «при `ope
 - На 401 наружу MUST уходить константные код и текст независимо от причины: разные коды и тексты
   позволяют перебирать учётки, сессии и токены. Причина — только в лог (`Error.format_chain/1`).
 - Константы 401 одни на всех путях отказа: строка `map/2`, `by_status(401)` и плаг аутентификации
-  собирают обёртку через `Core.Web.ErrorMapper.unauthorized/1` — иначе один отказ уходит клиенту
-  разными кодами (`"not_authorized"` и имя статуса `"unauthorized"`).
+  собирают обёртку одной сборкой (`unauthorized/1` — вход для плага) — иначе один отказ уходит
+  клиенту разными кодами (`"not_authorized"` и имя статуса `"unauthorized"`).
 - Ошибку разбора запроса по OpenAPI (`render_error:` у `OpenApiSpex.Plug.CastAndValidate`) отдаёт
   `Core.Web.ErrorMapper.cast_errors/2`: 422, `code` — `"invalid_params"`, `message` — константа,
   нарушения — `data.errors` (`code` элемента — `reason` нарушения без `ns`, `message` — текст
@@ -232,17 +237,15 @@ Sentry (ADR-0071): то, что в таблице помечено «при `ope
   `unauthorized_message:` (`map/2`, `unauthorized/1`, `by_status/2`), `critical_message:`
   (`map/2`, `by_status/2`, `critical/1`), `error_id:` (`map/2`, `by_status/2`, `critical/1` —
   только статус 500), `invalid_params_message:` (`cast_errors/2`).
-- Обёртку 500 MUST собирать `Core.Web.ErrorMapper.critical/1` — так её собирают строка 500 `map/2`
-  и `by_status(500)`, — а не `Response.error(:internal_error, …)`. С `error_id:` она несёт
-  идентификатор ошибки из службы учёта ошибок дважды — `data.errorId` и вторым предложением
-  `message` («<шаблон>. Идентификатор ошибки: <id>»); без него — прежний шаблон и пустой `data`
-  (ADR-0071).
+- Обёртку 500 MUST собирать `Core.Web.ErrorMapper.critical/1`: строки 500 `map/2` и
+  `by_status(500)` зовут ту же сборку, а не `Response.error(:internal_error, …)`. С `error_id:`
+  она несёт идентификатор ошибки из службы учёта ошибок дважды — `data.errorId` и вторым
+  предложением `message` («<шаблон>. Идентификатор ошибки: <id>»); без него — прежний шаблон и
+  пустой `data` (ADR-0071).
 - Своя строка таблицы — клоза `map/1` маппера приложения. Свои клозы MUST объявляться **перед**
   делегированием в `Core.Web.ErrorMapper.map/2`: `map/2` не макрос и не behaviour, и порядок
   клоз — это приоритет строк.
-- Состав множества ошибок (`Error.many`) маппер отдаёт в `data.errors` (`[%{code, message}]`, `code`
-  элемента — `"<ns>/<code>"`) только на доменных строках: на 401 и 500 тексты элементов MUST NOT
-  уходить наружу (`12-errors.md`, «Состав на границе HTTP»).
+- Состав множества ошибок (`Error.many`) — `12-errors.md`, «Состав на границе HTTP».
 - `code` обёртки — пара `ns` и `code` доменной `%Error{}` строкой `"<ns>/<code>"`
   (`Core.Web.Response.error/1`), отдельного словаря кодов ответа нет: свой код ответа — код
   ошибки в каталоге `<Aggregate>.Errors` или своя клоза `map/1`
@@ -251,7 +254,7 @@ Sentry (ADR-0071): то, что в таблице помечено «при `ope
   `ns` — MUST NOT, форма обёртки зафиксирована (ADR-0067).
 - Доменную ошибку обёрткой MUST собирать `Core.Web.Response.error/1`; атомная форма
   `Response.error/2,3` — только для констант границы (`"internal_error"`, `"not_authorized"`,
-  `"invalid_params"`, имена статусов), они идут без `ns`.
+  `"invalid_params"`, `"service_unavailable"`, имена статусов), они идут без `ns`.
 
 Ошибку, не дошедшую до контроллера (`ErrorJSON` потребителя), раскладывает
 `Core.Web.ErrorMapper.by_status/2` (ADR-0062):

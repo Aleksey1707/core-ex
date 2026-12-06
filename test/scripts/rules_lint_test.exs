@@ -91,13 +91,168 @@ defmodule RulesLintTest do
     end
   end
 
+  describe "библиотека: ссылки на ADR" do
+    test "существующие номер и путь в обоих ярусах — без нарушений", %{tmp_dir: dir} do
+      library(dir)
+      append(dir, "docs/rules/13-repos.md", "Решение — ADR-0006.")
+
+      append(
+        dir,
+        "docs/rules/app/13-repos.md",
+        "Решение — `deps/core/docs/adr/0006-repo-impl-resolved-by-convention.md`."
+      )
+
+      assert {out, 0} = lint_library(dir)
+      refute out =~ "docs/adr/"
+    end
+
+    test "номер не резолвится в `docs/adr` — нарушение с номером строки", %{tmp_dir: dir} do
+      library(dir)
+      append(dir, "docs/rules/13-repos.md", "Решение — ADR-9999.")
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ~r/docs\/rules\/13-repos\.md:\d+: ссылка ADR-9999 не резолвится в docs\/adr\//
+    end
+
+    test "путь `docs/adr/…` в app-ярусе не резолвится — нарушение", %{tmp_dir: dir} do
+      library(dir)
+      append(dir, "docs/rules/app/13-repos.md", "Решение — `docs/adr/9999-missing.md`.")
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ~r/docs\/rules\/app\/13-repos\.md:\d+: ссылка `docs\/adr\/9999-missing\.md`/
+    end
+  end
+
+  describe "библиотека: проверка, названная в `Проверяется:`" do
+    test "цель Makefile и файл теста существуют — без нарушений", %{tmp_dir: dir} do
+      library(dir)
+      append(dir, "docs/rules/13-repos.md", "Проверяется: `make rules-check`.")
+      append(dir, "docs/rules/13-repos.md", "Проверяется: `mix test test/core/clock_test.exs`.")
+      append(dir, "docs/rules/app/13-repos.md", "Проверяется: `deps/core/test/core/clock_test.exs`.")
+
+      assert {out, 0} = lint_library(dir)
+      refute out =~ "цели нет в Makefile"
+      refute out =~ "не резолвится в файл"
+    end
+
+    test "цели Makefile нет — нарушение с номером строки", %{tmp_dir: dir} do
+      library(dir)
+      append(dir, "docs/rules/13-repos.md", "Проверяется: `make no-such-target`.")
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ~r/docs\/rules\/13-repos\.md:\d+: `make no-such-target`: цели нет в Makefile/
+    end
+
+    test "файла теста нет — нарушение с номером строки", %{tmp_dir: dir} do
+      library(dir)
+      append(dir, "docs/rules/13-repos.md", "Проверяется: `mix test test/core/no_such_test.exs`.")
+      append(dir, "docs/rules/app/13-repos.md", "Проверяется: `deps/core/test/core/no_such_test.exs`.")
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ~r/docs\/rules\/13-repos\.md:\d+: `test\/core\/no_such_test\.exs` не резолвится в файл/
+
+      assert out =~
+               ~r/docs\/rules\/app\/13-repos\.md:\d+: `deps\/core\/test\/core\/no_such_test\.exs` не резолвится/
+    end
+  end
+
+  describe "библиотека: нейтральная доставка" do
+    test "положительная фикстура проходит", %{tmp_dir: dir} do
+      library(dir)
+
+      assert {out, 0} = lint_library(dir)
+      assert out =~ "нарушений нет"
+    end
+
+    for path <- ~w(
+      CLAUDE.md .claude/CLAUDE.md CLAUDE.local.md .cursorrules
+      .github/copilot-instructions.md GEMINI.md .windsurfrules .clinerules
+    ) do
+      test "запрещённый файл #{path}", %{tmp_dir: dir} do
+        library(dir)
+        write(dir, unquote(path), "инструкции\n")
+
+        assert {out, 1} = lint_library(dir)
+        assert out =~ "#{unquote(path)}:1: вендор-специфичный файл"
+      end
+    end
+
+    test "битый симлинк на месте запрещённого файла — нарушение", %{tmp_dir: dir} do
+      library(dir)
+      File.ln_s!("нет-такого-файла", Path.join(dir, "CLAUDE.md"))
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ "CLAUDE.md:1: вендор-специфичный файл"
+    end
+
+    test "файл правил редактора `.cursor/rules/*.mdc` — нарушение", %{tmp_dir: dir} do
+      library(dir)
+      write(dir, ".cursor/rules/style.mdc", "---\n")
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ".cursor/rules/style.mdc:1: вендор-специфичный файл"
+    end
+
+    test "реальный каталог `.claude/skills` вместо симлинка — нарушение", %{tmp_dir: dir} do
+      library(dir)
+      shim = Path.join(dir, ".claude/skills")
+      File.rm!(shim)
+      File.mkdir_p!(shim)
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ".claude/skills:1: должен быть симлинком на `.agents/skills`"
+    end
+
+    test "нет `.claude/skills` — нарушение", %{tmp_dir: dir} do
+      library(dir)
+      File.rm!(Path.join(dir, ".claude/skills"))
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ".claude/skills:1: нет симлинка на `.agents/skills`"
+    end
+
+    test "симлинк `.claude/skills` ведёт не туда — нарушение", %{tmp_dir: dir} do
+      library(dir)
+      shim = Path.join(dir, ".claude/skills")
+      File.rm!(shim)
+      File.ln_s!("../docs", shim)
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ".claude/skills:1: симлинк ведёт на `../docs`"
+    end
+
+    test "нет канона `.agents/skills` — нарушение", %{tmp_dir: dir} do
+      library(dir)
+      File.rm_rf!(Path.join(dir, ".agents"))
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ ".agents/skills:1: нет каталога скиллов"
+    end
+  end
+
+  describe "--consumer: агентские файлы потребителя" do
+    test "проверки нейтральности не применяются", %{tmp_dir: dir} do
+      consumer(dir, "# Свод\n")
+      write(dir, "CLAUDE.md", "инструкции\n")
+      write(dir, ".cursorrules", "инструкции\n")
+      write(dir, ".cursor/rules/style.mdc", "---\n")
+
+      {out, _code} = lint(dir)
+      refute out =~ "вендор-специфичный файл"
+      refute out =~ ".claude/skills"
+      refute out =~ ".agents/skills:1"
+    end
+  end
+
   defp library(dir) do
-    for path <- ~w(docs/rules .claude/skills AGENTS.md) do
+    for path <- ~w(docs/rules docs/adr .agents/skills AGENTS.md Makefile) do
       File.mkdir_p!(Path.dirname(Path.join(dir, path)))
       File.cp_r!(Path.join(@root, path), Path.join(dir, path))
     end
 
-    File.ln_s!("AGENTS.md", Path.join(dir, "CLAUDE.md"))
+    File.mkdir_p!(Path.join(dir, ".claude"))
+    File.ln_s!("../.agents/skills", Path.join(dir, ".claude/skills"))
+    File.ln_s!(Path.join(@root, "test"), Path.join(dir, "test"))
   end
 
   defp append(dir, path, text) do
@@ -111,8 +266,6 @@ defmodule RulesLintTest do
   defp consumer(dir, index) do
     write(dir, "docs/rules/00-index.md", index)
     write(dir, "AGENTS.md", "# Агенты\n")
-    File.rm(Path.join(dir, "CLAUDE.md"))
-    File.ln_s("AGENTS.md", Path.join(dir, "CLAUDE.md"))
     File.mkdir_p!(Path.join(dir, "deps"))
     link = Path.join(dir, "deps/core")
     File.rm(link)

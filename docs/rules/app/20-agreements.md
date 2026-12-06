@@ -147,7 +147,7 @@ Expected after deploy: fold events p99 <= 100.
 | `Warning.LeakyEnvironment` | утечка окружения в подпроцессы |
 | `Warning.MixEnv` | runtime-конфиг вместо `Mix.env/0` |
 | `Refactor.PassAsyncInTestCases` | явный `async:` в тестах (`deps/core/docs/rules/19-testing.md`) |
-| `Refactor.IoPuts` | `Logger` вместо `IO.puts` (`deps/core/docs/rules/20-agreements.md`, «Логирование (`Logger`)»); исключены `test/` и пути задач релиза в корне — `lib/my_app_app/release.ex` и `lib/my_app_app/release/` (строки без `*` Credo сравнивает префиксом, фигурные скобки не раскрывает) — в релизе нет `Mix.shell()`, и ответ оператору задачи `MyAppApp.Release.*` печатает `IO.puts` |
+| `Refactor.IoPuts` | `Logger` вместо `IO.puts` (`deps/core/docs/rules/20-agreements.md`, «Логирование (`Logger`)»); исключены `test/` и пути задач релиза в корне — `lib/my_app_app/release.ex` и `lib/my_app_app/release/` — в релизе нет `Mix.shell()`, и ответ оператору задачи `MyAppApp.Release.*` печатает `IO.puts` |
 
 Отключены осознанно:
 

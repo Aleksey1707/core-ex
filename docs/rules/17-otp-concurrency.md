@@ -28,10 +28,11 @@
 без поллеров не доставила бы ни одной записи, ADR-0045) и `<Aggregate>.Process` (`enabled: false` —
 «отключён»).
 
-`Core.Workers.PromEx` поле `required:` не читает: процесс из `watch:`, которого нет на ноде, даёт
-`up=0` и алерт `WorkerDown` (`21-observability.md`, «Рекомендованные алерты»). Поэтому элемент
-выключенного поддерева в список MUST NOT попадать, а хелпер `watch_list` поддерева MUST принимать
-те же опции, что его `start_link/1`, и при выключенном поддереве отдавать `[]`.
+`Core.Workers.PromEx` не различает обязательные и необязательные элементы `watch:`: процесс,
+которого нет на ноде, даёт `up=0` и алерт `WorkerDown` (`21-observability.md`, «Рекомендованные
+алерты»). Поэтому элемент выключенного поддерева в список MUST NOT попадать, а хелпер
+`watch_list` поддерева MUST принимать те же опции, что его `start_link/1`, и при выключенном
+поддереве отдавать `[]`.
 
 Проверяется: `test/core/es/projection/supervisor_test.exs` (describe «старт», «watch_list/1»),
 `test/core/pubsub/mq_subscriber_reliable/supervisor_test.exs`,
@@ -53,9 +54,10 @@ Core.Es.Projection.Supervisor.watch_list(opts)
 - Тяжёлая инициализация → `{:ok, state, {:continue, :setup}}` + `handle_continue/2`.
 - `send(self(), :setup)` в `init/1` — устаревший идиом: сообщение встаёт в общую очередь и
   может обогнаться внешним сообщением; `handle_continue` выполняется до любого другого.
-- В `init/1` допустимы только разбор `opts`, сборка state, регистрация в локальном `Registry`,
-  чтение и запись отметки дерева в `:persistent_term` (`Core.Outbox.Supervisor.Mark`) и
-  `schedule/2` таймера.
+- В `init/1` допустимы только локальные неблокирующие операции: разбор `opts`, сборка state,
+  регистрация в локальном `Registry`, чтение и запись отметки дерева в `:persistent_term`
+  (`Core.Outbox.Supervisor.Mark`), `Process.flag(:trap_exit, true)`, `schedule/2` таймера, лог и
+  `:telemetry`-события.
 - Опции процесса MUST проверяться до старта — схемой опций над `start_link/1`
   (`20-agreements.md`, «Схема опций функции»; доменные значения — custom-типы
   `Core.Options.Type`, имя и `shutdown` процесса — `Core.Helper.StartOpts`): опечатка в них —
@@ -203,7 +205,8 @@ end
 # хорошо — решение о тике отдельно, тест — таблица исходов в ExUnit.Case, async: true
 {delay, backoff} = next_tick(state.backoff, result, flush_wakes())
 
-assert Reader.next_tick(backoff, :idle, false) == {50, %{backoff | idle_ms: 100}}
+assert Reader.next_tick(backoff, :idle, false) ==
+         {50, %{backoff | idle_ms: 100, retry_ms: backoff.retry_min_ms}}
 ```
 
 ## Тесты процессов

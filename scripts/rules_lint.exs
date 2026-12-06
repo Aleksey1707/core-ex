@@ -1,15 +1,18 @@
 # Проверка свода правил на соответствие стандарту: форма файлов, карта свода, доставка
-# скиллами и импортами, разрешимость ссылок.
+# скиллами и импортами, разрешимость ссылок, нейтральность доставки для агентов.
 #
 #   elixir scripts/rules_lint.exs                       # библиотека (цель `make rules-check`)
 #   elixir deps/core/scripts/rules_lint.exs --consumer   # приложение-потребитель
 #
 # Режим библиотеки проверяет два яруса разом: `docs/rules` по стандарту `docs/rules/00-index.md`
 # и ярус потребителя `docs/rules/app` по стандарту `docs/rules/app/00-index.md` — та же форма,
-# своя карта, скиллов нет, путей модулей с корнем конкретного приложения быть не должно. Режим
-# потребителя проверяет локальный свод `docs/rules`: его форму, индекс, карты и то, что ссылки на
-# оба приехавших яруса разрешаются, а скиллы ведут на все файлы темы — и у тем ярусов, которых
-# в локальном своде нет.
+# своя карта, скиллов нет, путей модулей с корнем конкретного приложения быть не должно. Плюс
+# нейтральность доставки: вход — `AGENTS.md`, скиллы — `.agents/skills`, `.claude/skills` — только
+# симлинк на канон, файлов инструкций конкретного инструмента нет (ADR-0106). Режим потребителя
+# проверяет локальный свод `docs/rules`: его форму, индекс, карты и то, что ссылки на оба
+# приехавших яруса разрешаются, а скиллы ведут на все файлы темы — и у тем ярусов, которых
+# в локальном своде нет. Агентские файлы потребителя — его собственные, нейтральность там
+# не проверяется.
 #
 # Адресация ссылок общая для обоих режимов (`docs/rules/app/00-index.md`, «Адресация ссылок»):
 # сосед по ярусу — именем файла, другой ярус — путём от корня потребителя (`deps/core/…`).
@@ -24,9 +27,18 @@ defmodule RulesLint do
   @app_dir "docs/rules/app"
   @dep_dir "deps/core/docs/rules"
   @dep_app_dir "deps/core/docs/rules/app"
-  @skills_dir ".claude/skills"
+  @skills_dir ".agents/skills"
+  @shim ".claude/skills"
   @entry "AGENTS.md"
-  @alias "CLAUDE.md"
+  # Файлы инструкций конкретного инструмента: вход один — `AGENTS.md` (ADR-0106).
+  @forbidden ~w(
+    CLAUDE.md .claude/CLAUDE.md CLAUDE.local.md .cursorrules
+    .github/copilot-instructions.md GEMINI.md .windsurfrules .clinerules
+  )
+  @cursor_rules ".cursor/rules/*.mdc"
+  @adr_dir "docs/adr"
+  @dep_adr_dir "deps/core/docs/adr"
+  @makefile "Makefile"
   @index "00-index.md"
   @always_on "20-agreements.md"
   @header_keys ["**Область.**", "**Читать перед.**", "**Словарь.**"]
@@ -47,6 +59,11 @@ defmodule RulesLint do
   @modality ~r/\b(MUST|SHOULD|MAY)\b/
 
   @link ~r/`(\d\d-[a-z0-9-]+\.md)`/
+  @adr_number ~r/(?<![\w-])ADR-(\d{4})(?!\d)/
+  @adr_path ~r/((?:deps\/core\/)?docs\/adr\/\d{4}-[A-Za-z0-9._-]+\.md)/
+  @make_target ~r/(?<![\w-])make ([a-z][a-z0-9-]*)/
+  @test_path ~r/(?<![\w\/])((?:deps\/core\/)?test\/[A-Za-z0-9_.\/-]+\.exs)/
+  @mix_test ~r/`mix test ([^`\s]+)`/
   @fence ~r/^\s*`{3,}/
   @fence_after_code ~r/^\s*[^\s`].*`{3,}\s*$/
   @example_span ~r/``.+?``/
@@ -102,7 +119,7 @@ defmodule RulesLint do
        check_map(files, @dir) ++
        check_map(app_files, @app_dir) ++
        check_skills(files, [@dir]) ++
-       check_entry(files) ++ check_imports([@dir]) ++ check_alias())
+       check_entry(files) ++ check_imports([@dir]) ++ check_delivery())
     |> report(length(files) + length(app_files), :library)
   end
 
@@ -124,7 +141,7 @@ defmodule RulesLint do
        check_skills(themes, [@dep_dir, @dep_app_dir]) ++
        check_entry(files) ++
        check_entry_themes(themes) ++
-       check_imports([@dep_dir, @dep_app_dir, @dir]) ++ check_alias() ++ check_first_release())
+       check_imports([@dep_dir, @dep_app_dir, @dir]) ++ check_first_release())
     |> report(length(files), :consumer)
   end
 
@@ -167,6 +184,8 @@ defmodule RulesLint do
       check_fence_lang(path, marked) ++
       check_length(path, marked) ++
       check_links(path, marked, known) ++
+      check_adr_links(path, marked) ++
+      check_verified(path, marked) ++
       check_bare_paths(path, marked) ++
       Enum.flat_map(tiers, fn {prefix, dir} -> check_tier_links(path, marked, prefix, dir) end) ++
       check_vague(path, marked)
@@ -320,6 +339,149 @@ defmodule RulesLint do
     end
   end
 
+  # ===== живые проверки =====
+
+  # Ссылка на ADR не ведёт в пустоту: номер разрешается в `docs/adr/NNNN-*.md`, путь — в файл.
+  # У потребителя ADR библиотеки приезжают в `deps/core/docs/adr`.
+  defp check_adr_links(path, marked) do
+    dirs = adr_dirs()
+
+    if dirs == [] do
+      []
+    else
+      numbers = adr_numbers(dirs)
+
+      for {no, line, false, _} <- marked,
+          message <- adr_errors(line, dirs, numbers) do
+        err(path, no, message)
+      end
+    end
+  end
+
+  defp adr_dirs do
+    [@adr_dir, @dep_adr_dir] |> Enum.filter(&File.dir?/1)
+  end
+
+  defp adr_numbers(dirs) do
+    for dir <- dirs,
+        file <- Path.wildcard(Path.join(dir, "[0-9][0-9][0-9][0-9]-*.md")),
+        into: MapSet.new(),
+        do: String.slice(Path.basename(file), 0, 4)
+  end
+
+  defp adr_errors(line, dirs, numbers) do
+    missing_numbers =
+      for [_, number] <- Regex.scan(@adr_number, line),
+          not MapSet.member?(numbers, number) do
+        "ссылка ADR-#{number} не резолвится в #{@adr_dir}/"
+      end
+
+    missing_paths =
+      for [_, target] <- Regex.scan(@adr_path, line),
+          not adr_path_exists?(target, dirs) do
+        "ссылка `#{target}` не резолвится в #{@adr_dir}/"
+      end
+
+    Enum.uniq(missing_numbers ++ missing_paths)
+  end
+
+  defp adr_path_exists?(target, dirs) do
+    Enum.any?(dep_paths(target), fn path ->
+      File.exists?(path) and
+        Enum.any?(dirs, &String.starts_with?(Path.expand(path), Path.expand(&1) <> "/"))
+    end)
+  end
+
+  # `Проверяется:` называет существующую проверку: цель `Makefile` и файл теста. Формы взяты
+  # из находок аудита — `make X` и путь `test/…/*.exs` (в том числе после `mix test`).
+  defp check_verified(path, marked) do
+    marked
+    |> Enum.with_index()
+    |> Enum.flat_map(fn
+      {{_no, line, false, _}, index} ->
+        if String.contains?(line, "Проверяется") do
+          {no, text} = verified_block(marked, index)
+          verified_errors(path, no, text)
+        else
+          []
+        end
+
+      _ ->
+        []
+    end)
+  end
+
+  defp verified_block(marked, index) do
+    [first | rest] = Enum.drop(marked, index)
+    lines = Enum.take_while(rest, &verified_continuation?/1)
+    {elem(first, 0), Enum.map_join([first | lines], " ", &elem(&1, 1))}
+  end
+
+  defp verified_continuation?({_, _, true, _}), do: false
+  defp verified_continuation?({_, _, false, {:open, _, _}}), do: false
+
+  defp verified_continuation?({_, line, false, _}) do
+    String.trim(line) != "" and
+      not Regex.match?(~r/^\s*(#|[-*+] |\d+\. |\|)/, line) and
+      not String.contains?(line, "Проверяется")
+  end
+
+  defp verified_errors(path, no, text) do
+    make_errors(path, no, text) ++ test_errors(path, no, text)
+  end
+
+  defp make_errors(path, no, text) do
+    case make_targets() do
+      nil ->
+        []
+
+      targets ->
+        for [_, target] <- Regex.scan(@make_target, text),
+            not MapSet.member?(targets, target) do
+          err(path, no, "`make #{target}`: цели нет в #{@makefile}")
+        end
+    end
+  end
+
+  defp make_targets do
+    case File.read(@makefile) do
+      {:ok, content} ->
+        ~r/^([A-Za-z0-9][A-Za-z0-9_.-]*):/m
+        |> Regex.scan(content)
+        |> Enum.map(&Enum.at(&1, 1))
+        |> MapSet.new()
+
+      {:error, _} ->
+        nil
+    end
+  end
+
+  defp test_errors(path, no, text) do
+    paths =
+      (Regex.scan(@test_path, text) ++ Regex.scan(@mix_test, text))
+      |> Enum.map(&Enum.at(&1, 1))
+      |> Enum.reject(&String.starts_with?(&1, "-"))
+      |> Enum.uniq()
+      |> Enum.filter(&test_path_checked?(path, &1))
+
+    for target <- paths, not test_path_exists?(target) do
+      err(path, no, "`#{target}` не резолвится в файл")
+    end
+  end
+
+  # В app-ярусе путь к тесту приложения — не библиотечный файл; проверяется только `deps/core/…`.
+  defp test_path_checked?(path, target) do
+    not String.starts_with?(path, @app_dir <> "/") or String.starts_with?(target, "deps/core/")
+  end
+
+  defp test_path_exists?(target) do
+    target
+    |> dep_paths()
+    |> Enum.any?(&File.exists?/1)
+  end
+
+  defp dep_paths(target), do: Enum.uniq([target, String.replace_prefix(target, "deps/core/", "")])
+
   # ===== адресация ссылок =====
 
   # Именем файла адресуется сосед по своему ярусу; имя без файла — оборванная ссылка.
@@ -408,7 +570,7 @@ defmodule RulesLint do
     |> Enum.flat_map(&check_skill(&1, dirs))
   end
 
-  # Карта в точке входа (`AGENTS.md`, на неё симлинк `CLAUDE.md`) и набор файлов совпадают.
+  # Карта в точке входа (`AGENTS.md`) и набор файлов совпадают.
   # Пути в `deps/core` из карты вычёркиваются: они адресуют ярусы, а не локальный свод.
   defp check_entry(files) do
     content = String.replace(File.read!(@entry), ~r/deps\/core\/\S+/, "")
@@ -450,12 +612,59 @@ defmodule RulesLint do
     end
   end
 
-  # Точка входа одна: `CLAUDE.md` — симлинк на `AGENTS.md`, иначе карты разойдутся.
-  defp check_alias do
-    case File.read_link(@alias) do
-      {:ok, @entry} -> []
-      {:ok, other} -> [err(@alias, 1, "симлинк ведёт на `#{other}`, ожидается `#{@entry}`")]
-      {:error, _} -> [err(@alias, 1, "не симлинк на `#{@entry}`")]
+  # ===== нейтральная доставка =====
+
+  # Вход один — `AGENTS.md`, скиллы — `.agents/skills`; файлы инструкций конкретного инструмента
+  # запрещены, `.claude/skills` допустим только симлинком на канон (ADR-0106). Проверка — только
+  # в библиотеке: у потребителя агентские файлы свои, их состав свод не нормирует.
+  defp check_delivery do
+    forbidden_files() ++ check_skills_dir() ++ check_shim()
+  end
+
+  # `lstat` видит и битый симлинк: имя занято, значит вход существует.
+  defp forbidden_files do
+    files = for path <- @forbidden, exists?(path), do: forbidden_error(path)
+
+    files ++
+      for path <- Path.wildcard(@cursor_rules), do: forbidden_error(path)
+  end
+
+  defp forbidden_error(path) do
+    err(
+      path,
+      1,
+      "вендор-специфичный файл инструкций запрещён: единственный вход — `#{@entry}` (ADR-0106)"
+    )
+  end
+
+  defp exists?(path), do: match?({:ok, _}, File.lstat(path))
+
+  defp check_skills_dir do
+    if File.dir?(@skills_dir) do
+      []
+    else
+      [err(@skills_dir, 1, "нет каталога скиллов — канон доставки (ADR-0106)")]
+    end
+  end
+
+  # Симлинк сравнивается по разрешённому пути: `../.agents/skills` и `.agents/skills` — один
+  # каталог. Реальный каталог на этом месте — второй источник скиллов, а не шим.
+  defp check_shim do
+    case File.lstat(@shim) do
+      {:ok, %File.Stat{type: :symlink}} -> check_shim_target()
+      {:ok, _} -> [err(@shim, 1, "должен быть симлинком на `#{@skills_dir}`, а не каталогом")]
+      {:error, _} -> [err(@shim, 1, "нет симлинка на `#{@skills_dir}`")]
+    end
+  end
+
+  defp check_shim_target do
+    target = File.read_link!(@shim)
+    resolved = Path.expand(target, Path.dirname(@shim))
+
+    if resolved == Path.expand(@skills_dir) do
+      []
+    else
+      [err(@shim, 1, "симлинк ведёт на `#{target}`, ожидается `#{@skills_dir}`")]
     end
   end
 
