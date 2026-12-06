@@ -1034,6 +1034,65 @@ end)
 Проверяется: `test/core/es/transact_test.exs`; ложный отказ стража на живых соперниках —
 `test/core/es/store_race_test.exs`.
 
+### Аннотация `@transact` (`Core.Transact`)
+
+Функция usecase MAY нести аннотацию `@transact` вместо ручного `Core.Es.Transact.run/2`: тело
+`def`/`defp` исполняется в транзакции команды с тем же повтором. `use Core.Transact` ставит
+движок `Core.DefAnnotation` (ADR-0102); runtime один — `run/2` («Транзакция команды» выше),
+`Core.Transact` — только владелец аннотации (ADR-0105). Ручной вызов остаётся равноправным.
+
+```elixir
+defmodule MyApp.Domain.<BC>.<Aggregate>.Take do
+  use Core.Transact
+
+  @transact []
+  def run(id, version, command, %Context{} = context) do
+    with {:ok, {events, _agg}} <-
+           @repo.get_decision(id, version, context, &<Aggregate>.execute(&1, command)),
+         do: @repo.append(events, context)
+  end
+end
+
+# state-stored — чтение и запись в теле одной аннотированной функции
+defmodule MyApp.Domain.<BC>.<Aggregate>.Rename do
+  use Core.Transact
+
+  @transact []
+  def run(id, version, name, %Context{} = context) do
+    with {:ok, agg} <- @repo.get(id, version, context),
+         {:ok, agg} <- <Aggregate>.rename(agg, name, context),
+         do: @repo.update(agg, context)
+  end
+end
+```
+
+При `repo:` у write-репозитория тот же модуль задаётся аннотации: `@transact dao: MyApp.Infra.DAO`.
+
+- Значение — литеральный keyword опций `run/2`: `@transact []` (дефолт), `@transact retries: 5`,
+  `@transact dao: MyApp.Infra.DAO`; оба ключа вместе. Голый `@transact` аннотацией не является.
+- Значение проверяется на сборке той же схемой, что runtime: не-keyword, неизвестный ключ и
+  `retries: 0` — `CompileError`. Опции относятся к функции (имя и арность), не к клаузе.
+- Виды — `def` и `defp`; `@doc` у `defp` не требуется. Порядок `use`: `Core.Options` →
+  `Core.Otel.Span` → `Core.Transact` — опции проверяются до транзакции, span один на команду и
+  покрывает все повторы.
+- Семантика наследуется от `run/2`: опции, исходы, повтор и запрет вложенного вызова —
+  moduledoc `Core.Transact`. Классификация отказов — «Транзакция команды» выше: повторяется
+  только `source: :storage`; `source: :expected`, `source: :address`, detail без `source:` и
+  `reason` не `%Error{}` — как есть.
+- Аннотируется usecase, не repo-функция: `insert`/`update`/`persist` сами открывают вложенную
+  транзакцию на том же соединении, и аннотация над ними её только дублирует. `Agg.Process.execute`
+  и другой код, уже вызывающий `Es.Transact`, аннотировать MUST NOT: вложенный вызов —
+  `ArgumentError`.
+- State-stored: `get` → мутация → `update`/`save` в теле аннотированной функции
+  (`20-agreements.md`, «Load/save агрегата — в одной функции»); `insert`/`update`/`persist`
+  открывают вложенную транзакцию на том же соединении, after-commit хуки срабатывают на внешнем
+  commit. При `repo:` у write-репозитория `dao:` аннотации MUST совпадать с ним; `delete` своей
+  транзакции не открывает — аннотация делает чтение и удаление атомарными.
+- `outbox: :none` отключает только публикацию: поток событий и отказ хранилища остаются.
+
+Проверяется: `test/core/transact_test.exs` — транзакция, исходы, повтор, `dao:`, `defp` и клаузы,
+state-stored, слои и отказы сборки.
+
 ### Процесс агрегата
 
 Команду одного event-sourced агрегата MAY исполнять `Agg.Process.execute` вместо тела usecase

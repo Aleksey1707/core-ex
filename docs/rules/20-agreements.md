@@ -164,7 +164,8 @@ Logger.debug(
 Чтение агрегата через репозиторий (`get` / `get!` / `get_by_*` / `find_many` / `get_many` /
 `list_*`, у event-sourced агрегата — `get_decision`) и его запись (`insert` / `update` / `save` /
 `delete`, у event-sourced агрегата — `append`) MUST находиться в теле одной функции — вместе с
-`Transact.run`, охватывающим обе операции.
+`Transact.run`, охватывающим обе операции (`@transact` — аннотация того же охвата, `13-repos.md`,
+«Аннотация `@transact`»).
 
 - Мутации домена, разбор результата чтения и логирование выносить в чистые helper'ы без
   repo-вызовов.

@@ -333,6 +333,16 @@
 
 ### Новое
 
+- **`Core.Transact` — аннотация `@transact` над `def` и `defp`.** `use Core.Transact` ставит
+  атрибут; тело функции исполняется в транзакции команды `Core.Es.Transact.run/2` с повтором после
+  отказа хранилища (`source: :storage`). `@transact []` — дефолт, `retries:` и `dao:` — опции
+  runtime; значение проверяется на сборке той же схемой. Работает для event-sourced и state-stored
+  агрегатов; порядок слоёв — `Core.Options` → `Core.Otel.Span` → `Core.Transact`. Правка
+  потребителя не требуется: ручной `run/2` остаётся равноправным. Нормы —
+  `docs/rules/13-repos.md`, «Аннотация `@transact` (`Core.Transact`)», и
+  `docs/rules/app/13-repos.md`, «Повтор после отказа записи»: `@transact` — MAY-альтернатива
+  ручному вызову.
+
 - **`Core.Otel.Span` — аннотация `@span` над `def` и `defp`.** `use Core.Otel.Span` ставит
   атрибут; `@span "name"` задаёт имя, `@span [name:, kind:, attributes:]` — опции, `@span []` —
   дефолт с именем `<Модуль>.<функция>/<арность>`. Scope — модуль функции, атрибуты статические,

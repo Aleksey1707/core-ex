@@ -15,6 +15,9 @@ defmodule Core.Es.Transact do
   Владелец `dao` команды — реализация репозитория агрегата: процесс агрегата передаёт `dao:` из её
   конфигурации (`docs/adr/0095-command-dao-owned-by-repo.md`).
 
+  Аннотация `@transact` (`Core.Transact`) объявляет тот же вызов над `def` и `defp`: значение
+  атрибута — литеральный keyword опций `run/2`, проверяемый на сборке этой же схемой.
+
   ## Повтор
 
   Повторяется **отказ хранилища** — `%Error{code: :version_mismatch}` с `source: :storage` в
@@ -67,6 +70,8 @@ defmodule Core.Es.Transact do
     ]
   ]
 
+  @compiled_opts NimbleOptions.new!(@opts)
+
   @opts_schema @opts
   @doc """
   Исполнить `fun` в транзакции команды с повтором после отказа хранилища: результат `fun`.
@@ -88,6 +93,20 @@ defmodule Core.Es.Transact do
 
   def run_counted(fun, opts \\ []) when is_function(fun, 0) and is_list(opts),
     do: retrying(fun, dao(opts), Keyword.fetch!(opts, :retries))
+
+  @doc false
+  @spec __validate_opts__(term()) :: Core.Result.t(keyword(), String.t())
+
+  def __validate_opts__(value) do
+    if Keyword.keyword?(value) do
+      case NimbleOptions.validate(value, @compiled_opts) do
+        {:ok, opts} -> {:ok, opts}
+        {:error, error} -> {:error, Exception.message(error)}
+      end
+    else
+      {:error, "ожидается keyword-список опций, получено #{inspect(value)}"}
+    end
+  end
 
   # ---
 

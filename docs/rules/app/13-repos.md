@@ -304,19 +304,28 @@ def insert(%<Aggregate>{} = agg, %Context{} = context, opts \\ []),
 версии MUST NOT повторяться — повтор её не исправит. Ожидаемая версия в решении о повторе не
 участвует.
 
-Повтор MUST давать библиотека — `Core.Es.Transact.run/2` в теле usecase либо
-`Core.Es.Aggregate.Process` («Процесс агрегата»); своя обёртка над `Transact.run` в приложении
-MUST NOT. Тело команды и колбэк MUST быть идемпотентными: повтор зовёт их заново. Предел повторов
-и его исчерпание — `warning`, каждый повтор — `debug`
+Повтор MUST давать библиотека — `Core.Es.Transact.run/2` в теле usecase, аннотация `@transact`
+(`use Core.Transact`) либо `Core.Es.Aggregate.Process` («Процесс агрегата»); своя обёртка над
+`Transact.run` в приложении MUST NOT. Тело команды и колбэк MUST быть идемпотентными: повтор зовёт
+их заново. Предел повторов и его исчерпание — `warning`, каждый повтор — `debug`
 (`deps/core/docs/rules/20-agreements.md`, «Логирование»). Правило и цена —
-`deps/core/docs/rules/13-repos.md`, «Транзакция команды (`Core.Es.Transact`)».
+`deps/core/docs/rules/13-repos.md`, «Транзакция команды (`Core.Es.Transact`)» и
+«Аннотация `@transact` (`Core.Transact`)».
 
 ```elixir
 # плохо — своя обёртка повтора: об отказе соседнего потока она не знает
 MyApp.Transact.run(version, fn -> ... end)
 
-# хорошо
+# хорошо — вручную
 Es.Transact.run(fn -> ... end)
+
+# хорошо — аннотацией над usecase-функцией: та же транзакция и повтор
+defmodule MyApp.Domain.<BC>.<Aggregate>.Take do
+  use Core.Transact
+
+  @transact []
+  def run(id, version, command, context), do: ...
+end
 ```
 
 ### Процесс агрегата

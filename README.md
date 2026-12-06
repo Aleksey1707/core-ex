@@ -17,12 +17,30 @@ PostgreSQL, event store, transactional outbox, адаптеры брокеров
 | `Core.DAO` | билдер `Ecto.Repo` потребителя (обёртка транзакций под after-commit хуки) |
 | `Core.Repo`, `Core.Repo.Pg*`, `Core.Repo.Sc` | контракт репозитория, реализация на Ecto/Postgres, shadow copy |
 | `Core.Es.*` | доменные события и их wire-конверт, event-sourced агрегат и его write-репозиторий, event store, маппинг в outbox |
+| `Core.Transact` | аннотация `@transact`: транзакция команды с повтором после отказа хранилища (`Core.Es.Transact.run/2`) |
 | `Core.Outbox.*` | transactional outbox: запись, поллер, доставка, чистильщик |
 | `Core.Mq.*`, `Core.PubSub.*` | адаптеры RabbitMQ Stream / Kafka и контракты pub/sub (клиенты — опциональные зависимости, см. ниже) |
 | `Core.Web.*` | граница HTTP: обёртка ответа, разбор параметров и заголовка `Prefer`, `%Error{}` → HTTP-статус, сведения событий на wire, сервер метрик |
 | `Core.Otel`, `Core.Otel.Messaging`, `Core.Otel.Span`, `Core.Otel.LogFilter` | пропагация OpenTelemetry через outbox и брокер, аннотация `@span`, `trace_id` в metadata логов |
 | `Core.Helper.*` | транзакции, savepoint, advisory-локи, after-commit хуки |
 | `Core.*.PromEx` | плагины метрик для outbox, MQ, event sourcing, кешей, воркеров, cgroup |
+
+Usecase MAY нести аннотацию `@transact`: тело функции исполняется в транзакции команды
+`Core.Es.Transact.run/2` с повтором после отказа хранилища. Опции — `retries:` и `dao:`,
+значение проверяется на сборке; ручной вызов остаётся равноправным:
+
+```elixir
+defmodule MyApp.Checkout.Submit do
+  use Core.Transact
+
+  @transact []
+  def run(id, version, command, %Core.Context{} = context) do
+    with {:ok, {events, _order}} <-
+           @repo.get_decision(id, version, context, &Order.execute(&1, command)),
+         do: @repo.append(events, context)
+  end
+end
+```
 
 ## Подключение
 
