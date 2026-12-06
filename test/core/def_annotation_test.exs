@@ -74,8 +74,8 @@ defmodule Core.DefAnnotationTest do
        end}
     end
 
-    defmacro __using__(_opts) do
-      Core.DefAnnotation.install(__CALLER__, __MODULE__, attribute: :a_tag, label: "A")
+    defmacro __using__(opts) do
+      Core.DefAnnotation.install(__CALLER__, __MODULE__, [attribute: :a_tag, label: "A"] ++ opts)
     end
   end
 
@@ -91,8 +91,8 @@ defmodule Core.DefAnnotationTest do
        end}
     end
 
-    defmacro __using__(_opts) do
-      Core.DefAnnotation.install(__CALLER__, __MODULE__, attribute: :b_tag, label: "B")
+    defmacro __using__(opts) do
+      Core.DefAnnotation.install(__CALLER__, __MODULE__, [attribute: :b_tag, label: "B"] ++ opts)
     end
   end
 
@@ -116,6 +116,9 @@ defmodule Core.DefAnnotationTest do
     defmacro __using__(_opts) do
       quote do
         def generated(value), do: {:generated, value}
+
+        defp generated_private(value), do: {:private, value}
+        def call_generated(value), do: generated_private(value)
       end
     end
   end
@@ -215,6 +218,355 @@ defmodule Core.DefAnnotationTest do
 
       assert [wrapped] = wraps(module)
       assert {:try, _, _} = wrapped.body
+    end
+  end
+
+  describe "defp" do
+    test "каждая клауза обёрнута, declare один раз" do
+      module =
+        compile(
+          """
+          @probe :one
+          defp f(:a), do: :a
+          defp f(:b), do: :b
+          def call(value), do: f(value)
+          """,
+          attribute: :probe,
+          label: "Probe",
+          kinds: [:defp]
+        )
+
+      state = %{value: :one, function: {:f, 1}, options: []}
+
+      assert module.call(:a) == {:probe, :one, state, :a}
+      assert module.call(:b) == {:probe, :one, state, :b}
+
+      assert [declared] = declares(module)
+      assert declared.function == {:f, 1}
+
+      assert [first, second] = wraps(module)
+      assert first.state == state
+      assert second.state == state
+    end
+
+    test "guards и умолчания" do
+      module =
+        compile(
+          """
+          @probe :guarded
+          defp f(value) when is_integer(value), do: {:int, value}
+          defp f(value), do: {:other, value}
+          def call(value), do: f(value)
+          """,
+          attribute: :probe,
+          label: "Probe",
+          kinds: [:defp]
+        )
+
+      state = %{value: :guarded, function: {:f, 1}, options: []}
+
+      assert module.call(1) == {:probe, :guarded, state, {:int, 1}}
+      assert module.call(:x) == {:probe, :guarded, state, {:other, :x}}
+
+      assert [declared] = declares(module)
+      assert declared.function == {:f, 1}
+    end
+
+    test "голова без тела объявляет полную арность, клаузы находят state" do
+      module =
+        compile(
+          """
+          @probe :head
+          defp h(value, opts \\\\ [])
+          defp h(1, opts), do: {:one, opts}
+          defp h(value, opts), do: {:other, value, opts}
+          def call(value), do: h(value)
+          """,
+          attribute: :probe,
+          label: "Probe",
+          kinds: [:defp]
+        )
+
+      state = %{value: :head, function: {:h, 2}, options: []}
+
+      assert module.call(1) == {:probe, :head, state, {:one, []}}
+      assert module.call(2) == {:probe, :head, state, {:other, 2, []}}
+
+      assert [declared] = declares(module)
+      assert declared.function == {:h, 2}
+      assert declared.env_function == nil
+    end
+
+    test "динамическая голова с телом" do
+      module =
+        compile(
+          """
+          name = :secret
+          @probe :dynamic
+          defp unquote(name)(value), do: {:body, value}
+          def call(value), do: secret(value)
+          """,
+          attribute: :probe,
+          label: "Probe",
+          kinds: [:defp]
+        )
+
+      state = %{value: :dynamic, function: {:secret, 1}, options: []}
+
+      assert module.call(1) == {:probe, :dynamic, state, {:body, 1}}
+      assert [%{function: {:secret, 1}}] = wraps(module)
+    end
+
+    test "неявный try остаётся внутри обёртки" do
+      module =
+        compile(
+          """
+          @probe :handled
+          defp f(value) do
+            raise ArgumentError, "boom"
+          rescue
+            ArgumentError -> {:rescued, value}
+          end
+          def call(value), do: f(value)
+          """,
+          attribute: :probe,
+          label: "Probe",
+          kinds: [:defp]
+        )
+
+      assert {:probe, :handled, _state, {:rescued, 1}} = module.call(1)
+
+      assert [wrapped] = wraps(module)
+      assert {:try, _, _} = wrapped.body
+    end
+
+    test "nil — значение атрибута" do
+      module =
+        compile(
+          """
+          @probe nil
+          defp f(value), do: value
+          def call(value), do: f(value)
+          """,
+          attribute: :probe,
+          label: "Probe",
+          kinds: [:defp]
+        )
+
+      state = %{value: nil, function: {:f, 1}, options: []}
+
+      assert module.call(:ok) == {:probe, nil, state, :ok}
+    end
+
+    test "def и defp одного имени с разными арностями — независимые состояния" do
+      module =
+        compile(
+          """
+          @probe :pub
+          def f(value), do: {:pub, value}
+
+          @probe :priv
+          defp f(left, right), do: {:priv, left, right}
+          def call(left, right), do: f(left, right)
+          """,
+          attribute: :probe,
+          label: "Probe",
+          kinds: [:def, :defp]
+        )
+
+      assert {:probe, :pub, _state, {:pub, 1}} = module.f(1)
+      assert {:probe, :priv, _state, {:priv, 1, 2}} = module.call(1, 2)
+
+      assert Enum.map(declares(module), & &1.function) == [{:f, 1}, {:f, 2}]
+    end
+
+    test "defp без атрибута в модуле с [:def] — прозрачно" do
+      module =
+        compile("""
+        defp secret(value), do: value + 1
+        def call(value), do: secret(value)
+        """)
+
+      assert module.call(1) == 2
+      assert declares(module) == []
+      assert wraps(module) == []
+    end
+
+    test "def без атрибута в модуле с [:defp] — прозрачно" do
+      module =
+        compile(
+          """
+          @probe :priv
+          defp f(value), do: value
+          def plain(value), do: value
+          def call(value), do: f(value)
+          """,
+          attribute: :probe,
+          label: "Probe",
+          kinds: [:defp]
+        )
+
+      assert module.plain(1) == 1
+      assert length(declares(module)) == 1
+    end
+
+    test "defp из quote модуля с движком в модуле без install — обычный Kernel.defp" do
+      assert Plain.call_generated(1) == {:private, 1}
+    end
+
+    test "@doc над defp видит declare до отбрасывания" do
+      {module, output} =
+        ExUnit.CaptureIO.with_io(:stderr, fn ->
+          compile(
+            """
+            @probe :documented
+            @doc "Описание f."
+            defp f(value), do: value
+            def call(value), do: f(value)
+            """,
+            attribute: :probe,
+            label: "Probe",
+            kinds: [:defp]
+          )
+        end)
+
+      assert output =~ "@doc attribute is always discarded"
+
+      assert [declared] = declares(module)
+      assert {_line, "Описание f."} = declared.doc
+    end
+  end
+
+  describe "kinds:" do
+    test "форма списка: не список, пустой, повтор, неизвестный вид" do
+      for {kinds, text} <- [
+            {:def, "ожидается непустой список видов, получено :def"},
+            {[], "ожидается непустой список видов, получено []"},
+            {[:def, :def], "ожидается список без повторов, получено [:def, :def]"},
+            {[:defmacro], "неизвестные виды: [:defmacro]"}
+          ] do
+        assert_compile_error(
+          ~r/^DefAnnotation: kinds: #{Regex.escape(text)}$/,
+          "def f(value), do: value",
+          attribute: :probe,
+          label: "Probe",
+          kinds: kinds
+        )
+      end
+    end
+
+    test "kinds: — литерал" do
+      assert_compile_error_raw(
+        ~r/^DefAnnotation: kinds: ожидается литерал, получено @kinds_attr$/,
+        """
+        @kinds_attr [:def]
+        use Core.DefAnnotationTest.Probe, attribute: :probe, label: "Probe", kinds: @kinds_attr
+        """
+      )
+    end
+
+    test "сигил ~w()a раскрывается в литерал" do
+      module =
+        compile_raw("""
+        use Core.DefAnnotationTest.Probe,
+          attribute: :probe,
+          label: "Probe",
+          kinds: ~w(def defp)a
+
+        @probe :both
+        defp g(value), do: value
+        def call(value), do: g(value)
+        """)
+
+      assert {:probe, :both, _state, 1} = module.call(1)
+    end
+
+    test "чужой вид отклоняется, виды в тексте — канонического порядка" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над def: аннотация — только у defp$/,
+        "@probe :value\ndef f(value), do: value",
+        attribute: :probe,
+        label: "Probe",
+        kinds: [:defp]
+      )
+
+      for kinds <- [[:def, :defp], [:defp, :def]] do
+        assert_compile_error(
+          ~r/^Probe: m\/1: @probe стоит над defmacro: аннотация — только у def, defp$/,
+          "@probe :value\ndefmacro m(value), do: value",
+          attribute: :probe,
+          label: "Probe",
+          kinds: kinds
+        )
+      end
+    end
+
+    test "отказ вида выигрывает у отказа динамической головы" do
+      assert_compile_error(
+        ~r/^Probe: @probe: @probe стоит над defp: аннотация — только у def$/,
+        """
+        name = :dynamic
+        @probe :value
+        defp unquote(name)(value)
+        """,
+        attribute: :probe,
+        label: "Probe"
+      )
+    end
+
+    test "Kernel.defp с атрибутом — kinds-текст" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над defp: аннотация — только у def$/,
+        """
+        @probe :value
+        Kernel.defp f(value), do: value
+        def g(value), do: f(value)
+        """,
+        attribute: :probe,
+        label: "Probe"
+      )
+    end
+
+    test "defp без do: с атрибутом — раскрыт мимо движка" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над def, раскрытым мимо движка \(defdelegate, Kernel\.def, тело не do:\)$/,
+        """
+        @probe :value
+        defp f(value), rescue: value
+        """,
+        attribute: :probe,
+        label: "Probe",
+        kinds: [:defp]
+      )
+    end
+
+    test "несколько владельцев с разными kinds: импорт не вытесняется" do
+      module =
+        compile_raw("""
+        use Core.DefAnnotationTest.ProbeA, kinds: [:def]
+        use Core.DefAnnotationTest.ProbeB, kinds: [:defp]
+
+        @a_tag :pub
+        def f(value), do: value
+
+        @b_tag :priv
+        defp g(value), do: value
+        def call(value), do: g(value)
+        """)
+
+      assert {:a, :pub, :pub, 1} = module.f(1)
+      assert {:b, :priv, :priv, 1} = module.call(1)
+
+      assert_compile_error_raw(
+        ~r/^B: f\/1: @b_tag стоит над def: аннотация — только у defp$/,
+        """
+        use Core.DefAnnotationTest.ProbeA, kinds: [:def]
+        use Core.DefAnnotationTest.ProbeB, kinds: [:defp]
+
+        @b_tag :priv
+        def f(value), do: value
+        """
+      )
     end
   end
 
@@ -467,6 +819,63 @@ defmodule Core.DefAnnotationTest do
       )
     end
 
+    test "defp: атрибут перед второй клаузой" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe ставится перед первой клаузой функции$/,
+        """
+        defp f(:a), do: :a
+        @probe :value
+        defp f(:b), do: :b
+        def call(value), do: f(value)
+        """,
+        attribute: :probe,
+        label: "Probe",
+        kinds: [:defp]
+      )
+    end
+
+    test "defp: атрибут между головой без тела и клаузой" do
+      assert_compile_error(
+        ~r/^Probe: f\/2: @probe ставится перед головой функции$/,
+        """
+        defp f(value, opts \\\\ [])
+        @probe :value
+        defp f(value, opts), do: {value, opts}
+        """,
+        attribute: :probe,
+        label: "Probe",
+        kinds: [:defp]
+      )
+    end
+
+    test "defp: висячий атрибут — за ним нет def" do
+      assert_compile_error(
+        ~r/^Probe: @probe: висячий атрибут: за ним нет def$/,
+        """
+        defp f(value), do: value
+        def call(value), do: f(value)
+        @probe :value
+        """,
+        attribute: :probe,
+        label: "Probe",
+        kinds: [:defp]
+      )
+    end
+
+    test "defp: динамическая голова без тела с атрибутом" do
+      assert_compile_error(
+        ~r/^Probe: @probe: динамическая голова без тела не поддерживается$/,
+        """
+        name = :dynamic
+        @probe :value
+        defp unquote(name)(value)
+        """,
+        attribute: :probe,
+        label: "Probe",
+        kinds: [:defp]
+      )
+    end
+
     test "висячий атрибут — за ним нет def" do
       assert_compile_error(
         ~r/^Probe: @probe: висячий атрибут: за ним нет def$/,
@@ -565,7 +974,30 @@ defmodule Core.DefAnnotationTest do
     assert_raise CompileError, message, fn -> compile_with(owner, body, opts) end
   end
 
+  defp assert_compile_error_raw(message, body) do
+    assert_raise CompileError, message, fn -> compile_raw(body) end
+  end
+
   defp compile(body, opts \\ @probe_opts), do: compile_with("Core.DefAnnotationTest.Probe", body, opts)
+
+  defp compile_raw(body) do
+    module = "Core.DefAnnotationTest.Compiled#{System.unique_integer([:positive])}"
+
+    [{compiled, _binary}] =
+      Code.compile_string("""
+      defmodule #{module} do
+        @moduledoc false
+      #{body}
+      end
+      """)
+
+    ExUnit.Callbacks.on_exit(fn ->
+      :persistent_term.erase({compiled, :declare})
+      :persistent_term.erase({compiled, :wrap})
+    end)
+
+    compiled
+  end
 
   defp compile_with(owner, body, opts) do
     module = "Core.DefAnnotationTest.Compiled#{System.unique_integer([:positive])}"

@@ -1,7 +1,8 @@
 defmodule Core.DefAnnotation do
   @moduledoc """
-  Публичный движок аннотаций над `def` (ADR-0102): владелец аннотации объявляет атрибут через
-  `install/3`, получает `c:declare/1` один раз на функцию и `c:wrap/3` на каждую клаузу.
+  Публичный движок аннотаций над `def` и `defp` (ADR-0102, ADR-0103): владелец аннотации
+  объявляет атрибут через `install/3`, получает `c:declare/1` один раз на функцию и `c:wrap/3`
+  на каждую клаузу.
 
   ## Владелец
 
@@ -18,13 +19,24 @@ defmodule Core.DefAnnotation do
   end
   ```
 
-  `use` владельца исключает `Kernel.def/1,2` из импорта и импортирует `def/1,2` движка.
-  Атрибут владельца ставится над `def`: `declare/1` вызывается один раз на функцию (имя и
-  арность), `wrap/3` — на каждую клаузу с её state. Значение атрибута — любой терм, включая
-  `nil`; отсутствие атрибута — отдельное состояние, и `nil` аннотацию не снимает. `declare/1`
-  видит `@doc` функции, а голова без тела с умолчаниями объявляет аннотацию на полной арности.
-  Порядок вложенности обёрток — порядок `use`: первый `use` — внешний слой. Голова, паттерны,
-  guards и домен функции остаются авторскими.
+  Виды определений, на которых владелец принимает аннотацию, объявляет `kinds:` у `install/3`:
+  литеральный непустой список без повторов из `:def` и `:defp`, по умолчанию `[:def]`. `use`
+  владельца исключает `Kernel.def/1,2` и `Kernel.defp/1,2` из импорта и импортирует подменные
+  `def/1,2` и `defp/1,2` движка независимо от набора: подмена в модуле общая, `kinds:` управляет
+  только приёмом аннотаций. Вид вне набора владельца — прозрачный pass-through, атрибут над
+  ним — `CompileError`.
+
+  Атрибут владельца ставится над объявленным видом: `declare/1` вызывается один раз на функцию
+  (имя и арность), `wrap/3` — на каждую клаузу с её state. Значение атрибута — любой терм,
+  включая `nil`; отсутствие атрибута — отдельное состояние, и `nil` аннотацию не снимает.
+  `declare/1` видит `@doc` функции, а голова без тела с умолчаниями объявляет аннотацию на
+  полной арности. Порядок вложенности обёрток — порядок `use`: первый `use` — внешний слой.
+  Голова, паттерны, guards и домен функции остаются авторскими.
+
+  `defp` получает полную семантику `def`: клаузы, guards, умолчания, голова без тела,
+  динамическая голова с телом, неявный `try` и те же проверки размещения. `@doc` над `defp`
+  Elixir отбрасывает с warning'ом: `declare/1` значение ещё видит, но владелец с `:defp` не
+  требует `@doc`.
 
   `{:error, reason}` владельца поднимается как `CompileError`
   `<label>: <name>/<arity>: <reason>`; исключение в reason рендерится `Exception.message/1`.
@@ -32,14 +44,16 @@ defmodule Core.DefAnnotation do
 
   ## Механика
 
-  `def/2` оставляет голову как есть, а тело уходит в маркер, который раскрывается при сохранении
-  определения, когда атрибут над функцией уже вычислен. Неявный `try` клаузы (`rescue`, `catch`,
-  `after`, `else`) нормализуется до `wrap`: `do:` извлекается, остальное уходит в `try` внутри
-  обёртки. `def/1` со статической головой объявляет аннотацию до `Kernel.def`. Динамическая
-  голова с телом поддержана через функцию маркера; динамическая голова без тела не
-  поддерживается.
+  `def/2` и `defp/2` оставляют голову как есть, а тело уходит в маркер, который раскрывается при
+  сохранении определения, когда атрибут над функцией уже вычислен. Неявный `try` клаузы
+  (`rescue`, `catch`, `after`, `else`) нормализуется до `wrap`: `do:` извлекается, остальное
+  уходит в `try` внутри обёртки. `def/1` и `defp/1` со статической головой объявляют аннотацию
+  до `Kernel.def` / `Kernel.defp`. Динамическая голова с телом поддержана через функцию маркера;
+  динамическая голова без тела не поддерживается. Вид определения передаётся раскрытию
+  внутренним аргументом и в `Context` не попадает.
 
-  `def` из `quote` модуля с движком, раскрытый в модуле без `install`, — обычный `Kernel.def`.
+  `def`/`defp` из `quote` модуля с движком, раскрытые в модуле без `install`, — обычные
+  `Kernel.def` / `Kernel.defp`.
 
   Всё происходит на этапе компиляции: движок принимает и возвращает AST, рантайм-эффектов нет.
   Модуль занимает в вызывающем атрибуты `@core_def_annotations` и
@@ -54,7 +68,8 @@ defmodule Core.DefAnnotation do
   @state :core_def_annotation_state
   @unset :"$core_def_annotation_unset"
   @required_keys ~w(attribute label)a
-  @optional_keys ~w(options)a
+  @optional_keys ~w(options kinds)a
+  @kinds [:def, :defp]
 
   @doc """
   Объявить функцию и собрать состояние по значению атрибута.
@@ -81,18 +96,20 @@ defmodule Core.DefAnnotation do
   # ===== подключение =====
 
   @doc """
-  Подключить аннотацию владельца `owner` к `def` модуля.
+  Подключить аннотацию владельца `owner` к `def` и `defp` модуля.
 
   Вызывается из `__using__` владельца с его `__CALLER__` и `__MODULE__`. Опции:
 
-  - `attribute:` — атом, обязателен: атрибут владельца над `def`;
+  - `attribute:` — атом, обязателен: атрибут владельца над определением;
   - `label:` — строка, обязательна: метка `CompileError` владельца и `install`;
   - `options:` — литеральный keyword, по умолчанию `[]`; приходит в
-    `c:declare/1` и `c:wrap/3` как `Context.options`.
+    `c:declare/1` и `c:wrap/3` как `Context.options`;
+  - `kinds:` — литеральный непустой список без повторов из `:def` и `:defp`, по умолчанию
+    `[:def]`: виды определений, на которых владелец принимает аннотацию.
 
   Опции разбираются `Core.Helper.Opts` при раскрытии `use`. Модуль владельца обязан быть
-  собран и экспортировать `declare/1` и `wrap/3`. Возвращает AST: импорт подменного `def` и
-  регистрацию владельца в модуле.
+  собран и экспортировать `declare/1` и `wrap/3`. Возвращает AST: импорт подменных
+  `def`/`defp` и регистрацию владельца в модуле.
   """
   @spec install(Macro.Env.t(), module(), keyword()) :: Macro.t()
 
@@ -104,35 +121,36 @@ defmodule Core.DefAnnotation do
     attribute = Helper.Opts.atom!(opts, :attribute, @label)
     label = Helper.Opts.binary!(opts, :label, @label)
     options = options!(opts)
+    kinds = kinds!(opts)
 
     ensure_owner!(owner)
 
     quote do
-      import Kernel, except: [def: 1, def: 2]
-      import Core.DefAnnotation, only: [def: 1, def: 2]
+      import Kernel, except: [def: 1, def: 2, defp: 1, defp: 2]
+      import Core.DefAnnotation, only: [def: 1, def: 2, defp: 1, defp: 2]
 
       Core.DefAnnotation.__install__(
         __MODULE__,
         unquote(owner),
-        {unquote(attribute), unquote(label), unquote(Macro.escape(options))}
+        {unquote(attribute), unquote(label), unquote(Macro.escape(options)), unquote(kinds)}
       )
     end
   end
 
   @doc false
-  @spec __install__(module(), module(), {atom(), String.t(), keyword()}) :: :ok
+  @spec __install__(module(), module(), {atom(), String.t(), keyword(), [atom()]}) :: :ok
 
-  def __install__(module, owner, {attribute, label, options}) do
+  def __install__(module, owner, {attribute, label, options, kinds}) do
     entries = owners(module)
 
-    if Enum.any?(entries, fn {used_owner, _attribute, _label, _options} -> used_owner == owner end),
+    if Enum.any?(entries, fn {used_owner, _attribute, _label, _options, _kinds} -> used_owner == owner end),
       do: Helper.Opts.reject!("#{label}: #{inspect(owner)}", "повторный use владельца аннотации")
 
-    case Enum.find(entries, fn {_owner, used_attribute, _label, _options} -> used_attribute == attribute end) do
+    case Enum.find(entries, fn {_owner, used_attribute, _label, _options, _kinds} -> used_attribute == attribute end) do
       nil ->
         :ok
 
-      {used_owner, _attribute, _label, _options} ->
+      {used_owner, _attribute, _label, _options, _kinds} ->
         Helper.Opts.reject!("#{label}: @#{attribute}", "атрибут уже занят владельцем #{inspect(used_owner)}")
     end
 
@@ -144,7 +162,7 @@ defmodule Core.DefAnnotation do
 
     Module.register_attribute(module, attribute, [])
     Module.put_attribute(module, attribute, @unset)
-    Module.put_attribute(module, @annotations, {owner, attribute, label, options})
+    Module.put_attribute(module, @annotations, {owner, attribute, label, options, kinds})
     :ok
   end
 
@@ -173,6 +191,20 @@ defmodule Core.DefAnnotation do
       else: Helper.Opts.reject!("#{@label}: options", "ожидается литеральный keyword, получено #{inspect(options)}")
   end
 
+  defp kinds!(opts) do
+    kinds = Keyword.get(opts, :kinds, [:def])
+
+    unless is_list(kinds) and kinds != [],
+      do: Helper.Opts.reject!("#{@label}: kinds", "ожидается непустой список видов, получено #{inspect(kinds)}")
+
+    Helper.Opts.allowed!(kinds, @kinds, "виды", "#{@label}: kinds")
+
+    if Enum.uniq(kinds) != kinds,
+      do: Helper.Opts.reject!("#{@label}: kinds", "ожидается список без повторов, получено #{inspect(kinds)}")
+
+    Enum.filter(@kinds, &(&1 in kinds))
+  end
+
   # ===== def =====
 
   @doc """
@@ -186,11 +218,12 @@ defmodule Core.DefAnnotation do
   defmacro def(call) do
     env = __CALLER__
 
-    if engine?(env) do
+    if engine?(env, :def) do
       quote do
         Core.DefAnnotation.__head__(
           unquote(Macro.escape(env)),
-          unquote(Macro.escape(call))
+          unquote(Macro.escape(call)),
+          :def
         )
 
         Kernel.def(unquote(call))
@@ -213,14 +246,14 @@ defmodule Core.DefAnnotation do
     env = __CALLER__
 
     cond do
-      not engine?(env) ->
+      not engine?(env, :def) ->
         quote(do: Kernel.def(unquote(call), unquote(expr)))
 
       Keyword.keyword?(expr) and Keyword.has_key?(expr, :do) ->
         quote do
           Kernel.def(
             unquote(call),
-            do: Core.DefAnnotation.__body__(unquote(call), unquote(clause_body(expr)))
+            do: Core.DefAnnotation.__body__(unquote(call), unquote(clause_body(expr)), :def)
           )
         end
 
@@ -232,33 +265,82 @@ defmodule Core.DefAnnotation do
     end
   end
 
-  # ---
+  # ===== defp =====
 
-  defp engine?(%Macro.Env{} = env), do: {:macro, __MODULE__} in Macro.Env.lookup_import(env, {:def, 2})
+  @doc """
+  Подмена `Kernel.defp/1` в модуле с аннотациями.
 
-  defp clause_body(expr) do
-    {body, rest} = Keyword.pop(expr, :do)
+  Голова без тела в модуле с движком объявляет аннотацию владельца, принявшего `:defp`, и уходит
+  в `Kernel.defp/1`. Голова остаётся авторской; в модуле без движка — `Kernel.defp/1` как есть.
+  """
+  # credo:disable-for-next-line Credo.Check.Readability.Specs
+  defmacro defp(call) do
+    env = __CALLER__
 
-    case rest do
-      [] -> body
-      rest -> {:try, [], [[{:do, body} | rest]]}
+    if engine?(env, :defp) do
+      quote do
+        Core.DefAnnotation.__head__(
+          unquote(Macro.escape(env)),
+          unquote(Macro.escape(call)),
+          :defp
+        )
+
+        Kernel.defp(unquote(call))
+      end
+    else
+      quote(do: Kernel.defp(unquote(call)))
+    end
+  end
+
+  @doc """
+  Подмена `Kernel.defp/2`: тело клаузы раскрывается движком вместе с аннотациями над функцией.
+
+  Голова не меняется: паттерны, guards, домен и кадр стека — авторские. Неявный `try` клаузы
+  остаётся внутри обёртки. В модуле без движка — `Kernel.defp/2` как есть; в модуле с движком
+  тело без `do:` — тоже `Kernel.defp/2` как есть, если над головой нет аннотации, иначе
+  `CompileError` «раскрыт мимо движка».
+  """
+  # credo:disable-for-next-line Credo.Check.Readability.Specs
+  defmacro defp(call, expr) do
+    env = __CALLER__
+
+    cond do
+      not engine?(env, :defp) ->
+        quote(do: Kernel.defp(unquote(call), unquote(expr)))
+
+      Keyword.keyword?(expr) and Keyword.has_key?(expr, :do) ->
+        quote do
+          Kernel.defp(
+            unquote(call),
+            do: Core.DefAnnotation.__body__(unquote(call), unquote(clause_body(expr)), :defp)
+          )
+        end
+
+      true ->
+        quote do
+          Core.DefAnnotation.__misplaced_def__(unquote(env.module), unquote(Macro.escape(call)))
+          Kernel.defp(unquote(call), unquote(expr))
+        end
     end
   end
 
   # ===== раскрытие =====
 
   @doc false
-  @spec __head__(Macro.Env.t(), Macro.t()) :: :ok
+  @spec __head__(Macro.Env.t(), Macro.t(), :def | :defp) :: :ok
 
-  def __head__(%Macro.Env{module: module} = env, call) do
+  def __head__(%Macro.Env{module: module} = env, call, kind) do
     case static_fun(call) do
       nil ->
+        gate_kinds!(module, kind, nil)
+
         if pending(module) != nil,
           do: reject_dynamic_head!(module)
 
         :ok
 
       {_name, _arity} = fun ->
+        gate_kinds!(module, kind, fun)
         states = annotate_head(module, env, call, fun)
         Module.put_attribute(module, @state, states)
         :ok
@@ -276,10 +358,11 @@ defmodule Core.DefAnnotation do
   end
 
   @doc false
-  @spec __body__(Macro.t(), Macro.t()) :: Macro.t()
+  @spec __body__(Macro.t(), Macro.t(), :def | :defp) :: Macro.t()
 
-  defmacro __body__(call, body) do
+  defmacro __body__(call, body, kind) do
     %Macro.Env{module: module, function: {_name, _arity} = fun} = env = __CALLER__
+    gate_kinds!(module, kind, fun)
     {body, states} = annotate_body(module, env, call, fun, body)
     Module.put_attribute(module, @state, states)
     body
@@ -290,7 +373,7 @@ defmodule Core.DefAnnotation do
   defp states(module), do: Module.get_attribute(module, @state) || %{}
 
   defp annotate_head(module, env, call, {_name, _arity} = fun) do
-    Enum.reduce(owners(module), states(module), fn {owner, attribute, label, options}, states ->
+    Enum.reduce(owners(module), states(module), fn {owner, attribute, label, options, _kinds}, states ->
       case attribute_value(module, attribute) do
         :none ->
           states
@@ -316,7 +399,7 @@ defmodule Core.DefAnnotation do
     {wrapped, states}
   end
 
-  defp annotate_clause(module, env, call, fun, {owner, attribute, label, options}, {wrappers, states}) do
+  defp annotate_clause(module, env, call, fun, {owner, attribute, label, options, _kinds}, {wrappers, states}) do
     key = {owner, fun}
 
     case attribute_value(module, attribute) do
@@ -337,6 +420,27 @@ defmodule Core.DefAnnotation do
         end
     end
   end
+
+  defp gate_kinds!(module, kind, fun) do
+    Enum.each(owners(module), &gate_kind!(module, kind, fun, &1))
+
+    :ok
+  end
+
+  defp gate_kind!(module, kind, fun, {_owner, attribute, label, _options, kinds}) do
+    if attribute_value(module, attribute) != :none and kind not in kinds do
+      Helper.Opts.reject!(
+        kind_where(label, attribute, fun),
+        kind_message(attribute, kind, kinds)
+      )
+    end
+  end
+
+  defp kind_where(label, attribute, nil), do: "#{label}: @#{attribute}"
+  defp kind_where(label, _attribute, fun), do: where(label, fun)
+
+  defp kind_message(attribute, kind, kinds),
+    do: "@#{attribute} стоит над #{kind}: аннотация — только у #{kinds_text(kinds)}"
 
   defp check_placement!(module, fun, attribute, label) do
     where = where(label, fun)
@@ -403,18 +507,18 @@ defmodule Core.DefAnnotation do
   @spec reject_dynamic_head!(module()) :: no_return()
 
   defp reject_dynamic_head!(module) do
-    {_owner, attribute, label, _options} = pending(module)
+    {_owner, attribute, label, _options, _kinds} = pending(module)
     Helper.Opts.reject!("#{label}: @#{attribute}", "динамическая голова без тела не поддерживается")
   end
 
   @spec reject_misplaced_def!(module(), Macro.t()) :: no_return()
 
   defp reject_misplaced_def!(module, call) do
-    {_owner, attribute, label, _options} = pending(module)
+    {_owner, attribute, label, _options, kinds} = pending(module)
 
     case static_fun(call) do
-      {name, arity} -> Helper.Opts.reject!("#{label}: #{name}/#{arity}", misplaced(:def, attribute))
-      nil -> Helper.Opts.reject!("#{label}: @#{attribute}", misplaced(:def, attribute))
+      {name, arity} -> Helper.Opts.reject!("#{label}: #{name}/#{arity}", misplaced(:def, attribute, kinds))
+      nil -> Helper.Opts.reject!("#{label}: @#{attribute}", misplaced(:def, attribute, kinds))
     end
   end
 
@@ -428,8 +532,8 @@ defmodule Core.DefAnnotation do
       nil ->
         :ok
 
-      {_owner, attribute, label, _options} ->
-        Helper.Opts.reject!("#{label}: #{name}/#{length(args)}", misplaced(kind, attribute))
+      {_owner, attribute, label, _options, kinds} ->
+        Helper.Opts.reject!("#{label}: #{name}/#{length(args)}", misplaced(kind, attribute, kinds))
     end
 
     :ok
@@ -443,15 +547,29 @@ defmodule Core.DefAnnotation do
       nil ->
         nil
 
-      {_owner, attribute, label, _options} ->
+      {_owner, attribute, label, _options, _kinds} ->
         Helper.Opts.reject!("#{label}: @#{attribute}", "висячий атрибут: за ним нет def")
     end
   end
 
   # ===== общее =====
 
+  defp engine?(%Macro.Env{} = env, kind),
+    do: {:macro, __MODULE__} in Macro.Env.lookup_import(env, {kind, 2})
+
+  defp clause_body(expr) do
+    {body, rest} = Keyword.pop(expr, :do)
+
+    case rest do
+      [] -> body
+      rest -> {:try, [], [[{:do, body} | rest]]}
+    end
+  end
+
+  defp kinds_text(kinds), do: Enum.join(kinds, ", ")
+
   defp pending(module) do
-    Enum.find(owners(module), fn {_owner, attribute, _label, _options} ->
+    Enum.find(owners(module), fn {_owner, attribute, _label, _options, _kinds} ->
       attribute_value(module, attribute) != :none
     end)
   end
@@ -467,10 +585,11 @@ defmodule Core.DefAnnotation do
     end
   end
 
-  defp misplaced(:def, attribute),
+  defp misplaced(:def, attribute, _kinds),
     do: "@#{attribute} стоит над def, раскрытым мимо движка (defdelegate, Kernel.def, тело не do:)"
 
-  defp misplaced(kind, attribute), do: "@#{attribute} стоит над #{kind}: аннотация — только у def"
+  defp misplaced(kind, attribute, kinds),
+    do: "@#{attribute} стоит над #{kind}: аннотация — только у #{kinds_text(kinds)}"
 
   defp owners(module) do
     case Module.get_attribute(module, @annotations) do
