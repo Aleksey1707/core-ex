@@ -499,6 +499,14 @@ defmodule Core.DefAnnotationTest do
           kinds: kinds
         )
       end
+
+      assert_compile_error(
+        ~r/^Probe: m\/1: @probe стоит над defmacro: аннотация — только у defp$/,
+        "@probe :value\ndefmacro m(value), do: value",
+        attribute: :probe,
+        label: "Probe",
+        kinds: [:defp]
+      )
     end
 
     test "отказ вида выигрывает у отказа динамической головы" do
@@ -529,10 +537,36 @@ defmodule Core.DefAnnotationTest do
 
     test "defp без do: с атрибутом — раскрыт мимо движка" do
       assert_compile_error(
-        ~r/^Probe: f\/1: @probe стоит над def, раскрытым мимо движка \(defdelegate, Kernel\.def, тело не do:\)$/,
+        ~r/^Probe: f\/1: @probe стоит над defp, раскрытым мимо движка \(Kernel\.defp, тело не do:\)$/,
         """
         @probe :value
         defp f(value), rescue: value
+        """,
+        attribute: :probe,
+        label: "Probe",
+        kinds: [:defp]
+      )
+    end
+
+    test "defp без do: у владельца [:def] — отказ вида" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над defp: аннотация — только у def$/,
+        """
+        @probe :value
+        defp f(value), rescue: value
+        """,
+        attribute: :probe,
+        label: "Probe"
+      )
+    end
+
+    test "Kernel.defp у владельца [:defp] — раскрыт мимо движка" do
+      assert_compile_error(
+        ~r/^Probe: f\/1: @probe стоит над defp, раскрытым мимо движка \(Kernel\.defp, тело не do:\)$/,
+        """
+        @probe :value
+        Kernel.defp f(value), do: value
+        def g(value), do: f(value)
         """,
         attribute: :probe,
         label: "Probe",
@@ -980,39 +1014,25 @@ defmodule Core.DefAnnotationTest do
 
   defp compile(body, opts \\ @probe_opts), do: compile_with("Core.DefAnnotationTest.Probe", body, opts)
 
-  defp compile_raw(body) do
-    module = "Core.DefAnnotationTest.Compiled#{System.unique_integer([:positive])}"
-
-    [{compiled, _binary}] =
-      Code.compile_string("""
-      defmodule #{module} do
-        @moduledoc false
-      #{body}
-      end
-      """)
-
-    ExUnit.Callbacks.on_exit(fn ->
-      :persistent_term.erase({compiled, :declare})
-      :persistent_term.erase({compiled, :wrap})
-    end)
-
-    compiled
-  end
+  defp compile_raw(body), do: compile_body(body)
 
   defp compile_with(owner, body, opts) do
-    module = "Core.DefAnnotationTest.Compiled#{System.unique_integer([:positive])}"
-
     use_line =
       case opts do
         [] -> "use #{owner}"
         _ -> "use #{owner}, #{inspect(opts)}"
       end
 
+    compile_body("#{use_line}\n#{body}")
+  end
+
+  defp compile_body(body) do
+    module = "Core.DefAnnotationTest.Compiled#{System.unique_integer([:positive])}"
+
     [{compiled, _binary}] =
       Code.compile_string("""
       defmodule #{module} do
         @moduledoc false
-        #{use_line}
       #{body}
       end
       """)

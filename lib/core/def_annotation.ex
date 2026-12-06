@@ -24,7 +24,8 @@ defmodule Core.DefAnnotation do
   владельца исключает `Kernel.def/1,2` и `Kernel.defp/1,2` из импорта и импортирует подменные
   `def/1,2` и `defp/1,2` движка независимо от набора: подмена в модуле общая, `kinds:` управляет
   только приёмом аннотаций. Вид вне набора владельца — прозрачный pass-through, атрибут над
-  ним — `CompileError`.
+  ним — `CompileError`. Подменные `def/1,2` и `defp/1,2` вручную не вызываются: их импортирует
+  `install/3`.
 
   Атрибут владельца ставится над объявленным видом: `declare/1` вызывается один раз на функцию
   (имя и арность), `wrap/3` — на каждую клаузу с её state. Значение атрибута — любой терм,
@@ -69,7 +70,7 @@ defmodule Core.DefAnnotation do
   @unset :"$core_def_annotation_unset"
   @required_keys ~w(attribute label)a
   @optional_keys ~w(options kinds)a
-  @kinds [:def, :defp]
+  @kinds ~w(def defp)a
 
   @doc """
   Объявить функцию и собрать состояние по значению атрибута.
@@ -259,7 +260,7 @@ defmodule Core.DefAnnotation do
 
       true ->
         quote do
-          Core.DefAnnotation.__misplaced_def__(unquote(env.module), unquote(Macro.escape(call)))
+          Core.DefAnnotation.__misplaced_def__(unquote(env.module), unquote(Macro.escape(call)), :def)
           Kernel.def(unquote(call), unquote(expr))
         end
     end
@@ -273,6 +274,7 @@ defmodule Core.DefAnnotation do
   Голова без тела в модуле с движком объявляет аннотацию владельца, принявшего `:defp`, и уходит
   в `Kernel.defp/1`. Голова остаётся авторской; в модуле без движка — `Kernel.defp/1` как есть.
   """
+  # Credo читает `defmacro defp(…)` как `def` без `@spec`, а `@spec defp(…)` разобрать не может.
   # credo:disable-for-next-line Credo.Check.Readability.Specs
   defmacro defp(call) do
     env = __CALLER__
@@ -318,7 +320,7 @@ defmodule Core.DefAnnotation do
 
       true ->
         quote do
-          Core.DefAnnotation.__misplaced_def__(unquote(env.module), unquote(Macro.escape(call)))
+          Core.DefAnnotation.__misplaced_def__(unquote(env.module), unquote(Macro.escape(call)), :defp)
           Kernel.defp(unquote(call), unquote(expr))
         end
     end
@@ -348,11 +350,11 @@ defmodule Core.DefAnnotation do
   end
 
   @doc false
-  @spec __misplaced_def__(module(), Macro.t()) :: :ok
+  @spec __misplaced_def__(module(), Macro.t(), :def | :defp) :: :ok
 
-  def __misplaced_def__(module, call) do
+  def __misplaced_def__(module, call, kind) do
     if pending(module) != nil,
-      do: reject_misplaced_def!(module, call)
+      do: reject_misplaced_def!(module, call, kind)
 
     :ok
   end
@@ -511,14 +513,14 @@ defmodule Core.DefAnnotation do
     Helper.Opts.reject!("#{label}: @#{attribute}", "динамическая голова без тела не поддерживается")
   end
 
-  @spec reject_misplaced_def!(module(), Macro.t()) :: no_return()
+  @spec reject_misplaced_def!(module(), Macro.t(), :def | :defp) :: no_return()
 
-  defp reject_misplaced_def!(module, call) do
+  defp reject_misplaced_def!(module, call, kind) do
     {_owner, attribute, label, _options, kinds} = pending(module)
 
     case static_fun(call) do
-      {name, arity} -> Helper.Opts.reject!("#{label}: #{name}/#{arity}", misplaced(:def, attribute, kinds))
-      nil -> Helper.Opts.reject!("#{label}: @#{attribute}", misplaced(:def, attribute, kinds))
+      {name, arity} -> Helper.Opts.reject!("#{label}: #{name}/#{arity}", misplaced(kind, attribute, kinds))
+      nil -> Helper.Opts.reject!("#{label}: @#{attribute}", misplaced(kind, attribute, kinds))
     end
   end
 
@@ -585,11 +587,14 @@ defmodule Core.DefAnnotation do
     end
   end
 
-  defp misplaced(:def, attribute, _kinds),
-    do: "@#{attribute} стоит над def, раскрытым мимо движка (defdelegate, Kernel.def, тело не do:)"
+  defp misplaced(kind, attribute, kinds) do
+    if kind in kinds,
+      do: "@#{attribute} стоит над #{kind}, раскрытым мимо движка (#{bypass(kind)})",
+      else: "@#{attribute} стоит над #{kind}: аннотация — только у #{kinds_text(kinds)}"
+  end
 
-  defp misplaced(kind, attribute, kinds),
-    do: "@#{attribute} стоит над #{kind}: аннотация — только у #{kinds_text(kinds)}"
+  defp bypass(:def), do: "defdelegate, Kernel.def, тело не do:"
+  defp bypass(:defp), do: "Kernel.defp, тело не do:"
 
   defp owners(module) do
     case Module.get_attribute(module, @annotations) do
