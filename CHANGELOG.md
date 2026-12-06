@@ -333,6 +333,14 @@
 
 ### Новое
 
+- **`Core.Otel.Span` — аннотация `@span` над `def` и `defp`.** `use Core.Otel.Span` ставит
+  атрибут; `@span "name"` задаёт имя, `@span [name:, kind:, attributes:]` — опции, `@span []` —
+  дефолт с именем `<Модуль>.<функция>/<арность>`. Scope — модуль функции, атрибуты статические,
+  kind по умолчанию `:internal`. Исключение и `%Core.Error{kind: :app}` записываются на span,
+  доменный отказ статус не меняет. `defmacro`, `defdelegate` и `defguard` не поддерживаются.
+  Правка потребителя не требуется; ручные `Core.Otel.span/3` можно оставить или заменить
+  аннотацией.
+
 - **`len:` у `Core.Prim.String` и `exact:` у `Core.Prim.Integer` / `Core.Prim.Decimal`.**
   Опции точной длины строки и точного значения числа: литерал или выражение (`len: @len`,
   `exact: @value`), не сочетаются с явными границами. У `Decimal` `exact:` проверяется на

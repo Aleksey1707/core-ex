@@ -20,7 +20,7 @@ PostgreSQL, event store, transactional outbox, адаптеры брокеров
 | `Core.Outbox.*` | transactional outbox: запись, поллер, доставка, чистильщик |
 | `Core.Mq.*`, `Core.PubSub.*` | адаптеры RabbitMQ Stream / Kafka и контракты pub/sub (клиенты — опциональные зависимости, см. ниже) |
 | `Core.Web.*` | граница HTTP: обёртка ответа, разбор параметров и заголовка `Prefer`, `%Error{}` → HTTP-статус, сведения событий на wire, сервер метрик |
-| `Core.Otel`, `Core.Otel.Messaging`, `Core.Otel.LogFilter` | пропагация OpenTelemetry через outbox и брокер, `trace_id` в metadata логов |
+| `Core.Otel`, `Core.Otel.Messaging`, `Core.Otel.Span`, `Core.Otel.LogFilter` | пропагация OpenTelemetry через outbox и брокер, аннотация `@span`, `trace_id` в metadata логов |
 | `Core.Helper.*` | транзакции, savepoint, advisory-локи, after-commit хуки |
 | `Core.*.PromEx` | плагины метрик для outbox, MQ, event sourcing, кешей, воркеров, cgroup |
 
@@ -622,6 +622,21 @@ OTel живёт в process dictionary и сам туда не попадает. 
 
 Собственный код потребителя, вызывающий `Core.Otel` напрямую, передаёт
 `scope: <свой модуль>` — иначе его span'ы будут приписаны библиотеке.
+
+Usecase и helper MAY нести аннотацию `@span`: `use Core.Otel.Span` ставит span над `def` и
+`defp`, scope берёт из модуля функции, а имя по умолчанию — `<Модуль>.<функция>/<арность>`:
+
+```elixir
+defmodule MyApp.Checkout.Submit do
+  use Core.Otel.Span
+
+  @span "checkout submit"
+  def run(cmd, context), do: ...
+end
+```
+
+Статические атрибуты задаются в `@span`, динамические — через `Core.Otel.set_attributes/1`.
+Исключения и `%Core.Error{kind: :app}` записываются на span; доменный отказ — нет.
 
 Обязанности потребителя:
 

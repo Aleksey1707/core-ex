@@ -70,6 +70,43 @@ Instrumentation scope по умолчанию — `:core`. Код потреби
 напрямую, передаёт `scope: <свой модуль>`, иначе его span'ы в бэкенде выглядят
 как span'ы библиотеки.
 
+## Аннотация `@span`
+
+`Core.Otel.Span` — владелец аннотации `@span` над `def` и `defp` (ADR-0104). `use Core.Otel.Span`
+ставит движок `Core.DefAnnotation`; `@span` оборачивает тело функции в `Core.Otel.span/3`.
+
+```elixir
+defmodule MyApp.Checkout.Submit do
+  use Core.Otel.Span
+
+  @span "checkout submit"
+  def run(cmd, context), do: ...
+
+  @span [kind: :client, attributes: %{"checkout.provider" => "acme"}]
+  defp call_provider(payload), do: ...
+end
+```
+
+- `@span "..."` — имя span'а как есть; `@span [...]` — keyword с `name`, `kind`, `attributes`;
+  `@span []` — дефолт. Дефолтное имя — `<Модуль>.<функция>/<арность>`; явное имя SHOULD выбирать
+  семантическое имя операции, а не техническое имя функции.
+- `kind` по умолчанию `:internal`; допустимы `:internal`, `:producer`, `:consumer`,
+  `:client`, `:server`.
+- `scope` — модуль функции; переопределения нет. Без SDK аннотация — no-op.
+- `attributes` — только статические, с бинарными ключами. Динамические значения —
+  `Core.Otel.set_attributes/1` в теле. ПДн и секреты в атрибутах — MUST NOT
+  («Персональные данные в выводе»).
+- Исключение и `exit` записываются на span; `throw` — нет. `{:error, %Core.Error{kind: :app}}`
+  записывается, доменный отказ (`kind: :domain`) и прочие результаты статус span'а не меняют.
+  Результат функции не меняется.
+- Автоматических атрибутов `code.*` и `links:` нет; вызов внешней системы аннотацией не
+  оборачивается — для него есть `Core.External.call/4`.
+- Аннотация — только над `def` и `defp`; `defmacro`, `defdelegate` и `defguard` — `CompileError`.
+  `@doc` над `defp` Elixir отбрасывает с warning'ом: владелец его не требует, ставить его не нужно.
+
+Проверяется: `test/core/otel/span_test.exs` — имя, kind, атрибуты, scope, вложенность, ошибки,
+`defp` и отказы сборки.
+
 ## Где ставить span
 
 Контекст трейса живёт в **process dictionary** вызывающего. Из этого следует всё остальное:

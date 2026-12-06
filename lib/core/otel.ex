@@ -33,6 +33,7 @@ defmodule Core.Otel do
 
   @attr_error_type "error.type"
   @attr_error_kind "core.error.kind"
+  @span_kinds ~w(internal producer consumer client server)a
 
   @typedoc "Носитель контекста трейса: карта строковых заголовков."
   @type carrier :: %{optional(String.t()) => String.t()}
@@ -48,7 +49,7 @@ defmodule Core.Otel do
 
   @span_opts_schema [
     kind: [
-      type: {:in, ~w(internal producer consumer client server)a},
+      type: {:in, @span_kinds},
       type_doc: "`t::opentelemetry.span_kind/0`",
       default: :internal,
       doc: "Вид span'а."
@@ -229,6 +230,11 @@ defmodule Core.Otel do
       :otel_ctx.detach(token)
     end
   end
+
+  @doc false
+  @spec __span_kinds__() :: [atom()]
+
+  def __span_kinds__, do: @span_kinds
 
   # ---
 
