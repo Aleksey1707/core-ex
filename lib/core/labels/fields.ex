@@ -7,8 +7,8 @@ defmodule Core.Labels.Fields do
       defmodule Payload do
         use Core.Es.Event.Payload,
           fields: [
-            name: [prim: MyApp.Domain.Sales.Account.Name],
-            limit: [prim: MyApp.Domain.Sales.Account.Limit, optional: true],
+            name: [prim: Project.Domain.Sales.Account.Name],
+            limit: [prim: Project.Domain.Sales.Account.Limit, optional: true],
             source: [type: :string]
           ]
 
@@ -31,10 +31,10 @@ defmodule Core.Labels.Fields do
   Так же — у структуры по полям (`Core.Struct`): вид поля задаёт её спека, `use Core.Labels.Fields`
   подключается после `use Core.Struct` и объявляет только `labels:`:
 
-      defmodule MyApp.Domain.Sales.Account.Address do
+      defmodule Project.Domain.Sales.Account.Address do
         use Core.Struct,
           fields: [
-            city: [prim: MyApp.Domain.Sales.Account.City],
+            city: [prim: Project.Domain.Sales.Account.City],
             checksum: [type: :string]
           ]
 
@@ -70,13 +70,13 @@ defmodule Core.Labels.Fields do
   struct'а сведений, варианта семейства — вид видимых полей задаёт `fields:` на языке спеки плагина по
   полям (`Core.Field`), её разбирает тот же нормализатор:
 
-      defmodule MyApp.Domain.Sales.Account.Address do
+      defmodule Project.Domain.Sales.Account.Address do
         defstruct [:city, :origin, :tags, :checksum]
 
         use Core.Labels.Fields,
           fields: [
-            city: [prim: MyApp.Domain.Sales.Account.City],
-            origin: [text: &MyApp.Domain.Sales.Account.Address.origin_text/1],
+            city: [prim: Project.Domain.Sales.Account.City],
+            origin: [text: &Project.Domain.Sales.Account.Address.origin_text/1],
             tags: [list: [text: &Atom.to_string/1]]
           ],
           labels: [
@@ -117,12 +117,12 @@ defmodule Core.Labels.Fields do
 
       defmodule Payload do
         use Core.Es.ValueChanged,
-          type: MyApp.Domain.Sales.Account.Name
+          type: Project.Domain.Sales.Account.Name
 
         use Core.Labels.Fields, change: "Название"
       end
 
-      defmodule MyApp.Domain.Sales.Account.TagsChanged do
+      defmodule Project.Domain.Sales.Account.TagsChanged do
         defstruct [:old_value, :new_value]
 
         use Core.Labels.Fields,

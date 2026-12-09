@@ -2,11 +2,11 @@ defmodule Core.Es.Aggregate.Repo.Pg do
   @moduledoc """
   Билдер write-репозитория event-sourced агрегата на хранилище событий (`Core.Es.Store`).
 
-      defmodule MyApp.Domain.<BC>.Account.Repo.Pg do
-        alias MyApp.Domain.<BC>.Account
+      defmodule Project.Domain.<BC>.Account.Repo.Pg do
+        alias Project.Domain.<BC>.Account
 
         use Core.Es.Aggregate.Repo.Pg,
-          behaviour: MyApp.Domain.<BC>.Account.Repo,
+          behaviour: Project.Domain.<BC>.Account.Repo,
           errors: Account.Errors,
           outbox: Account.Outbox
       end

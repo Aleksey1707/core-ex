@@ -20,7 +20,7 @@ defmodule Core.Web.ErrorMapper do
 
   Своя строка таблицы — свои клозы перед делегированием; `map/2` не макрос и не behaviour:
 
-      defmodule MyAppWeb.ErrorMapper do
+      defmodule ProjectWeb.ErrorMapper do
         @spec map(term()) :: Core.Web.ErrorMapper.result()
 
         def map(%Error{ns: :billing, code: :quota_exceeded} = err),

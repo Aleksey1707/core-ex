@@ -2,9 +2,9 @@ defmodule Core.Es.ProjectionCase do
   @moduledoc """
   Case-модуль проекции: очистка `clear/0` и ПДн read-модели на golden-фикстурах событий.
 
-      defmodule MyApp.Domain.<BC>.AccountList.ProjectionCaseTest do
+      defmodule Project.Domain.<BC>.AccountList.ProjectionCaseTest do
         use Core.Es.ProjectionCase,
-          projection: MyApp.Domain.<BC>.AccountList.Projection,
+          projection: Project.Domain.<BC>.AccountList.Projection,
           async: false
       end
 

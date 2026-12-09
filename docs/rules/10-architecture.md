@@ -11,7 +11,8 @@
 `:core` — библиотека, подключаемая git-зависимостью к нескольким разным приложениям.
 Она даёт фундамент (`Prim`, `Codec`, `Repo`, `Es`, `Outbox`, `Mq`, `PubSub`, `Helper`,
 `Web`, PromEx-плагины) в пространстве `Core.*`; домен, роутер с эндпоинтом и композиционный
-корень остаются у потребителя. Раскладка `MyApp.*` — `deps/core/docs/rules/app/10-architecture.md`,
+корень остаются у потребителя. Раскладка `Project.*` —
+`deps/core/docs/rules/app/10-architecture.md`,
 «Top-level namespaces».
 
 ## Главный инвариант: библиотека не знает потребителя
@@ -79,11 +80,11 @@ AST `lib/**/*.ex` и проверяет три правила:
 
 ```elixir
 config :core,
-  otp_app: :my_app,          # обязателен: app-env с DI-ключами потребителя; читает repo!/1 на компиляции call site
-  dao: MyApp.Infra.DAO,      # обязателен
-  codec: MyApp.Codec.Internal, # обязателен
+  otp_app: :project,          # обязателен: app-env с DI-ключами потребителя; читает repo!/1 на компиляции call site
+  dao: Project.Infra.DAO,      # обязателен
+  codec: Project.Codec.Internal, # обязателен
   tz: "Etc/UTC",             # опционален, дефолт "Etc/UTC"
-  telemetry_prefix: [:my_app], # опционален, дефолт [otp_app()]; префикс имён telemetry-событий
+  telemetry_prefix: [:project], # опционален, дефолт [otp_app()]; префикс имён telemetry-событий
   clock: Core.Clock.System   # опционален, дефолт; в config/test.exs — Core.Clock.Test
 
 config :core, Core.Security.Secret, secret_key: "<base64 fernet key>"

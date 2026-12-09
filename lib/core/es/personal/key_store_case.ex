@@ -3,9 +3,9 @@ defmodule Core.Es.Personal.KeyStoreCase do
   Контрактный набор порта хранилища ключей `Core.Es.Personal.KeyStore` — для своей реализации и
   для встроенной.
 
-      defmodule MyApp.Infra.KeyStoreTest do
+      defmodule Project.Infra.KeyStoreTest do
         use Core.Es.Personal.KeyStoreCase,
-          impl: MyApp.Infra.KeyStore,
+          impl: Project.Infra.KeyStore,
           async: true
       end
 

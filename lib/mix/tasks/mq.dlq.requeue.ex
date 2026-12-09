@@ -8,7 +8,7 @@ defmodule Mix.Tasks.Mq.Dlq.Requeue do
       mix mq.dlq.requeue --all
       mix mq.dlq.requeue --topic orders
       mix mq.dlq.requeue --id 42 --id 43
-      mix mq.dlq.requeue --all --repo MyApp.OtherRepo
+      mix mq.dlq.requeue --all --repo Project.OtherRepo
 
   `--all`, `--topic` и `--id` взаимоисключающи; `--id` повторяется. Порядок относительно уже
   обработанных сообщений исходного топика не восстанавливается.

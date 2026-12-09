@@ -147,7 +147,7 @@ Expected after deploy: fold events p99 <= 100.
 | `Warning.LeakyEnvironment` | утечка окружения в подпроцессы |
 | `Warning.MixEnv` | runtime-конфиг вместо `Mix.env/0` |
 | `Refactor.PassAsyncInTestCases` | явный `async:` в тестах (`deps/core/docs/rules/19-testing.md`) |
-| `Refactor.IoPuts` | `Logger` вместо `IO.puts` (`deps/core/docs/rules/20-agreements.md`, «Логирование (`Logger`)»); исключены `test/` и пути задач релиза в корне — `lib/my_app_app/release.ex` и `lib/my_app_app/release/` — в релизе нет `Mix.shell()`, и ответ оператору задачи `MyAppApp.Release.*` печатает `IO.puts` |
+| `Refactor.IoPuts` | `Logger` вместо `IO.puts` (`deps/core/docs/rules/20-agreements.md`, «Логирование (`Logger`)»); исключены `test/` и пути задач релиза в корне — `lib/project_app/release.ex` и `lib/project_app/release/` — в релизе нет `Mix.shell()`, и ответ оператору задачи `ProjectApp.Release.*` печатает `IO.puts` |
 
 Отключены осознанно:
 
@@ -174,17 +174,17 @@ Expected after deploy: fold events p99 <= 100.
   переименованием.
 
   ```elixir
-  alias MyApp.Codec.Internal, as: InCodec
-  alias MyApp.Codec.External, as: OutCodec
-  alias MyApp.Codec.Prim.Internal, as: PrimInCodec
+  alias Project.Codec.Internal, as: InCodec
+  alias Project.Codec.External, as: OutCodec
+  alias Project.Codec.Prim.Internal, as: PrimInCodec
   ```
 
   `InCodec` / `OutCodec` — entity-фасады (Prim + плагины); `PrimInCodec` — явный Prim-only.
 - Репозиторий агрегата (`<Aggregate>.Repo`) MUST адресоваться через алиас **агрегата**:
-  `alias MyApp.Domain.<BC>.<Aggregate>` → `<Aggregate>.Repo.Pg.Schema`. Отдельный
+  `alias Project.Domain.<BC>.<Aggregate>` → `<Aggregate>.Repo.Pg.Schema`. Отдельный
   `alias …<Aggregate>.Repo` — MUST NOT: короткое имя `Repo` в том же файле почти всегда
   занято `Core.Repo` (`use Repo.Pg`), и такой алиас молча его перебивает (`13-repos.md`).
-- `MyApp.Infra.DAO` — единственный `Ecto.Repo`; обращаться к нему из web-слоя MUST NOT — ссылку
+- `Project.Infra.DAO` — единственный `Ecto.Repo`; обращаться к нему из web-слоя MUST NOT — ссылку
   ловит сборка (`10-architecture.md`, «Boundary»).
 - `Core.Config` требует `require Config` рядом с алиасом: `repo!/1` — макрос.
 - Типовые конфликты приложения и их разрешение MUST быть выписаны таблицей в локальном своде:
@@ -227,7 +227,7 @@ MUST NOT ссылаться на **чужие** проекты и репозит
 («зеркало X», «портировать в Y», «сделано как в Z»).
 
 Чужой — тот, что не входит в этот же продукт. Компоненты одного продукта, разнесённые по
-репозиториям (`my_app_back`, `my_app_front`, `my_app_proxy`, `my_app_docs`), друг другу не
+репозиториям (`project_back`, `project_front`, `project_proxy`, `project_docs`), друг другу не
 чужие: ссылка на компонент-сосед MAY — его именем, его namespace и путём внутри него.
 
 Перечень компонентов MUST лежать в `CONTEXT.md` в корне репозитория, рядом с глоссарием: имя
@@ -240,7 +240,7 @@ MUST NOT ссылаться на **чужие** проекты и репозит
 Схема тега повторяет `acme/billing`.
 
 <!-- хорошо — компонент из перечня `CONTEXT.md` -->
-Схема тега — контракт с `my_app_front`: новый тег выкладывается вместе с ним.
+Схема тега — контракт с `project_front`: новый тег выкладывается вместе с ним.
 ```
 
 Разрешены ссылки на **библиотеки** и внешние спецификации: hex-зависимости, их документация,
@@ -264,7 +264,7 @@ Tidewave — MCP-сервер внутри dev-узла: агент выполн
 
 - Зависимость MUST объявляться `only: :dev`: в test и в релиз пакет не попадает, а документация
   пакета запрещает включать его в prod. `only:` шире `:dev` — MUST NOT.
-- Плаг MUST стоять в `MyAppWeb.Endpoint` под `if Code.ensure_loaded?(Tidewave)`, прямо над блоком
+- Плаг MUST стоять в `ProjectWeb.Endpoint` под `if Code.ensure_loaded?(Tidewave)`, прямо над блоком
   `if code_reloading?`. README пакета ставит условие `Mix.env() == :dev`; условие по наличию
   зависимости оставляет список окружений одному `only:` в `mix.exs`, без второго в эндпоинте.
   Безусловный `plug Tidewave` — MUST NOT. После `Plug.Parsers` или `Phoenix.LiveReloader` плаг
@@ -283,7 +283,7 @@ plug Tidewave, allow_remote_access: true
 # хорошо — mix.exs
 {:tidewave, "~> 0.9", only: :dev}
 
-# хорошо — lib/my_app_web/endpoint.ex
+# хорошо — lib/project_web/endpoint.ex
 if Code.ensure_loaded?(Tidewave) do
   plug Tidewave
 end

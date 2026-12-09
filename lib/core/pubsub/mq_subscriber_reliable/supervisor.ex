@@ -45,23 +45,23 @@ defmodule Core.PubSub.MqSubscriberReliable.Supervisor do
       {Core.PubSub.MqSubscriberReliable.Supervisor,
        enabled: true,
        component: "notify",
-       name: MyApp.Notify.Subscribers,
+       name: Project.Notify.Subscribers,
        dlq_writer:
          {Core.Mq.Stream.Writer,
-          connection: MyApp.Mq.Connection, reference_prefix: "notify-dlq", name: MyApp.Notify.Dlq},
+          connection: Project.Mq.Connection, reference_prefix: "notify-dlq", name: Project.Notify.Dlq},
        topics: [
          [
            reader:
              {Core.Mq.Stream.Reader,
-              connection: MyApp.Mq.Connection,
+              connection: Project.Mq.Connection,
               topic: "accounts",
               subscriber_name: "notify",
-              name: MyApp.Notify.AccountsReader},
+              name: Project.Notify.AccountsReader},
            subscriber: [
-             name: MyApp.Notify.AccountsSubscriber,
+             name: Project.Notify.AccountsSubscriber,
              topic: "accounts",
-             from_message: &MyApp.Notify.from_message/1,
-             on_message: &MyApp.Notify.on_message/3
+             from_message: &Project.Notify.from_message/1,
+             on_message: &Project.Notify.on_message/3
            ]
          ]
        ]}

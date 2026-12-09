@@ -14,8 +14,8 @@
 | Case | Когда |
 |---|---|
 | `ExUnit.Case` | чистые модули: Prim, Enum, кодеки, агрегаты, презентеры, хелперы |
-| `MyAppTest.DataCase` | всё, что ходит в `MyApp.Infra.DAO`: репозитории, usecases, воркеры |
-| `MyAppTest.ConnCase` | контроллеры и плаги |
+| `ProjectTest.DataCase` | всё, что ходит в `Project.Infra.DAO`: репозитории, usecases, воркеры |
+| `ProjectTest.ConnCase` | контроллеры и плаги |
 | `Core.Es.EventCompatCase` | golden-фикстуры событий агрегата |
 | `Core.Es.ProjectionCase` | очистка `clear/0` проекции |
 | `Core.Labels.CompletenessCase` | полнота подписей, если приложение отдаёт сведения событий |
@@ -25,20 +25,20 @@
 - Собственный case-модуль совместимости событий MUST NOT: библиотечный уже держит все инварианты
   (`deps/core/docs/rules/14-events-outbox.md`, «Совместимость событий»), а копия расходится с
   форматом конверта.
-- `MyAppTest.DataCase` MUST поднимать sandbox через
-  `Ecto.Adapters.SQL.Sandbox.start_owner!(MyApp.Infra.DAO, shared: not tags[:async])` и
+- `ProjectTest.DataCase` MUST поднимать sandbox через
+  `Ecto.Adapters.SQL.Sandbox.start_owner!(Project.Infra.DAO, shared: not tags[:async])` и
   останавливать владельца в `on_exit`: на shared mode при `async: false` держатся прогон проекции
   и процесс, стартующий внутри вызова (`deps/core/docs/rules/19-testing.md`, «Процессы»).
 
 ```elixir
 # плохо — checkout без shared mode: процесс, стартующий внутри вызова, соединения не получит
 setup tags do
-  :ok = Ecto.Adapters.SQL.Sandbox.checkout(MyApp.Infra.DAO)
+  :ok = Ecto.Adapters.SQL.Sandbox.checkout(Project.Infra.DAO)
 end
 
 # хорошо — test/support/data_case.ex
 setup tags do
-  pid = Ecto.Adapters.SQL.Sandbox.start_owner!(MyApp.Infra.DAO, shared: not tags[:async])
+  pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Project.Infra.DAO, shared: not tags[:async])
   on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
   :ok
 end
@@ -46,22 +46,22 @@ end
 
 ## Раскладка `test/`
 
-- Тест модуля SHOULD лежать по пути модуля: `MyApp.Domain.<BC>.<Aggregate>` —
-  `test/my_app/domain/<bc>/<aggregate>_test.exs`. Тест находится по имени модуля так же, как
+- Тест модуля SHOULD лежать по пути модуля: `Project.Domain.<BC>.<Aggregate>` —
+  `test/project/domain/<bc>/<aggregate>_test.exs`. Тест находится по имени модуля так же, как
   сам модуль (`10-architecture.md`, «Раскладка»).
-- Тест, который держит норму на всём дереве, — ратчет («Ратчеты») — MUST лежать в `test/my_app/`:
+- Тест, который держит норму на всём дереве, — ратчет («Ратчеты») — MUST лежать в `test/project/`:
   модуля, по пути которого его положить, у него нет. Исключение — ратчет, чей тест-модуль назван в
-  namespace web (`MyAppWeb.IfMatchSpecTest`, сверка спецификаций поверхностей): он лежит в
-  `test/my_app_web/`, путь следует за именем модуля.
+  namespace web (`ProjectWeb.IfMatchSpecTest`, сверка спецификаций поверхностей): он лежит в
+  `test/project_web/`, путь следует за именем модуля.
 - Архитектурного теста на направления зависимостей нет: «web не ссылается на `*Repo` и `DAO`» и
   ссылки мимо `exports` контекста ловит сборка (`10-architecture.md`, «Boundary»).
-- Case-модули (`MyAppTest.DataCase`, `MyAppTest.ConnCase`) и прочая обвязка MUST лежать в
-  `test/support/` в границе `MyAppTest` («Case-модули», «Обвязка `test/support`»): это не тесты,
+- Case-модули (`ProjectTest.DataCase`, `ProjectTest.ConnCase`) и прочая обвязка MUST лежать в
+  `test/support/` в границе `ProjectTest` («Case-модули», «Обвязка `test/support`»): это не тесты,
   а код, который компилируется в `:test`.
 
 ```text
-test/my_app/domain/<bc>/<aggregate>_test.exs          # тест модуля — по его пути
-test/my_app/enum_docs_test.exs                        # ратчет — норма на всём дереве
+test/project/domain/<bc>/<aggregate>_test.exs          # тест модуля — по его пути
+test/project/enum_docs_test.exs                        # ратчет — норма на всём дереве
 test/support/{data_case,conn_case}.ex                 # обвязка
 ```
 
@@ -73,7 +73,7 @@ test/support/{data_case,conn_case}.ex                 # обвязка
 | `*_seed.ex` | наполнение БД связанными агрегатами под тест |
 | `*_contract.ex` | общие наборы тестов behaviour (`deps/core/docs/rules/19-testing.md`, «Контрактные тесты behaviour») |
 | дублёры внешних систем | канал, брокер, каталог пользователей без сети |
-| `mocks.ex` | мок порта проверки доступа `MyAppTest.Authz` («Проверка доступа») |
+| `mocks.ex` | мок порта проверки доступа `ProjectTest.Authz` («Проверка доступа») |
 | `test/support/fixtures/events/**` | снимки wire-формата событий |
 
 - Сборка фикстур доменными конструкторами и событиями, а не строками в БД, —
@@ -86,8 +86,8 @@ test/support/{data_case,conn_case}.ex                 # обвязка
 
 ## Проверка доступа
 
-Порт `MyApp.Authz` (`10-architecture.md`, «Проверка доступа») в тестах закрывает мок Mox:
-`Mox.defmock(MyAppTest.Authz, for: MyApp.Authz)` в `test/support/mocks.ex`, `config/test.exs`
+Порт `Project.Authz` (`10-architecture.md`, «Проверка доступа») в тестах закрывает мок Mox:
+`Mox.defmock(ProjectTest.Authz, for: Project.Authz)` в `test/support/mocks.ex`, `config/test.exs`
 называет его реализацией порта, `{:mox, "~> 1.2", only: :test}` — в `deps` приложения. Ожидания
 Mox принадлежат процессу теста, и тест с моком остаётся `async: true`.
 
@@ -96,7 +96,7 @@ Mox принадлежат процессу теста, и тест с моко�
   готовит только свой контекст: роли, учётные записи и проекции контекста прав тесту предметной
   логики не нужны.
 - Если порт реализует контекст прав, каждый модуль декларации MUST иметь интеграционный тест с
-  боевой реализацией: `Mox.stub_with(MyAppTest.Authz, MyApp.Domain.<BC>.Authz)`, отказ
+  боевой реализацией: `Mox.stub_with(ProjectTest.Authz, Project.Domain.<BC>.Authz)`, отказ
   `{:error, %Error{code: :access_denied}}` без выданного права и успех с ним; права выдают usecases
   контекста прав. Только он видит, что `account:` и пространства декларации сходятся с выданными
   правами. Операции модуля — табличным тестом в том же модуле теста: строка на usecase и
@@ -108,33 +108,33 @@ Mox принадлежат процессу теста, и тест с моко�
   «Case-модули»).
 - Контрактный набор behaviour на мок не распространяется — его место занимает интеграционный тест
   модуля декларации (`deps/core/docs/rules/19-testing.md`, «Контрактные тесты behaviour»).
-- Декларация `use MyApp.Authz` в тестовом модуле MUST NOT: макрос выводит оглавление из имени
-  модуля, и тестовый модуль вне `MyApp.Domain.<BC>.*` не собирается. Usecase тестируется через его
+- Декларация `use Project.Authz` в тестовом модуле MUST NOT: макрос выводит оглавление из имени
+  модуля, и тестовый модуль вне `Project.Domain.<BC>.*` не собирается. Usecase тестируется через его
   модуль, порт закрывает мок; тест самого макроса порта заводит фикстуру контекста.
 - Тест макроса порта MUST проходить три случая `CompileError` на фикстуре контекста: ключ
   `check_user/3` вне декларации, операция, не объявленная в оглавлении, и операции не литералом —
   с файлом и строкой вызова `check_user`. Сборочную сверку тест usecase не видит: модуль с ошибкой
   до него не собирается.
-- Приложение, у которого порт закрывает заглушка `MyApp.Authz.Stub`, MAY не заводить мок: тест
+- Приложение, у которого порт закрывает заглушка `Project.Authz.Stub`, MAY не заводить мок: тест
   usecase идёт с заглушкой из `config/test.exs`, интеграционных тестов доступа нет — модели прав
   нет.
 
 ```elixir
 # плохо — тест логики отмены поднимает модель прав: выдачу роли и прогон её проекции
 setup %{user_id: user_id} do
-  :ok = MyAppTest.RightsSeed.grant(user_id, :orders, ~w(update)a)
-  :ok = Core.Es.Projection.Test.run_until_idle(MyApp.Domain.Rights.Access.Projection)
+  :ok = ProjectTest.RightsSeed.grant(user_id, :orders, ~w(update)a)
+  :ok = Core.Es.Projection.Test.run_until_idle(Project.Domain.Rights.Access.Projection)
 end
 
-# хорошо — test/my_app/domain/orders/order/client/usecases_test.exs: логика — с моком
+# хорошо — test/project/domain/orders/order/client/usecases_test.exs: логика — с моком
 setup do
-  Mox.stub(MyAppTest.Authz, :check, fn _account, _namespace, _ops, _context -> :ok end)
+  Mox.stub(ProjectTest.Authz, :check, fn _account, _namespace, _ops, _context -> :ok end)
   :ok
 end
 
 # хорошо — там же, describe «доступ»: операция — с боевой реализацией
 setup do
-  Mox.stub_with(MyAppTest.Authz, MyApp.Domain.Rights.Authz)
+  Mox.stub_with(ProjectTest.Authz, Project.Domain.Rights.Authz)
   :ok
 end
 ```
@@ -147,10 +147,10 @@ end
 
 Ветку `:accepted` usecase с ожиданием (`:projection_timeout` / `:projection_rebuilding` →
 `{:accepted, id, version}`, `10-architecture.md`, «Usecases») приложение MUST проверять тестом
-usecase через `Core.Es.Projection.Test.with_rebuilding/2` в `MyAppTest.DataCase, async: false` —
+usecase через `Core.Es.Projection.Test.with_rebuilding/2` в `ProjectTest.DataCase, async: false` —
 **одним** на модуль usecases, который ждёт проекцию: ветка живёт в его хелпере ожидания, и у
 каждого модуля она своя. Ответ 202 на `:accepted` у всех контроллеров один, и его покрывает тест
-хелпера `MyAppWeb.Accepted` как чистой функции: `ConnCase` ради ветки не нужен. Механика и запрет
+хелпера `ProjectWeb.Accepted` как чистой функции: `ConnCase` ради ветки не нужен. Механика и запрет
 доводить тест до `:projection_timeout` — `deps/core/docs/rules/19-testing.md`, «Ветка неготовой
 read-модели».
 
@@ -166,7 +166,7 @@ read-модели».
 ```elixir
 # плохо — прогон и чтение ради версии: её уже вернул usecase
 {:ok, {:accepted, id, _version}} = <Aggregate>.<Actor>.Usecases.open(context)
-:ok = Core.Es.Projection.Test.run_until_idle(MyApp.Domain.<BC>.<ReadModel>.Projection)
+:ok = Core.Es.Projection.Test.run_until_idle(Project.Domain.<BC>.<ReadModel>.Projection)
 {:ok, view} = <Aggregate>.<Actor>.Usecases.get(id, :current, context)
 {:ok, _closed} = <Aggregate>.<Actor>.Usecases.close(id, Version.new!(view.version), context)
 
@@ -192,22 +192,22 @@ read-модели».
 | страница выборки — в query, а не в теле запроса | `15-web-api.md`, «Поверхности и версии» |
 | у каждого события название и автор — учётная запись, у struct'а, Enum и id нагрузки — объявление подписей | `11-domain.md`, «Подписи» |
 
-- Ратчет описаний enum — `test/my_app/enum_docs_test.exs`, один на приложение:
-  `use Core.Enum.DocsCase, otp_app: :my_app`, а не своя копия сверки; что он сверяет —
+- Ратчет описаний enum — `test/project/enum_docs_test.exs`, один на приложение:
+  `use Core.Enum.DocsCase, otp_app: :project`, а не своя копия сверки; что он сверяет —
   `deps/core/docs/rules/19-testing.md`, «Enum: описания и внешние коды».
-- Ратчет wire-тегов событий — `test/my_app/es/event_tags_test.exs`, один на приложение:
-  `use Core.Es.Event.TagsCase, otp_app: :my_app`, а не своя копия сверки; зонтичное приложение
+- Ратчет wire-тегов событий — `test/project/es/event_tags_test.exs`, один на приложение:
+  `use Core.Es.Event.TagsCase, otp_app: :project`, а не своя копия сверки; зонтичное приложение
   перечисляет в `otp_app:` все приложения одной базы. Что он сверяет и как снимается проверка
   с записанного тега без префикса — `deps/core/docs/rules/19-testing.md`, «Wire-теги событий».
-- Ратчет `constraint_errors` — `test/my_app/repo/constraint_errors_test.exs`, один на
-  приложение: `use Core.Repo.ConstraintErrorsCase, otp_app: :my_app`, а не своя копия сверки;
+- Ратчет `constraint_errors` — `test/project/repo/constraint_errors_test.exs`, один на
+  приложение: `use Core.Repo.ConstraintErrorsCase, otp_app: :project`, а не своя копия сверки;
   что он сверяет — `deps/core/docs/rules/19-testing.md`, «`constraint_errors`».
-- Ратчет полноты подписей — `test/my_app/labels/completeness_test.exs`, один на приложение.
+- Ратчет полноты подписей — `test/project/labels/completeness_test.exs`, один на приложение.
   Приложение, отдающее сведения событий, MUST подключить его: `use Core.Labels.CompletenessCase,
-  otp_app: :my_app`, а не своя копия сверки и не тест на агрегат. Что он сверяет —
+  otp_app: :project`, а не своя копия сверки и не тест на агрегат. Что он сверяет —
   `deps/core/docs/rules/11-domain.md`, «Ратчет полноты».
-- Ратчет спецификаций OpenAPI — `test/my_app_web/api_spec_test.exs`, один на приложение.
-  Приложение с `open_api_spex` MUST подключить его: `use Core.Web.ApiSpecCase, otp_app: :my_app`.
+- Ратчет спецификаций OpenAPI — `test/project_web/api_spec_test.exs`, один на приложение.
+  Приложение с `open_api_spex` MUST подключить его: `use Core.Web.ApiSpecCase, otp_app: :project`.
   Спецификации он находит сам — модули с `@behaviour OpenApiSpex.OpenApi`; что он сверяет — его
   `@moduledoc`.
 - Новый ратчет MUST объяснять в `@moduledoc`, какое правило он проверяет и почему проверка
@@ -255,7 +255,7 @@ read-модели».
 stub(CriticalErrorMock, :report, fn _reason, _stacktrace -> "id" end)
 assert %{"data" => %{"errorId" => "id"}} = json_response(conn, 500)
 
-# хорошо — MyAppTest.ConnCase, тестовый режим SDK
+# хорошо — ProjectTest.ConnCase, тестовый режим SDK
 setup do
   Sentry.Test.setup_sentry(dedup_events: false)
 end
@@ -323,18 +323,18 @@ ExUnit.start()
 
 # хорошо — одна функция для дерева и теста
 def subscribers do
-  [[name: MyApp.<Component>.OrdersSubscriber, topic: "orders",
-    from_message: &MyApp.<Component>.from_message/1, on_message: &MyApp.<Component>.on_message/3]]
+  [[name: Project.<Component>.OrdersSubscriber, topic: "orders",
+    from_message: &Project.<Component>.from_message/1, on_message: &Project.<Component>.on_message/3]]
 end
 
 topics: Enum.map(subscribers(), &[reader: reader(&1), subscriber: &1])
-:ok = Core.Outbox.Test.drain(MyApp.<Component>.subscribers())
+:ok = Core.Outbox.Test.drain(Project.<Component>.subscribers())
 
 # config/test.exs — runtime-блок очереди в :test пропущен, дерево выключено
-config :my_app, Core.Outbox.Supervisor, enabled: false
+config :project, Core.Outbox.Supervisor, enabled: false
 
 # config/test.exs — реактор дождётся соединения, которое держит тест
-config :my_app, MyApp.Infra.DAO,
+config :project, Project.Infra.DAO,
   pool: Ecto.Adapters.SQL.Sandbox,
   queue_target: 5_000
 ```

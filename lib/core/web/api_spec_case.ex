@@ -5,9 +5,9 @@ if Code.ensure_loaded?(OpenApiSpex) do
     @moduledoc """
     Case-модуль спецификаций OpenAPI приложения: параметры страницы — в query, а не в теле запроса.
 
-        defmodule MyAppWeb.ApiSpecTest do
+        defmodule ProjectWeb.ApiSpecTest do
           use Core.Web.ApiSpecCase,
-            otp_app: :my_app,
+            otp_app: :project,
             async: true
         end
 

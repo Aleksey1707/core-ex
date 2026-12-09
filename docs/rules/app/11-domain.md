@@ -1,6 +1,6 @@
 # Домен приложения
 
-- **Область.** `lib/my_app/codec/**`, `lib/my_app/domain/**`: профили и фасады Codec, реестр
+- **Область.** `lib/project/codec/**`, `lib/project/domain/**`: профили и фасады Codec, реестр
   плагинов, агрегаты и их Prim, справочники, сборка `%Context{}`.
 - **Читать перед.** Новым Prim, Enum, кодеком или агрегатом; правкой профилей Codec и реестра
   плагинов; правкой `ContextFactory`; новым событием у приложения, отдающего сведения событий.
@@ -18,8 +18,8 @@
 
 | Профиль | Где применяется | Что задаёт |
 |---|---|---|
-| `MyApp.Codec.Prim.Internal` | БД, outbox, MQ, события | форму хранения: `uuid: :full`, `datetime: :datetime`, `datetime_tz: "Etc/UTC"`, `date: :date`, `decimal: :decimal` |
-| `MyApp.Codec.Prim.External` | HTTP JSON | форму контракта: `uuid: :hex`, `datetime: :iso8601`, `datetime_tz: :app` либо `:keep`, `date: :iso8601`, `decimal: :string` |
+| `Project.Codec.Prim.Internal` | БД, outbox, MQ, события | форму хранения: `uuid: :full`, `datetime: :datetime`, `datetime_tz: "Etc/UTC"`, `date: :date`, `decimal: :decimal` |
+| `Project.Codec.Prim.External` | HTTP JSON | форму контракта: `uuid: :hex`, `datetime: :iso8601`, `datetime_tz: :app` либо `:keep`, `date: :iso8601`, `decimal: :string` |
 
 - Момент времени MUST храниться в UTC, а наружу уходить в зоне приложения либо как записан
   (`datetime_tz:` внешнего профиля) — но не наоборот: приложение с локальной зоной в БД
@@ -32,11 +32,11 @@
 
 ## Фасады и реестр плагинов
 
-Фасады — `MyApp.Codec.Internal` (алиас `InCodec`) и `MyApp.Codec.External` (`OutCodec`); список
-плагинов у них **общий** — `MyApp.Codec.plugins/0`.
+Фасады — `Project.Codec.Internal` (алиас `InCodec`) и `Project.Codec.External` (`OutCodec`); список
+плагинов у них **общий** — `Project.Codec.plugins/0`.
 
 - Плагины контекста MUST объявляться в его оглавлении (`10-architecture.md`,
-  «Модуль-оглавление») функцией `codec_plugins/0`, а `MyApp.Codec.plugins/0` MUST склеивать их из
+  «Модуль-оглавление») функцией `codec_plugins/0`, а `Project.Codec.plugins/0` MUST склеивать их из
   списка контекстов: новый кодек правит свой контекст, а не центральный список. Склейка идёт на
   компиляции фасада и правки библиотеки не требует; правка оглавления перекомпилирует фасад.
 - Новый entity-кодек (`use Core.Codec.Plugin`) MUST попадать в `codec_plugins/0` своего
@@ -44,7 +44,7 @@
   `dump/1` его значения даёт предупреждение при сборке и `FunctionClauseError`, `load/2` —
   `ArgumentError` (`deps/core/docs/rules/11-domain.md`, «Codec (Prim и Entity)»).
 - В реестре MUST быть `Core.Outbox.Codec` — иначе запись outbox не сериализуется. Плагин
-  библиотеки ни одному контексту не принадлежит: его добавляет `MyApp.Codec.plugins/0`.
+  библиотеки ни одному контексту не принадлежит: его добавляет `Project.Codec.plugins/0`.
 - Вложенная сущность агрегата — тоже плагин реестра, а не приватный хелпер внутри кодека
   агрегата: иначе её форму нельзя ни переиспользовать, ни покрыть round-trip-тестом.
 - Кодеки представлений (`<Aggregate>.View.Codec`) генерирует `use Core.View`, кодеки событий —
@@ -56,9 +56,9 @@
 Объявление в оглавлении — пример `10-architecture.md`, «Модуль-оглавление»; склейка:
 
 ```elixir
-# lib/my_app/codec.ex — склейка контекстов и плагин библиотеки
+# lib/project/codec.ex — склейка контекстов и плагин библиотеки
 @plugins [
-  Core.Outbox.Codec | MyApp.Domain.Orders.codec_plugins() ++ MyApp.Domain.Billing.codec_plugins()
+  Core.Outbox.Codec | Project.Domain.Orders.codec_plugins() ++ Project.Domain.Billing.codec_plugins()
 ]
 
 def plugins, do: @plugins
@@ -235,10 +235,10 @@ MUST NOT: домен контекста не знает.
   задаёт имя, а не `defmodule` внутри `defmodule`, и отдельный файл разрывает цикл компиляции,
   когда Prim нужен модулю, от которого зависит сам агрегат.
 - Значение без агрегата-владельца (его делят несколько агрегатов контекста) MUST лежать в
-  `values/` контекста — `MyApp.Domain.<BC>.Values.<Value>` в `<bc>/values/<value>.ex`. Значение,
+  `values/` контекста — `Project.Domain.<BC>.Values.<Value>` в `<bc>/values/<value>.ex`. Значение,
   общее нескольким контекстам, лежит в контексте, который его вводит, — в каталоге
   агрегата-владельца или в `values/` — и входит в его `exports` (`10-architecture.md`, «Состав
-  контекста», «Boundary»). Общий namespace примитивов приложения (`MyApp.Prim`) MUST NOT:
+  контекста», «Boundary»). Общий namespace примитивов приложения (`Project.Prim`) MUST NOT:
   значение, оторванное от контекста, теряет инварианты.
 - Чувствительное значение объявляется `sensitive: true` (`12-errors.md`).
 - Справочник **внешнего** источника объявляется `Core.Enum` с `codes:` — картой «значение →
@@ -252,7 +252,7 @@ MUST NOT: домен контекста не знает.
 
 ## Context
 
-App-код собирает контекст **только** через `MyApp.ContextFactory` — кроме границы аксессора
+App-код собирает контекст **только** через `Project.ContextFactory` — кроме границы аксессора
 (ниже):
 
 | Функция | Когда |
@@ -267,11 +267,11 @@ App-код собирает контекст **только** через `MyApp.
 
 Текущий пользователь адресуется аксессором (`use Core.Context.Accessor`), а не ключом map.
 Место аксессора MUST быть одним из двух. Если учётная запись — агрегат приложения, — каталог
-этого агрегата (`MyApp.Domain.<BC>.<Aggregate>.CurrentUser`), а не отдельная подсистема: его
+этого агрегата (`Project.Domain.<BC>.<Aggregate>.CurrentUser`), а не отдельная подсистема: его
 значение — ID этого агрегата, и прочие контексты ссылаются на него через `exports` его контекста
 (`10-architecture.md`, «Направления зависимостей»). Если агрегата учётной записи нет (ID приходит
-от внешнего провайдера) — подсистема `MyApp.Auth` (`MyApp.Auth.CurrentUser`,
-`MyApp.Auth.User.ID`): контекст без агрегатов MUST NOT (`10-architecture.md`, «Состав контекста»).
+от внешнего провайдера) — подсистема `Project.Auth` (`Project.Auth.CurrentUser`,
+`Project.Auth.User.ID`): контекст без агрегатов MUST NOT (`10-architecture.md`, «Состав контекста»).
 
 Сеанс инициатора — модель приложения: что считать сеансом, решает оно, своего плага у библиотеки
 нет. Значение `Core.Context.Session` получают все события запроса
@@ -279,8 +279,8 @@ App-код собирает контекст **только** через `MyApp.
 и основание фабрика не кладёт: операцию создаёт библиотека на транзакцию, основание — шаг
 обработки подписчика.
 
-Фабрика MUST быть своей границей — подсистемой `MyApp.ContextFactory`; её `deps` — владельцы
-ключей контекста, сейчас только граница аксессора. Фабрику держат в `deps` контексты, `MyAppWeb`,
+Фабрика MUST быть своей границей — подсистемой `Project.ContextFactory`; её `deps` — владельцы
+ключей контекста, сейчас только граница аксессора. Фабрику держат в `deps` контексты, `ProjectWeb`,
 граница входа и корень (`10-architecture.md`, «Boundary»).
 
 Граница аксессора MUST NOT зависеть от фабрики — ни прямо, ни через границу из своих `deps`:

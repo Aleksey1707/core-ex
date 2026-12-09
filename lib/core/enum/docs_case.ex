@@ -3,9 +3,9 @@ defmodule Core.Enum.DocsCase do
   Case-модуль описаний значений `Core.Enum`: у каждого значения enum приложения есть строка таблицы
   в `@moduledoc`.
 
-      defmodule MyApp.EnumDocsTest do
+      defmodule Project.EnumDocsTest do
         use Core.Enum.DocsCase,
-          otp_app: :my_app,
+          otp_app: :project,
           async: true
       end
 

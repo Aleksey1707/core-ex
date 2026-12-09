@@ -856,7 +856,7 @@ defmodule Core.PromEx.Dashboards do
   (`fixed_labels:`) — как у `form_violations/3`.
 
       test "форма панелей" do
-        Core.PromEx.Dashboards.assert_form!(MyAppApp.PromEx, "deploy/monitoring/grafana/dashboards")
+        Core.PromEx.Dashboards.assert_form!(ProjectApp.PromEx, "deploy/monitoring/grafana/dashboards")
       end
   """
   @spec assert_form!(module(), Path.t() | {String.t(), map()}, keyword()) :: :ok

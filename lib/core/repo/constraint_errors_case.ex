@@ -2,9 +2,9 @@ defmodule Core.Repo.ConstraintErrorsCase do
   @moduledoc """
   Case-модуль сверки `constraint_errors:` репозиториев приложения с `changeset/2` и с БД.
 
-      defmodule MyApp.Repo.ConstraintErrorsTest do
+      defmodule Project.Repo.ConstraintErrorsTest do
         use Core.Repo.ConstraintErrorsCase,
-          otp_app: :my_app,
+          otp_app: :project,
           async: true
       end
 

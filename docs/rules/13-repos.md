@@ -126,12 +126,12 @@ View объявляется билдером `Core.View`: одна деклар�
 dump-only кодек.
 
 ```elixir
-defmodule MyApp.Domain.<BC>.<Aggregate>.View do
+defmodule Project.Domain.<BC>.<Aggregate>.View do
   @moduledoc """
   Представление <Aggregate> для read-пути
   """
 
-  alias MyApp.Domain.<BC>.<Aggregate>
+  alias Project.Domain.<BC>.<Aggregate>
 
   use Core.View,
     fields: [
@@ -309,7 +309,7 @@ Version-аргумент: `%Version{} | :current`.
 
 ```elixir
 use Repo.Pg,
-  behaviour: MyApp.Domain.<BC>.<Aggregate>.Repo,
+  behaviour: Project.Domain.<BC>.<Aggregate>.Repo,
   schema: Schema,
   to_entity: &Schema.to_entity!/1,
   to_model: &Schema.to_model!/1,
@@ -366,7 +366,7 @@ Read-репозиторий — тот же макрос, другой деко�
 
 ```elixir
 use Repo.Pg,
-  behaviour: MyApp.Domain.<BC>.<Aggregate>.ReadRepo,
+  behaviour: Project.Domain.<BC>.<Aggregate>.ReadRepo,
   schema: Schema,
   to_view: &Schema.to_view/1,
   to_id: &Schema.dump_id/1,
@@ -524,7 +524,7 @@ end
 Опции `use Repo.Pg` `to_entity:` / `to_model:` — **bang-функции** (возврат entity/map):
 `&Schema.to_entity!/1`, `&Schema.to_model!/1`.
 
-В `to_entity`/`to_model` — `alias MyApp.Codec.Internal, as: InCodec` → полный
+В `to_entity`/`to_model` — `alias Project.Codec.Internal, as: InCodec` → полный
 `InCodec.load(Entity, map)` / `InCodec.dump(entity)` через entity-codec; Schema remaps root-поля под
 колонки БД (`created_by_id` ↔ `created_by`, …).
 
@@ -561,7 +561,7 @@ State-stored агрегат с событиями и outbox (с дочерним
 
 ```elixir
 use Repo.Pg.StateStored,
-  behaviour: MyApp.Domain.<BC>.<Aggregate>.Repo,
+  behaviour: Project.Domain.<BC>.<Aggregate>.Repo,
   schema: Schema,
   to_entity: &Schema.to_entity!/1,
   to_model: &Schema.to_model!/1,
@@ -675,16 +675,16 @@ Event-sourced агрегат (`11-domain.md`, «Event-sourced») хранитс�
 реализация — `use Core.Es.Aggregate.Repo.Pg`; `insert` / `update` / `save` у агрегата нет.
 
 ```elixir
-defmodule MyApp.Domain.<BC>.Account.Repo do
+defmodule Project.Domain.<BC>.Account.Repo do
   use Core.Es.Aggregate.Repo,
-    aggregate: MyApp.Domain.<BC>.Account
+    aggregate: Project.Domain.<BC>.Account
 end
 
-defmodule MyApp.Domain.<BC>.Account.Repo.Pg do
-  alias MyApp.Domain.<BC>.Account
+defmodule Project.Domain.<BC>.Account.Repo.Pg do
+  alias Project.Domain.<BC>.Account
 
   use Core.Es.Aggregate.Repo.Pg,
-    behaviour: MyApp.Domain.<BC>.Account.Repo,
+    behaviour: Project.Domain.<BC>.Account.Repo,
     errors: Account.Errors,
     outbox: Account.Outbox
 end
@@ -762,8 +762,8 @@ clause `:version_mismatch`, событие `outbox:` не из семейств�
 
 ```elixir
 # плохо — репозиторий актора фильтрует восстановленное состояние: доступ ушёл из usecase и decide
-defmodule MyApp.Domain.<BC>.Account.<Actor>.Repo.Pg do
-  alias MyApp.Domain.<BC>.Account
+defmodule Project.Domain.<BC>.Account.<Actor>.Repo.Pg do
+  alias Project.Domain.<BC>.Account
 
   def get(id, version, context, opts \\ []) do
     with {:ok, account} <- Account.Repo.Pg.get(id, version, context, opts),
@@ -812,7 +812,7 @@ end)
 
 ```elixir
 use Core.Es.Aggregate.Repo.Pg,
-  behaviour: MyApp.Domain.<BC>.Account.Repo,
+  behaviour: Project.Domain.<BC>.Account.Repo,
   errors: Account.Errors,
   outbox: Account.Outbox,
   snapshot: [every: 100]
@@ -873,9 +873,9 @@ snapshot: [every: 100, version: 2]
 состояния»; решение — ADR-0018.
 
 ```elixir
-defmodule MyApp.Domain.<BC>.User.LoginKey do
-  alias MyApp.Domain.<BC>.User
-  alias MyApp.Domain.<BC>.User.Event
+defmodule Project.Domain.<BC>.User.LoginKey do
+  alias Project.Domain.<BC>.User
+  alias Project.Domain.<BC>.User.Event
 
   use Core.Es.KeyReservation,
     scope: "user.login",
@@ -893,7 +893,7 @@ defmodule MyApp.Domain.<BC>.User.LoginKey do
 end
 
 use Core.Es.Aggregate.Repo.Pg,
-  behaviour: MyApp.Domain.<BC>.User.Repo,
+  behaviour: Project.Domain.<BC>.User.Repo,
   errors: User.Errors,
   outbox: User.Outbox,
   key_reservations: [User.LoginKey]
@@ -1043,7 +1043,7 @@ end)
 `Core.Transact` — только владелец аннотации (ADR-0105). Ручной вызов остаётся равноправным.
 
 ```elixir
-defmodule MyApp.Domain.<BC>.<Aggregate>.Take do
+defmodule Project.Domain.<BC>.<Aggregate>.Take do
   use Core.Transact
 
   @transact []
@@ -1055,7 +1055,7 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Take do
 end
 
 # state-stored — чтение и запись в теле одной аннотированной функции
-defmodule MyApp.Domain.<BC>.<Aggregate>.Rename do
+defmodule Project.Domain.<BC>.<Aggregate>.Rename do
   use Core.Transact
 
   @transact []
@@ -1067,10 +1067,11 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Rename do
 end
 ```
 
-При `repo:` у write-репозитория тот же модуль задаётся аннотации: `@transact dao: MyApp.Infra.DAO`.
+При `repo:` у write-репозитория тот же модуль задаётся аннотации:
+`@transact dao: Project.Infra.DAO`.
 
 - Значение — литеральный keyword опций `run/2`: `@transact []` (дефолт), `@transact retries: 5`,
-  `@transact dao: MyApp.Infra.DAO`; оба ключа вместе. Голый `@transact` аннотацией не является.
+  `@transact dao: Project.Infra.DAO`; оба ключа вместе. Голый `@transact` аннотацией не является.
 - Значение проверяется на сборке той же схемой, что runtime: не-keyword, неизвестный ключ и
   `retries: 0` — `CompileError`. Опции относятся к функции (имя и арность), не к клаузе.
 - Виды — `def` и `defp`; `@doc` у `defp` не требуется. Порядок `use`: `Core.Options` →
@@ -1104,9 +1105,9 @@ state-stored, слои и отказы сборки.
 исходы и наблюдаемость — moduledoc `Core.Es.Aggregate.Process`.
 
 ```elixir
-defmodule MyApp.Domain.<BC>.Account.Process do
+defmodule Project.Domain.<BC>.Account.Process do
   use Core.Es.Aggregate.Process,
-    repo: MyApp.Domain.<BC>.Account.Repo
+    repo: Project.Domain.<BC>.Account.Repo
 end
 
 # usecase — транзакцию открывает execute
@@ -1304,7 +1305,7 @@ end
 Core.Es.Store.read_stream(Agg.Event.Codec, other_id, limit, offset, context)
 
 # хорошо — репозиторий агрегата: на ID другого агрегата сборка даёт
-# warning: incompatible types given to MyApp.Domain.<BC>.<Aggregate>.Repo.Pg.page_stream/4
+# warning: incompatible types given to Project.Domain.<BC>.<Aggregate>.Repo.Pg.page_stream/4
 @repo.page_stream(id, limit, offset, context)
 ```
 
@@ -1322,20 +1323,20 @@ Core.Es.Store.read_stream(Agg.Event.Codec, other_id, limit, offset, context)
 наружу он не выходит, звать его из кода потребителя MUST NOT.
 
 ```elixir
-defmodule MyApp.Domain.<BC>.<Aggregate>.<Purpose>.View do
+defmodule Project.Domain.<BC>.<Aggregate>.<Purpose>.View do
   use Core.View, fields: [...]
 end
 
-defmodule MyApp.Domain.<BC>.<Aggregate>.<Purpose>.ReadRepo do
+defmodule Project.Domain.<BC>.<Aggregate>.<Purpose>.ReadRepo do
   use Core.Es.Aggregate.ReadRepo,
-    repo: MyApp.Domain.<BC>.<Aggregate>.Repo,
-    view: MyApp.Domain.<BC>.<Aggregate>.<Purpose>.View
+    repo: Project.Domain.<BC>.<Aggregate>.Repo,
+    view: Project.Domain.<BC>.<Aggregate>.<Purpose>.View
 end
 
-defmodule MyApp.Domain.<BC>.<Aggregate>.<Purpose>.ReadRepo.Pg do
+defmodule Project.Domain.<BC>.<Aggregate>.<Purpose>.ReadRepo.Pg do
   use Core.Es.Aggregate.ReadRepo.Pg,
-    behaviour: MyApp.Domain.<BC>.<Aggregate>.<Purpose>.ReadRepo,
-    to_view: &MyApp.Domain.<BC>.<Aggregate>.<Purpose>.View.from_state/1
+    behaviour: Project.Domain.<BC>.<Aggregate>.<Purpose>.ReadRepo,
+    to_view: &Project.Domain.<BC>.<Aggregate>.<Purpose>.View.from_state/1
 end
 ```
 
@@ -1416,7 +1417,7 @@ alias Core.Config
 
 require Config
 
-@repo Config.repo!(MyApp.Domain.<BC>.<Aggregate>.Repo)
+@repo Config.repo!(Project.Domain.<BC>.<Aggregate>.Repo)
 ```
 
 Реализация репозитория MUST лежать в `<Behaviour>.Pg` — та же раскладка, что задаёт
@@ -1426,8 +1427,8 @@ app-env **потребителя**, под именем приложения и�
 
 ```elixir
 # config/config.exs потребителя — только при подмене
-config :my_app, MyApp.Domain.<BC>.<Aggregate>.Repo,
-  MyApp.Domain.<BC>.<Aggregate>.Repo.Memory
+config :project, Project.Domain.<BC>.<Aggregate>.Repo,
+  Project.Domain.<BC>.<Aggregate>.Repo.Memory
 ```
 
 Модуль-реализация проверяется на компиляции call site — и выведенный по конвенции, и
@@ -1442,8 +1443,8 @@ config :my_app, MyApp.Domain.<BC>.<Aggregate>.Repo,
 for behaviour <- [Order.Repo, Invoice.Repo], do: Config.repo!(behaviour)
 
 # хорошо
-@order_repo Config.repo!(MyApp.Domain.Orders.Order.Repo)
-@invoice_repo Config.repo!(MyApp.Domain.Orders.Invoice.Repo)
+@order_repo Config.repo!(Project.Domain.Orders.Order.Repo)
+@invoice_repo Config.repo!(Project.Domain.Orders.Invoice.Repo)
 ```
 
 Инфраструктурный репозиторий самой библиотеки живёт по той же конвенции:

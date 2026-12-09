@@ -3,10 +3,10 @@ defmodule Core.Es.Aggregate.ReadRepo do
   Билдер behaviour read-репозитория event-sourced агрегата: состояние на версии представлением
   (`use`).
 
-      defmodule MyApp.Domain.<BC>.Account.AtVersion.ReadRepo do
+      defmodule Project.Domain.<BC>.Account.AtVersion.ReadRepo do
         use Core.Es.Aggregate.ReadRepo,
-          repo: MyApp.Domain.<BC>.Account.Repo,
-          view: MyApp.Domain.<BC>.Account.AtVersion.View
+          repo: Project.Domain.<BC>.Account.Repo,
+          view: Project.Domain.<BC>.Account.AtVersion.View
       end
 
   Пара модулей read-пути — этот behaviour и реализация `use Core.Es.Aggregate.ReadRepo.Pg` —

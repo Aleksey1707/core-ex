@@ -2,14 +2,14 @@ defmodule Core.Es.Cmd do
   @moduledoc """
   Builder команды event-sourced агрегата (`<Aggregate>.Cmd.<Name>`).
 
-      defmodule MyApp.Domain.<BC>.Account.Cmd.Rename do
+      defmodule Project.Domain.<BC>.Account.Cmd.Rename do
         use Core.Es.Cmd
 
         use Core.Struct,
           fields: [
-            name: [prim: MyApp.Domain.<BC>.Account.Name],
+            name: [prim: Project.Domain.<BC>.Account.Name],
             at: [prim: Core.Es.Event.At],
-            by: [prim: MyApp.Domain.<BC>.Values.UserID]
+            by: [prim: Project.Domain.<BC>.Values.UserID]
           ]
       end
 

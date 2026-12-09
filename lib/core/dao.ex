@@ -2,9 +2,9 @@ defmodule Core.DAO do
   @moduledoc """
   Билдер `Ecto.Repo` потребителя.
 
-      defmodule MyApp.Infra.DAO do
+      defmodule Project.Infra.DAO do
         use Core.DAO,
-          otp_app: :my_app,
+          otp_app: :project,
           adapter: Ecto.Adapters.Postgres
       end
 

@@ -3,7 +3,7 @@ defmodule Core.Options do
   Схема опций функции: `use Core.Options` и атрибут `@opts_schema` над `def` (ADR-0086,
   `docs/rules/20-agreements.md`, «Схема опций функции»).
 
-      defmodule MyApp.Report do
+      defmodule Project.Report do
         use Core.Options
 
         @opts_schema [
@@ -293,7 +293,7 @@ defmodule Core.Options do
 
       @subscribers_schema NimbleOptions.new!(subscribers: [type: {:list, :keyword_list}, doc: "…"])
 
-      Core.Options.validate!([subscribers: subscribers], @subscribers_schema, "MyApp.Notify.drain/2")
+      Core.Options.validate!([subscribers: subscribers], @subscribers_schema, "Project.Notify.drain/2")
   """
   @spec validate!(term(), NimbleOptions.t(), String.t()) :: keyword()
 

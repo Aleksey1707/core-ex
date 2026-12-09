@@ -5,8 +5,8 @@ defmodule Mix.Tasks.Core.Dashboards.Export do
   Рендер дашбордов подсистем библиотеки и штатных дашбордов PromEx (`Core.PromEx.Dashboards`) для
   модуля PromEx приложения в каталог дашбордов Grafana (ADR-0089, ADR-0099).
 
-      mix core.dashboards.export --module MyAppApp.PromEx
-      mix core.dashboards.export --module MyAppApp.PromEx --dashboard outbox --out priv/grafana
+      mix core.dashboards.export --module ProjectApp.PromEx
+      mix core.dashboards.export --module ProjectApp.PromEx --dashboard outbox --out priv/grafana
 
   - `--module` — модуль `use PromEx` приложения, обязателен;
   - `--dashboard` — имя дашборда, повторяется; без него — набор по умолчанию по `plugins/0` модуля;

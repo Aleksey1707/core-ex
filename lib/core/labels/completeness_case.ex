@@ -3,9 +3,9 @@ defmodule Core.Labels.CompletenessCase do
   Case-модуль полноты подписей: у каждого события приложения название и автор — учётная запись, у
   каждого struct'а, Enum и id, достижимых из нагрузки, — объявление (ADR-0063).
 
-      defmodule MyApp.Labels.CompletenessTest do
+      defmodule Project.Labels.CompletenessTest do
         use Core.Labels.CompletenessCase,
-          otp_app: :my_app,
+          otp_app: :project,
           async: true
       end
 

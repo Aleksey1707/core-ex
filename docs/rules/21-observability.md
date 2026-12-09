@@ -77,7 +77,7 @@ Instrumentation scope по умолчанию — `:core`. Код потреби
 ставит движок `Core.DefAnnotation`; `@span` оборачивает тело функции в `Core.Otel.span/3`.
 
 ```elixir
-defmodule MyApp.Checkout.Submit do
+defmodule Project.Checkout.Submit do
   use Core.Otel.Span
 
   @span "checkout submit"
@@ -337,37 +337,37 @@ Core.Otel.set_attributes(%{"client.id" => InCodec.dump(client.id)})
 ## Рекомендованные алерты
 
 Метрики подсистем отдают плагины `Core.*.PromEx`, имена — с префиксом PromEx
-`my_app_prom_ex_<плагин>_` (`PromEx.metric_prefix/2`, если плагину не задан `metric_prefix:`).
+`project_prom_ex_<плагин>_` (`PromEx.metric_prefix/2`, если плагину не задан `metric_prefix:`).
 Приложение, поднимающее подсистему, SHOULD заводить её алерты по таблице; `<порог>` и `for:`
 выбирает само. Алерты проекций — `22-projections.md`, «Эксплуатация».
 
 | Алерт | PromQL | Смысл |
 |---|---|---|
-| `OutboxQueueFailedGrowing` | `max(my_app_prom_ex_outbox_queue_count{status="failed"}) > 0`, `for: <порог>` | записи в `:failed` ждут оператора: `Cleaner` их не удаляет |
-| `OutboxFailedDelivery` | `sum(increase(my_app_prom_ex_outbox_delivery_total{outcome="failed"}[5m])) > 0 or sum(my_app_prom_ex_outbox_delivery_total{outcome="failed"} unless last_over_time(my_app_prom_ex_outbox_delivery_total{outcome="failed"}[5m] offset 5m)) > 0` | запись исчерпала `max_attempts` и ушла в `:failed` |
-| `OutboxOldestNewHigh` | `max(my_app_prom_ex_outbox_queue_oldest_age_seconds) > <порог>`, `for: <порог>` | очередь не разгребается: поллер не запущен, топик вне фильтров поллеров, брокер недоступен или голова очереди раз за разом уходит в backoff |
-| `OutboxExpiredLocks` | `max(my_app_prom_ex_outbox_queue_expired_locks_count) > 0`, `for: <порог>` | аренда `:in_work` истекла: поллер остановлен посреди пачки или цикл дольше `lock_duration` |
-| `MqPublishErrors` | `sum by (topic) (increase(my_app_prom_ex_mq_publish_total{result!="ok"}[5m])) > 0 or sum by (topic) (my_app_prom_ex_mq_publish_total{result!="ok"} unless last_over_time(my_app_prom_ex_mq_publish_total{result!="ok"}[5m] offset 5m)) > 0` | публикация в RabbitMQ Stream отказала или не подтверждена брокером; у Kafka — то же условие по `my_app_prom_ex_mq_kafka_publish_total{result="error"}` |
-| `MqDecodeDrops` | `sum by (topic) (increase(my_app_prom_ex_mq_decode_drop_total[5m])) > 0 or sum by (topic) (my_app_prom_ex_mq_decode_drop_total unless last_over_time(my_app_prom_ex_mq_decode_drop_total[5m] offset 5m)) > 0` | reader пропустил запись без обработки: конверт не разобран, в конверте чужой топик или чанк с sub-entry batching; у Kafka — то же условие по `my_app_prom_ex_mq_kafka_decode_drop_total`: запись не принимает `Mq.Message` |
-| `MqSubscriberDlq` | `sum by (topic, dlq_topic) (increase(my_app_prom_ex_mq_subscriber_dlq_total[5m])) > 0 or sum by (topic, dlq_topic) (my_app_prom_ex_mq_subscriber_dlq_total unless last_over_time(my_app_prom_ex_mq_subscriber_dlq_total[5m] offset 5m)) > 0` | подписчик отправил «ядовитое» сообщение в DLQ; метка `reason`: `rejected` — отказ обработчика, `exhausted` — исчерпание попыток (`14-events-outbox.md`, «Runbook: сообщения в DLQ») |
-| `MqDlqRequeuedStuck` | `max by (subscriber, topic) (my_app_prom_ex_mq_dlq_count{status="requeued"}) > 0`, `for: <порог>` | записи DLQ в Postgres возвращены оператором, но не перечитываются: подписчика над `Core.Mq.Dlq.Reader` этого топика нет на ноде или обработчик раз за разом отвечает `{:error, _}` (`14-events-outbox.md`, «Runbook: сообщения в DLQ») |
-| `MqStreamReaderPendingOld` | `max by (component, topic) (my_app_prom_ex_mq_reader_pending_age_seconds) > <порог>`, `for: <порог>` | сообщение Stream прочитано, но не подтверждено дольше порога: обработчик раз за разом отвечает `{:error, _}` или подписчик отстал на столько же; на тихом топике `pending` пуст и gauge — 0 |
-| `MqKafkaReaderLagging` | `max by (component, topic, partition) (my_app_prom_ex_mq_kafka_reader_lag_seconds) > <порог> and on (component, topic, partition) max by (component, topic, partition) (my_app_prom_ex_mq_kafka_reader_lag_messages) > 0`, `for: <порог>` | чтение Kafka отстаёт от записи: подписчик не успевает или повторяет сообщение, которое держит весь топик (head-of-line) |
-| `MqKafkaReaderBacklog` | `max by (component, topic, partition) (my_app_prom_ex_mq_kafka_reader_lag_messages) > <порог>`, `for: <порог>` | непрочитанных сообщений в партиции больше порога |
-| `MqKafkaReaderNoLease` | `max by (component, topic) (my_app_prom_ex_mq_kafka_reader_lease) == 0`, `for: <порог>` | топик не читает ни одна нода с читателем: аренда не берётся, а нули `lag_*` у нод без аренды отставания не покажут |
-| `MqKafkaOffsetReset` | `sum by (topic) (increase(my_app_prom_ex_mq_kafka_offset_reset_total[5m])) > 0 or sum by (topic) (my_app_prom_ex_mq_kafka_offset_reset_total unless last_over_time(my_app_prom_ex_mq_kafka_offset_reset_total[5m] offset 5m)) > 0` | смещение вне лога, партиция перечитана с начала: подписчик увидит повторы, а записи между зафиксированным смещением и началом лога потеряны (retention, пересоздание топика) |
-| `MqKafkaReadErrors` | `sum by (topic, reason) (increase(my_app_prom_ex_mq_kafka_read_errors_total[5m])) > 0`, `for: <порог>` | чтение Kafka отказывает: `subscribe` — подписка на партиции (неизвестный топик, клиент, метаданные), `consumer_down` — падает консьюмер партиции, `lease` — аренда не продлевается |
-| `MqKafkaCommitErrors` | `sum by (topic) (increase(my_app_prom_ex_mq_kafka_commit_errors_total{reason="failed"}[5m])) > 0`, `for: <порог>` | смещение не записывается, подписчик повторяет сообщение; `reason="lease_lost"` — переход аренды, алерта на него нет |
-| `ExternalCallFailing` | `sum by (system, operation) (rate(my_app_prom_ex_external_call_total{outcome!="ok"}[5m])) / sum by (system, operation) (rate(my_app_prom_ex_external_call_total[5m])) > <порог>`, `for: <порог>` | доля внешних вызовов с исходом не `ok` за 5 минут выше порога: система тормозит (`timeout`), недоступна (`down`), массово отказывает по существу (`rejected`) или адаптер падает (`exception`) |
-| `ExternalCallSlow` | `histogram_quantile(0.95, sum by (system, operation, le) (rate(my_app_prom_ex_external_call_duration_milliseconds_bucket[5m]))) > <порог>`, `for: <порог>` | p95 длительности внешнего вызова выше порога: система отвечает, но медленно |
-| `WorkerDown` | `my_app_prom_ex_workers_up == 0`, `for: <порог>` | процесса из `watch:` нет на ноде; имя `{:global, _}` / `{:via, _, _}`, разрешённое в pid другой ноды, даёт `up` 1 — такой процесс алерт ловит, только когда его нет в кластере |
-| `WorkerMailboxHigh` | `my_app_prom_ex_workers_message_queue_len > <порог>`, `for: <порог>` | mailbox процесса растёт быстрее, чем он обрабатывает сообщения (`17-otp-concurrency.md`, «Mailbox и backpressure») |
-| `CacheUnavailable` | `sum by (cache) (increase(my_app_prom_ex_cache_requests_total{result="cache_error"}[5m])) > 0 or sum by (cache) (my_app_prom_ex_cache_requests_total{result="cache_error"} unless last_over_time(my_app_prom_ex_cache_requests_total{result="cache_error"}[5m] offset 5m)) > 0` | процесс кеша недоступен, чтение идёт мимо кеша в store |
-| `CacheStoreErrors` | `sum by (cache) (increase(my_app_prom_ex_cache_requests_total{result="store_error"}[5m])) > 0 or sum by (cache) (my_app_prom_ex_cache_requests_total{result="store_error"} unless last_over_time(my_app_prom_ex_cache_requests_total{result="store_error"}[5m] offset 5m)) > 0` | отказывает store за кешем, а не кеш: сброс кеша не поможет |
-| `PromExCollectFailing` | `sum by (instance, collector) (increase({__name__=~"my_app_prom_ex_.+_collect_errors_total"}[5m])) > 0`, `for: <порог>` | сбор polling-группы `collector` отказывает (`Core.PromEx.Safe`): её gauge'и застыли на последнем значении, и алерты на них недостоверны |
-| `EsKeyReservationUnresolved` | `sum by (scope) (increase(my_app_prom_ex_es_key_reservation_total{result="unresolved"}[5m])) > 0 or sum by (scope) (my_app_prom_ex_es_key_reservation_total{result="unresolved"} unless last_over_time(my_app_prom_ex_es_key_reservation_total{result="unresolved"}[5m] offset 5m)) > 0` | резерв ключа области `scope` не разрешился после повтора (`:reservation_unresolved`): конкурентная запись в области сверх ожидаемой (`13-repos.md`, «Резервы ключей») |
-| `EsPersonalUnreadable` | `sum(increase(my_app_prom_ex_es_personal_open_total{outcome="unreadable"}[5m])) > 0 or sum(my_app_prom_ex_es_personal_open_total{outcome="unreadable"} unless last_over_time(my_app_prom_ex_es_personal_open_total{outcome="unreadable"}[5m] offset 5m)) > 0` | ПДн-значение не открылось, событие нечитаемо (`:unreadable_personal_value`): потеряно хранилище ключей, база восстановлена из старой копии без поздних ключей или KEK не тот, которым обёрнуты ключи. Уничтожение так не выглядит — уничтоженное значение идёт в `outcome="destroyed"` |
-| `EsKeyStoreErrors` | `sum by (op) (increase(my_app_prom_ex_es_personal_call_total{result="error"}[5m])) > 0 or sum by (op) (my_app_prom_ex_es_personal_call_total{result="error"} unless last_over_time(my_app_prom_ex_es_personal_call_total{result="error"}[5m] offset 5m)) > 0` | хранилище ключей отказало на всю пачку операции `op` (`seal` / `open` / `index` / `destroy`): база ключей недоступна (`:unavailable`) или отказывает KMS своей реализации, версии KEK строки нет в `keks:` (`:kek_unknown`), ключ не создан после перечитывания (`:key_unresolved`) (`23-personal-data.md`, «Встроенная реализация») |
+| `OutboxQueueFailedGrowing` | `max(project_prom_ex_outbox_queue_count{status="failed"}) > 0`, `for: <порог>` | записи в `:failed` ждут оператора: `Cleaner` их не удаляет |
+| `OutboxFailedDelivery` | `sum(increase(project_prom_ex_outbox_delivery_total{outcome="failed"}[5m])) > 0 or sum(project_prom_ex_outbox_delivery_total{outcome="failed"} unless last_over_time(project_prom_ex_outbox_delivery_total{outcome="failed"}[5m] offset 5m)) > 0` | запись исчерпала `max_attempts` и ушла в `:failed` |
+| `OutboxOldestNewHigh` | `max(project_prom_ex_outbox_queue_oldest_age_seconds) > <порог>`, `for: <порог>` | очередь не разгребается: поллер не запущен, топик вне фильтров поллеров, брокер недоступен или голова очереди раз за разом уходит в backoff |
+| `OutboxExpiredLocks` | `max(project_prom_ex_outbox_queue_expired_locks_count) > 0`, `for: <порог>` | аренда `:in_work` истекла: поллер остановлен посреди пачки или цикл дольше `lock_duration` |
+| `MqPublishErrors` | `sum by (topic) (increase(project_prom_ex_mq_publish_total{result!="ok"}[5m])) > 0 or sum by (topic) (project_prom_ex_mq_publish_total{result!="ok"} unless last_over_time(project_prom_ex_mq_publish_total{result!="ok"}[5m] offset 5m)) > 0` | публикация в RabbitMQ Stream отказала или не подтверждена брокером; у Kafka — то же условие по `project_prom_ex_mq_kafka_publish_total{result="error"}` |
+| `MqDecodeDrops` | `sum by (topic) (increase(project_prom_ex_mq_decode_drop_total[5m])) > 0 or sum by (topic) (project_prom_ex_mq_decode_drop_total unless last_over_time(project_prom_ex_mq_decode_drop_total[5m] offset 5m)) > 0` | reader пропустил запись без обработки: конверт не разобран, в конверте чужой топик или чанк с sub-entry batching; у Kafka — то же условие по `project_prom_ex_mq_kafka_decode_drop_total`: запись не принимает `Mq.Message` |
+| `MqSubscriberDlq` | `sum by (topic, dlq_topic) (increase(project_prom_ex_mq_subscriber_dlq_total[5m])) > 0 or sum by (topic, dlq_topic) (project_prom_ex_mq_subscriber_dlq_total unless last_over_time(project_prom_ex_mq_subscriber_dlq_total[5m] offset 5m)) > 0` | подписчик отправил «ядовитое» сообщение в DLQ; метка `reason`: `rejected` — отказ обработчика, `exhausted` — исчерпание попыток (`14-events-outbox.md`, «Runbook: сообщения в DLQ») |
+| `MqDlqRequeuedStuck` | `max by (subscriber, topic) (project_prom_ex_mq_dlq_count{status="requeued"}) > 0`, `for: <порог>` | записи DLQ в Postgres возвращены оператором, но не перечитываются: подписчика над `Core.Mq.Dlq.Reader` этого топика нет на ноде или обработчик раз за разом отвечает `{:error, _}` (`14-events-outbox.md`, «Runbook: сообщения в DLQ») |
+| `MqStreamReaderPendingOld` | `max by (component, topic) (project_prom_ex_mq_reader_pending_age_seconds) > <порог>`, `for: <порог>` | сообщение Stream прочитано, но не подтверждено дольше порога: обработчик раз за разом отвечает `{:error, _}` или подписчик отстал на столько же; на тихом топике `pending` пуст и gauge — 0 |
+| `MqKafkaReaderLagging` | `max by (component, topic, partition) (project_prom_ex_mq_kafka_reader_lag_seconds) > <порог> and on (component, topic, partition) max by (component, topic, partition) (project_prom_ex_mq_kafka_reader_lag_messages) > 0`, `for: <порог>` | чтение Kafka отстаёт от записи: подписчик не успевает или повторяет сообщение, которое держит весь топик (head-of-line) |
+| `MqKafkaReaderBacklog` | `max by (component, topic, partition) (project_prom_ex_mq_kafka_reader_lag_messages) > <порог>`, `for: <порог>` | непрочитанных сообщений в партиции больше порога |
+| `MqKafkaReaderNoLease` | `max by (component, topic) (project_prom_ex_mq_kafka_reader_lease) == 0`, `for: <порог>` | топик не читает ни одна нода с читателем: аренда не берётся, а нули `lag_*` у нод без аренды отставания не покажут |
+| `MqKafkaOffsetReset` | `sum by (topic) (increase(project_prom_ex_mq_kafka_offset_reset_total[5m])) > 0 or sum by (topic) (project_prom_ex_mq_kafka_offset_reset_total unless last_over_time(project_prom_ex_mq_kafka_offset_reset_total[5m] offset 5m)) > 0` | смещение вне лога, партиция перечитана с начала: подписчик увидит повторы, а записи между зафиксированным смещением и началом лога потеряны (retention, пересоздание топика) |
+| `MqKafkaReadErrors` | `sum by (topic, reason) (increase(project_prom_ex_mq_kafka_read_errors_total[5m])) > 0`, `for: <порог>` | чтение Kafka отказывает: `subscribe` — подписка на партиции (неизвестный топик, клиент, метаданные), `consumer_down` — падает консьюмер партиции, `lease` — аренда не продлевается |
+| `MqKafkaCommitErrors` | `sum by (topic) (increase(project_prom_ex_mq_kafka_commit_errors_total{reason="failed"}[5m])) > 0`, `for: <порог>` | смещение не записывается, подписчик повторяет сообщение; `reason="lease_lost"` — переход аренды, алерта на него нет |
+| `ExternalCallFailing` | `sum by (system, operation) (rate(project_prom_ex_external_call_total{outcome!="ok"}[5m])) / sum by (system, operation) (rate(project_prom_ex_external_call_total[5m])) > <порог>`, `for: <порог>` | доля внешних вызовов с исходом не `ok` за 5 минут выше порога: система тормозит (`timeout`), недоступна (`down`), массово отказывает по существу (`rejected`) или адаптер падает (`exception`) |
+| `ExternalCallSlow` | `histogram_quantile(0.95, sum by (system, operation, le) (rate(project_prom_ex_external_call_duration_milliseconds_bucket[5m]))) > <порог>`, `for: <порог>` | p95 длительности внешнего вызова выше порога: система отвечает, но медленно |
+| `WorkerDown` | `project_prom_ex_workers_up == 0`, `for: <порог>` | процесса из `watch:` нет на ноде; имя `{:global, _}` / `{:via, _, _}`, разрешённое в pid другой ноды, даёт `up` 1 — такой процесс алерт ловит, только когда его нет в кластере |
+| `WorkerMailboxHigh` | `project_prom_ex_workers_message_queue_len > <порог>`, `for: <порог>` | mailbox процесса растёт быстрее, чем он обрабатывает сообщения (`17-otp-concurrency.md`, «Mailbox и backpressure») |
+| `CacheUnavailable` | `sum by (cache) (increase(project_prom_ex_cache_requests_total{result="cache_error"}[5m])) > 0 or sum by (cache) (project_prom_ex_cache_requests_total{result="cache_error"} unless last_over_time(project_prom_ex_cache_requests_total{result="cache_error"}[5m] offset 5m)) > 0` | процесс кеша недоступен, чтение идёт мимо кеша в store |
+| `CacheStoreErrors` | `sum by (cache) (increase(project_prom_ex_cache_requests_total{result="store_error"}[5m])) > 0 or sum by (cache) (project_prom_ex_cache_requests_total{result="store_error"} unless last_over_time(project_prom_ex_cache_requests_total{result="store_error"}[5m] offset 5m)) > 0` | отказывает store за кешем, а не кеш: сброс кеша не поможет |
+| `PromExCollectFailing` | `sum by (instance, collector) (increase({__name__=~"project_prom_ex_.+_collect_errors_total"}[5m])) > 0`, `for: <порог>` | сбор polling-группы `collector` отказывает (`Core.PromEx.Safe`): её gauge'и застыли на последнем значении, и алерты на них недостоверны |
+| `EsKeyReservationUnresolved` | `sum by (scope) (increase(project_prom_ex_es_key_reservation_total{result="unresolved"}[5m])) > 0 or sum by (scope) (project_prom_ex_es_key_reservation_total{result="unresolved"} unless last_over_time(project_prom_ex_es_key_reservation_total{result="unresolved"}[5m] offset 5m)) > 0` | резерв ключа области `scope` не разрешился после повтора (`:reservation_unresolved`): конкурентная запись в области сверх ожидаемой (`13-repos.md`, «Резервы ключей») |
+| `EsPersonalUnreadable` | `sum(increase(project_prom_ex_es_personal_open_total{outcome="unreadable"}[5m])) > 0 or sum(project_prom_ex_es_personal_open_total{outcome="unreadable"} unless last_over_time(project_prom_ex_es_personal_open_total{outcome="unreadable"}[5m] offset 5m)) > 0` | ПДн-значение не открылось, событие нечитаемо (`:unreadable_personal_value`): потеряно хранилище ключей, база восстановлена из старой копии без поздних ключей или KEK не тот, которым обёрнуты ключи. Уничтожение так не выглядит — уничтоженное значение идёт в `outcome="destroyed"` |
+| `EsKeyStoreErrors` | `sum by (op) (increase(project_prom_ex_es_personal_call_total{result="error"}[5m])) > 0 or sum by (op) (project_prom_ex_es_personal_call_total{result="error"} unless last_over_time(project_prom_ex_es_personal_call_total{result="error"}[5m] offset 5m)) > 0` | хранилище ключей отказало на всю пачку операции `op` (`seal` / `open` / `index` / `destroy`): база ключей недоступна (`:unavailable`) или отказывает KMS своей реализации, версии KEK строки нет в `keks:` (`:kek_unknown`), ключ не создан после перечитывания (`:key_unresolved`) (`23-personal-data.md`, «Встроенная реализация») |
 
 - Условие MUST брать имя метрики с префиксом PromEx: серии без префикса не существует, и алерт
   на неё молчит всегда, не выдавая ошибки.
@@ -403,7 +403,7 @@ Core.Otel.set_attributes(%{"client.id" => InCodec.dump(client.id)})
 
 # хорошо
 - alert: OutboxQueueFailedGrowing
-  expr: max(my_app_prom_ex_outbox_queue_count{status="failed"}) > 0
+  expr: max(project_prom_ex_outbox_queue_count{status="failed"}) > 0
   for: 10m
 ```
 
@@ -433,14 +433,14 @@ Gauge'и отставания `mq_kafka_reader_lag_*` (`Core.Mq.PromEx`, опц�
 ```yaml
 # плохо — пустой топик: время с последнего сообщения растёт, алерт горит без отставания
 - alert: MqKafkaReaderLagging
-  expr: max by (component, topic, partition) (my_app_prom_ex_mq_kafka_reader_lag_seconds) > 300
+  expr: max by (component, topic, partition) (project_prom_ex_mq_kafka_reader_lag_seconds) > 300
 
 # хорошо
 - alert: MqKafkaReaderLagging
   expr: >
-    max by (component, topic, partition) (my_app_prom_ex_mq_kafka_reader_lag_seconds) > 300
+    max by (component, topic, partition) (project_prom_ex_mq_kafka_reader_lag_seconds) > 300
     and on (component, topic, partition)
-      max by (component, topic, partition) (my_app_prom_ex_mq_kafka_reader_lag_messages) > 0
+      max by (component, topic, partition) (project_prom_ex_mq_kafka_reader_lag_messages) > 0
   for: 5m
 ```
 
@@ -453,21 +453,21 @@ rule_files: [alerts.yml]
 tests:
   - interval: 1m
     input_series:
-      - series: 'my_app_prom_ex_mq_kafka_reader_lag_seconds{instance="a", component="c", topic="orders", partition="0"}'
+      - series: 'project_prom_ex_mq_kafka_reader_lag_seconds{instance="a", component="c", topic="orders", partition="0"}'
         values: '0+60x20'
-      - series: 'my_app_prom_ex_mq_kafka_reader_lag_messages{instance="a", component="c", topic="orders", partition="0"}'
+      - series: 'project_prom_ex_mq_kafka_reader_lag_messages{instance="a", component="c", topic="orders", partition="0"}'
         values: '5x20'
-      - series: 'my_app_prom_ex_mq_kafka_reader_lag_seconds{instance="b", component="c", topic="orders", partition="0"}'
+      - series: 'project_prom_ex_mq_kafka_reader_lag_seconds{instance="b", component="c", topic="orders", partition="0"}'
         values: '0x20'
-      - series: 'my_app_prom_ex_mq_kafka_reader_lag_messages{instance="b", component="c", topic="orders", partition="0"}'
+      - series: 'project_prom_ex_mq_kafka_reader_lag_messages{instance="b", component="c", topic="orders", partition="0"}'
         values: '0x20'
-      - series: 'my_app_prom_ex_mq_kafka_reader_lag_seconds{instance="a", component="c", topic="orders", partition="1"}'
+      - series: 'project_prom_ex_mq_kafka_reader_lag_seconds{instance="a", component="c", topic="orders", partition="1"}'
         values: '0+60x20'
-      - series: 'my_app_prom_ex_mq_kafka_reader_lag_messages{instance="a", component="c", topic="orders", partition="1"}'
+      - series: 'project_prom_ex_mq_kafka_reader_lag_messages{instance="a", component="c", topic="orders", partition="1"}'
         values: '0x20'
-      - series: 'my_app_prom_ex_mq_kafka_reader_lag_seconds{instance="a", component="c", topic="users", partition="0"}'
+      - series: 'project_prom_ex_mq_kafka_reader_lag_seconds{instance="a", component="c", topic="users", partition="0"}'
         values: '0+60x20'
-      - series: 'my_app_prom_ex_mq_kafka_reader_lag_messages{instance="a", component="c", topic="users", partition="0"}'
+      - series: 'project_prom_ex_mq_kafka_reader_lag_messages{instance="a", component="c", topic="users", partition="0"}'
         values: '5x7 0x13'
     alert_rule_test:
       - eval_time: 15m
@@ -536,14 +536,14 @@ sum by (<метки>) (increase(x{<фильтр>}[w])) > 0
 ```yaml
 # плохо — серия появилась сразу с 1: прироста в окне нет, первое сообщение в DLQ молчит
 - alert: MqSubscriberDlq
-  expr: sum by (topic, dlq_topic) (increase(my_app_prom_ex_mq_subscriber_dlq_total[5m])) > 0
+  expr: sum by (topic, dlq_topic) (increase(project_prom_ex_mq_subscriber_dlq_total[5m])) > 0
 
 # хорошо
 - alert: MqSubscriberDlq
   expr: >
-    sum by (topic, dlq_topic) (increase(my_app_prom_ex_mq_subscriber_dlq_total[5m])) > 0
-    or sum by (topic, dlq_topic) (my_app_prom_ex_mq_subscriber_dlq_total
-      unless last_over_time(my_app_prom_ex_mq_subscriber_dlq_total[5m] offset 5m)) > 0
+    sum by (topic, dlq_topic) (increase(project_prom_ex_mq_subscriber_dlq_total[5m])) > 0
+    or sum by (topic, dlq_topic) (project_prom_ex_mq_subscriber_dlq_total
+      unless last_over_time(project_prom_ex_mq_subscriber_dlq_total[5m] offset 5m)) > 0
 ```
 
 Новый счётчик под алерт на единичное событие с закрытым множеством меток SHOULD объявляться `sum`
@@ -591,13 +591,13 @@ rule_files: [alerts.yml]
 tests:
   - interval: 1m
     input_series:
-      - series: 'my_app_prom_ex_mq_subscriber_dlq_total{topic="orders", dlq_topic="orders.dlq"}'
+      - series: 'project_prom_ex_mq_subscriber_dlq_total{topic="orders", dlq_topic="orders.dlq"}'
         values: '_x5 1x20'
-      - series: 'my_app_prom_ex_mq_subscriber_dlq_total{topic="users", dlq_topic="users.dlq"}'
+      - series: 'project_prom_ex_mq_subscriber_dlq_total{topic="users", dlq_topic="users.dlq"}'
         values: '1x25'
-      - series: 'my_app_prom_ex_mq_subscriber_dlq_total{topic="bills", dlq_topic="bills.dlq"}'
+      - series: 'project_prom_ex_mq_subscriber_dlq_total{topic="bills", dlq_topic="bills.dlq"}'
         values: '1+1x25'
-      - series: 'my_app_prom_ex_mq_subscriber_dlq_total{topic="audit", dlq_topic="audit.dlq"}'
+      - series: 'project_prom_ex_mq_subscriber_dlq_total{topic="audit", dlq_topic="audit.dlq"}'
         values: '1x2 stale 1x21'
     alert_rule_test:
       - eval_time: 8m

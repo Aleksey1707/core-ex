@@ -7,7 +7,7 @@ defmodule Core.Mq.PromEx do
   остаток текущего чанка, pending, его возраст и наличие подписки у наблюдаемых reader'ов.
 
   Опция `stream_readers:` — MFA-провайдер списка наблюдаемых stream reader'ов
-  (`{MyAppApp.PromEx.Mq, :stream_readers, []}` → `[%{component: String.t(), name: atom()}]`),
+  (`{ProjectApp.PromEx.Mq, :stream_readers, []}` → `[%{component: String.t(), name: atom()}]`),
   как `watch:` у `Core.Workers.PromEx`: список процессов принадлежит рантайму
   потребителя, а не моменту сборки метрик (`10-architecture.md`). Без опции
   polling-группа не строится.

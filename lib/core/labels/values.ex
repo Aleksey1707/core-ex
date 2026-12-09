@@ -4,7 +4,7 @@ defmodule Core.Labels.Values do
 
   Подключается в Enum после `use Core.Enum`:
 
-      defmodule MyApp.Domain.Sales.Account.Status do
+      defmodule Project.Domain.Sales.Account.Status do
         use Core.Enum,
           name: "Статус счёта",
           values: ~w(active closed)a

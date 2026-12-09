@@ -3,14 +3,14 @@ defmodule Core.Es.Aggregate.Process do
   Билдер процесса агрегата (`use`): кэш состояния и очередь команд одного event-sourced агрегата
   на ноде; команда — с повтором после отказа записи.
 
-      defmodule MyApp.Domain.<BC>.Account.Process do
+      defmodule Project.Domain.<BC>.Account.Process do
         use Core.Es.Aggregate.Process,
-          repo: MyApp.Domain.<BC>.Account.Repo
+          repo: Project.Domain.<BC>.Account.Repo
       end
 
-      # MyAppApp.Application — опции из одной функции корня (`process_opts/1`)
-      process = MyApp.Domain.<BC>.Account.Process
-      children = [MyApp.Infra.DAO, {process, process_opts(process)}]
+      # ProjectApp.Application — опции из одной функции корня (`process_opts/1`)
+      process = Project.Domain.<BC>.Account.Process
+      children = [Project.Infra.DAO, {process, process_opts(process)}]
 
       # usecase
       Account.Process.execute(id, :current, command, context, fn events ->

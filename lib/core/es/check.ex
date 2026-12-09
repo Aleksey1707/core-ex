@@ -6,11 +6,11 @@ defmodule Core.Es.Check do
   литеральный вызов колбэка потребителя с аргументами, суженными паттерном:
 
       @doc false
-      def unquote(:"evolve/2 принимает MyApp.Account.Event.Closed")(
-            %MyApp.Account{} = state,
-            %MyApp.Account.Event.Closed{payload: nil} = event
+      def unquote(:"evolve/2 принимает Project.Account.Event.Closed")(
+            %Project.Account{} = state,
+            %Project.Account.Event.Closed{payload: nil} = event
           ),
-          do: MyApp.Account.evolve(state, event)
+          do: Project.Account.evolve(state, event)
 
   Нет clause для события, опечатка в поле нагрузки, не суженной паттерном, или в ключе
   `%{state | …}` — предупреждение компилятора на этом вызове. Исполнять функцию-проверку не нужно.

@@ -2,15 +2,15 @@ defmodule Core.Es.EventCompatCase do
   @moduledoc """
   Case-модуль совместимости событий: golden-фикстуры агрегата против текущего кода его кодека.
 
-      defmodule MyApp.Domain.<BC>.Account.EventCompatTest do
+      defmodule Project.Domain.<BC>.Account.EventCompatTest do
         use Core.Es.EventCompatCase,
-          aggregate: MyApp.Domain.<BC>.Account,
+          aggregate: Project.Domain.<BC>.Account,
           async: true
       end
 
-      defmodule MyApp.Domain.<BC>.Delivery.EventCompatTest do
+      defmodule Project.Domain.<BC>.Delivery.EventCompatTest do
         use Core.Es.EventCompatCase,
-          event_codec: MyApp.Domain.<BC>.Delivery.Event.Codec,
+          event_codec: Project.Domain.<BC>.Delivery.Event.Codec,
           async: true
       end
 

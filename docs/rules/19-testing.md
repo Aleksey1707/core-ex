@@ -10,7 +10,7 @@
 | Case | Когда |
 |---|---|
 | `ExUnit.Case` | чистые модули: Prim, Enum, Codec, хелперы |
-| `MyAppTest.DataCase` (в самой библиотеке — `Core.DataCase`) | всё, что ходит в Postgres (Ecto Sandbox) |
+| `ProjectTest.DataCase` (в самой библиотеке — `Core.DataCase`) | всё, что ходит в Postgres (Ecto Sandbox) |
 | `Core.Es.EventCompatCase` | golden-фикстуры событий, один тест-модуль на агрегат (см. «Совместимость событий») |
 | `Core.Es.ProjectionCase` | очистка `clear/0` проекции на golden-фикстурах, один тест-модуль на проекцию (см. «Проекции») |
 | `Core.Repo.ConstraintErrorsCase` | сверка `constraint_errors` с `changeset/2` и БД, один тест-модуль на приложение (см. «`constraint_errors`») |
@@ -19,7 +19,8 @@
 | `Core.Web.ApiSpecCase` | спецификации OpenAPI: страница выборки — в query, один тест-модуль на приложение (`deps/core/docs/rules/app/15-web-api.md`, «Поверхности и версии») |
 
 Тестовая обвязка библиотеки живёт в `test/support`: `Core.DataCase`, `Core.TestRepo` (роль
-`MyApp.Infra.DAO`), `Core.CodecFixture.*` (роль `MyApp.Codec.*`); фикстуры `Core.*Fixture`, дублёр
+`Project.Infra.DAO`), `Core.CodecFixture.*` (роль `Project.Codec.*`); фикстуры `Core.*Fixture`,
+дублёр
 `Core.MqFake` и контрактные наборы `Core.*Contract` — по каталогу. Процессы, которые в
 приложении поднимает его supervisor, стартуют в `test/test_helper.exs`.
 
@@ -59,7 +60,7 @@
 
 ```elixir
 # плохо — участники в sandbox теста: соединение и транзакция у них одни, второму нечего ждать
-use MyAppTest.DataCase, async: true
+use ProjectTest.DataCase, async: true
 
 defp participant(test), do: Task.async(fn -> Transact.run(DAO, fn -> serve(test) end) end)
 
@@ -138,21 +139,21 @@ golden-фикстурой, как событие ручного кодека (`1
 
 ```elixir
 # плохо — свой case: его проверки расходятся с кодеком библиотеки молча
-use MyApp.EventCompatCase,
-  codec: MyApp.Codec.Internal,
+use Project.EventCompatCase,
+  codec: Project.Codec.Internal,
   family: Delivery.Event
 
-# хорошо — test/my_app/domain/<bc>/delivery/event_compat_test.exs
-defmodule MyApp.Domain.<BC>.Delivery.EventCompatTest do
+# хорошо — test/project/domain/<bc>/delivery/event_compat_test.exs
+defmodule Project.Domain.<BC>.Delivery.EventCompatTest do
   use Core.Es.EventCompatCase,
-    event_codec: MyApp.Domain.<BC>.Delivery.Event.Codec,
+    event_codec: Project.Domain.<BC>.Delivery.Event.Codec,
     async: true
 end
 
-# хорошо — test/my_app/domain/<bc>/account/event_compat_test.exs
-defmodule MyApp.Domain.<BC>.Account.EventCompatTest do
+# хорошо — test/project/domain/<bc>/account/event_compat_test.exs
+defmodule Project.Domain.<BC>.Account.EventCompatTest do
   use Core.Es.EventCompatCase,
-    aggregate: MyApp.Domain.<BC>.Account,
+    aggregate: Project.Domain.<BC>.Account,
     async: true
 end
 ```
@@ -181,10 +182,10 @@ test "теги событий уникальны" do
   for mod <- codec_modules(), do: assert_prefixed(mod)
 end
 
-# хорошо — test/my_app/es/event_tags_test.exs
-defmodule MyApp.Es.EventTagsTest do
+# хорошо — test/project/es/event_tags_test.exs
+defmodule Project.Es.EventTagsTest do
   use Core.Es.Event.TagsCase,
-    otp_app: :my_app,
+    otp_app: :project,
     async: true
 end
 ```
@@ -274,7 +275,7 @@ assert [%Event.Opened{}, %Event.Frozen{}] = Core.Es.Store.Test.events!(Account.E
 - `find/2` по занятому значению — `%Agg.ID{}` того агрегата, по свободному — `nil`.
 
 Значение ключа в тесте с `async: true` MUST быть уникальным (`System.unique_integer/1`) — в том
-числе в общей обвязке (`MyAppTest.ConnCase`, фикстуры пользователей): литерал делит одну строку
+числе в общей обвязке (`ProjectTest.ConnCase`, фикстуры пользователей): литерал делит одну строку
 резерва на все async-модули, и соседний тест стоит на ней до конца чужой sandbox-транзакции, то
 есть до конца чужого теста. Цена — сериализация async-модулей, а при разном порядке захвата двух
 ключей встречное ожидание — deadlock.
@@ -293,7 +294,7 @@ assert User.LoginKey.find(User.Login.new!(login), Context.new()) == id
 # плохо — своего теста у модуля ключа нет: usecase сверяет to_key/1 сам с собой
 assert {:error, %Error{code: :name_taken}} = Role.Admin.Usecases.create(%{name: name}, context)
 
-# хорошо — test/my_app/domain/<bc>/role/name_key_test.exs
+# хорошо — test/project/domain/<bc>/role/name_key_test.exs
 :ok = @repo.append(created(taken, name), context)
 
 assert {:error, %Error{code: :name_taken}} =
@@ -318,10 +319,10 @@ test "clear/0 очищает read-модель" do
   assert DAO.aggregate(Account.ReadRepo.Pg.Schema, :count) == 0
 end
 
-# хорошо — test/my_app/domain/<bc>/account/projection_case_test.exs
-defmodule MyApp.Domain.<BC>.Account.ProjectionCaseTest do
+# хорошо — test/project/domain/<bc>/account/projection_case_test.exs
+defmodule Project.Domain.<BC>.Account.ProjectionCaseTest do
   use Core.Es.ProjectionCase,
-    projection: MyApp.Domain.<BC>.Account.Projection,
+    projection: Project.Domain.<BC>.Account.Projection,
     async: false
 end
 ```
@@ -342,7 +343,7 @@ end
 `destroy_key/3`.
 
 Путь уничтожения целиком SHOULD проверяться так же, как запись: `Core.Es.Personal.destroy_key/3` →
-`run_until_idle` → ReadRepo без ПДн субъекта, на `MyAppTest.DataCase, async: false`. Хелпера
+`run_until_idle` → ReadRepo без ПДн субъекта, на `ProjectTest.DataCase, async: false`. Хелпера
 уничтожения в тесте нет: строку ключа и событие откатывает sandbox.
 
 ```elixir
@@ -355,9 +356,9 @@ def project(%Delivery.Event.Registered{payload: payload} = event),
 :ok = Projection.project(Core.Es.Personal.Test.key_destroyed(recipient_id, by: by, at: at))
 assert {:ok, %DeliveryList.View{recipient: nil}} = DeliveryList.ReadRepo.get(id, :current, context)
 
-# хорошо — test/my_app/domain/<bc>/account/client/usecases_test.exs: путь уничтожения целиком
+# хорошо — test/project/domain/<bc>/account/client/usecases_test.exs: путь уничтожения целиком
 :ok = Account.Client.Usecases.forget(id, context)
-assert :ok = Core.Es.Projection.Test.run_until_idle(MyApp.Domain.<BC>.AccountList.Projection)
+assert :ok = Core.Es.Projection.Test.run_until_idle(Project.Domain.<BC>.AccountList.Projection)
 assert {:error, %Error{code: :not_found}} = AccountList.ReadRepo.get(id, :current, context)
 ```
 
@@ -368,7 +369,7 @@ assert {:error, %Error{code: :not_found}} = AccountList.ReadRepo.get(id, :curren
 Проекцию SHOULD проверять записью через репозиторий агрегата → прогоном
 `Core.Es.Projection.Test.run_until_idle/2` → чтением ReadRepo: так тест видит порядок событий
 разных агрегатов, пропуск необъявленных тегов и апкаст. Прогон MUST идти в
-`MyAppTest.DataCase, async: false`: блокировка пачки и строка чекпоинта держатся до конца
+`ProjectTest.DataCase, async: false`: блокировка пачки и строка чекпоинта держатся до конца
 sandbox-транзакции, и пачка соседнего теста получила бы `{:error, :locked}`.
 
 Прямой вызов `project/1` проекции MAY — в `async: true` на событиях из `Agg.execute/2` или
@@ -380,15 +381,15 @@ sandbox-транзакции, и пачка соседнего теста пол
 {:ok, view} = Account.ReadRepo.get(id, :current, context)
 
 # плохо — прогон в async: true: пачку проекции держит sandbox-транзакция соседнего теста
-use MyAppTest.DataCase, async: true
+use ProjectTest.DataCase, async: true
 
-assert :ok = Core.Es.Projection.Test.run_until_idle(MyApp.Domain.<BC>.Account.Projection)
+assert :ok = Core.Es.Projection.Test.run_until_idle(Project.Domain.<BC>.Account.Projection)
 
-# хорошо — test/my_app/domain/<bc>/account/client/usecases_test.exs
-use MyAppTest.DataCase, async: false
+# хорошо — test/project/domain/<bc>/account/client/usecases_test.exs
+use ProjectTest.DataCase, async: false
 
 {:ok, {:accepted, id, _version}} = Account.Client.Usecases.open(params, context)
-assert :ok = Core.Es.Projection.Test.run_until_idle(MyApp.Domain.<BC>.Account.Projection)
+assert :ok = Core.Es.Projection.Test.run_until_idle(Project.Domain.<BC>.Account.Projection)
 assert {:ok, %Account.View{status: :open}} = Account.ReadRepo.get(id, :current, context)
 ```
 
@@ -398,17 +399,17 @@ Usecase с `Projection.await/3` тест MUST гонять на тестовом
 `run_until_idle`, и падает `RuntimeError` на `:locked`, `:outdated` и ошибке пачки. `await/4`
 без события версии после `:idle` отдаёт `:projection_timeout`: реакцию другого контекста тест
 не исполняет (ADR-0080). Такой тест —
-тоже `MyAppTest.DataCase, async: false`. Ждать на живом дереве — подняв его своим `start_link`,
+тоже `ProjectTest.DataCase, async: false`. Ждать на живом дереве — подняв его своим `start_link`,
 правкой отметки или env приложения — потребитель MUST NOT: к ветке неготовой read-модели ведёт
 только хелпер библиотеки (ниже). Живое дерево (`await: :poll`) MAY только у тестов самого
 ожидания в библиотеке: они проверяют опрос и сигнал чекпоинта, которых у `:inline` нет.
 
 ```elixir
 # плохо — тестовое дерево без await: :inline: читателей нет, чекпоинт стоит, await не дождётся
-config :my_app, Core.Es.Projection.Supervisor, enabled: false
+config :project, Core.Es.Projection.Supervisor, enabled: false
 
 # хорошо — config/test.exs
-config :my_app, Core.Es.Projection.Supervisor, enabled: false, await: :inline
+config :project, Core.Es.Projection.Supervisor, enabled: false, await: :inline
 ```
 
 Запрет — на ожидание, а не на значение опции. Тест, который дерева не поднимает и `await/3` не
@@ -420,11 +421,11 @@ config :my_app, Core.Es.Projection.Supervisor, enabled: false, await: :inline
 
 ```elixir
 # хорошо — ратчет watch_list/0: дерево не поднято, await/3 не зван, опции идут чистой функции
-saved = Application.get_env(:my_app, Core.Es.Projection.Supervisor)
-on_exit(fn -> Application.put_env(:my_app, Core.Es.Projection.Supervisor, saved) end)
-Application.put_env(:my_app, Core.Es.Projection.Supervisor, enabled: true, await: :poll)
+saved = Application.get_env(:project, Core.Es.Projection.Supervisor)
+on_exit(fn -> Application.put_env(:project, Core.Es.Projection.Supervisor, saved) end)
+Application.put_env(:project, Core.Es.Projection.Supervisor, enabled: true, await: :poll)
 
-assert %{name: MyApp.Domain.<BC>.Account.Projection} in MyAppApp.Application.watch_list()
+assert %{name: Project.Domain.<BC>.Account.Projection} in ProjectApp.Application.watch_list()
 ```
 
 ### Ветка неготовой read-модели
@@ -453,13 +454,13 @@ assert %{name: MyApp.Domain.<BC>.Account.Projection} in MyAppApp.Application.wat
 
 ```elixir
 # плохо — свой `:poll` и короткий `wait:`: тест платит реальным временем
-opts = Keyword.put(MyAppApp.Application.projection_opts(), :await, :poll)
+opts = Keyword.put(ProjectApp.Application.projection_opts(), :await, :poll)
 :ignore = Core.Es.Projection.Supervisor.start_link(opts)
 {:ok, {:accepted, ^id, _version}} = Account.Client.Usecases.freeze(id, version, context, wait: 50)
 
 # хорошо — состояние подставлено на время блока, исход мгновенный
 result =
-  Core.Es.Projection.Test.with_rebuilding(MyApp.Domain.<BC>.Account.Projection, fn ->
+  Core.Es.Projection.Test.with_rebuilding(Project.Domain.<BC>.Account.Projection, fn ->
     Account.Client.Usecases.freeze(id, version, context, wait: 5_000)
   end)
 
@@ -480,10 +481,10 @@ test "у каждого enum описаны все значения" do
   for mod <- enum_modules(), do: assert_documented(mod)
 end
 
-# хорошо — test/my_app/enum_docs_test.exs
-defmodule MyApp.EnumDocsTest do
+# хорошо — test/project/enum_docs_test.exs
+defmodule Project.EnumDocsTest do
   use Core.Enum.DocsCase,
-    otp_app: :my_app,
+    otp_app: :project,
     async: true
 end
 ```
@@ -527,15 +528,15 @@ end
 
 ```elixir
 # плохо — общий набор на моке: проверяет то, что тест сам задал
-use MyAppTest.StorageContract, impl: MyAppTest.StorageMock
+use ProjectTest.StorageContract, impl: ProjectTest.StorageMock
 
 # хорошо — набор на боевой реализации и на дублёре, по модулю теста на каждую
-defmodule MyApp.Storage.S3Test, do: use(MyAppTest.StorageContract, impl: MyApp.Storage.S3)
-defmodule MyAppTest.Storage.InMemoryTest, do: use(MyAppTest.StorageContract, impl: MyAppTest.Storage.InMemory)
+defmodule Project.Storage.S3Test, do: use(ProjectTest.StorageContract, impl: Project.Storage.S3)
+defmodule ProjectTest.Storage.InMemoryTest, do: use(ProjectTest.StorageContract, impl: ProjectTest.Storage.InMemory)
 ```
 
 ```elixir
-defmodule MyAppTest.ReadRepoContract do
+defmodule ProjectTest.ReadRepoContract do
   defmacro __using__(impl: impl), do: quote(do: @impl_mod unquote(impl))
   # ... общие тесты, работающие через @impl_mod
 end
@@ -548,7 +549,7 @@ end
 `Core.Es.Personal.KeyStore.Pg`. Своя реализация порта (`23-personal-data.md`, «Своя реализация
 порта») MUST:
 
-- иметь тест-модуль `use Core.Es.Personal.KeyStoreCase, impl: MyApp.KeyStore`;
+- иметь тест-модуль `use Core.Es.Personal.KeyStoreCase, impl: Project.KeyStore`;
 - иметь golden своей схемы: шифротекст и материал ключа, записанные литералом, открываются в
   известный текст, индекс фиксированных области и частей — фиксированная строка. Набор схему
   реализации не видит, а смена схемы делает записанное нечитаемым.
@@ -557,13 +558,13 @@ end
 
 ```elixir
 # плохо — golden нет: правка формата шифротекста пройдёт набор и сломает чтение истории
-defmodule MyApp.Infra.KeyStoreTest do
-  use Core.Es.Personal.KeyStoreCase, impl: MyApp.Infra.KeyStore, async: true
+defmodule Project.Infra.KeyStoreTest do
+  use Core.Es.Personal.KeyStoreCase, impl: Project.Infra.KeyStore, async: true
 end
 
-# хорошо — test/my_app/infra/key_store_golden_test.exs
+# хорошо — test/project/infra/key_store_golden_test.exs
 test "шифротекст схемы 1 открывается в известный текст" do
-  assert {:ok, [{:ok, "\"Иван\""}]} = MyApp.Infra.KeyStore.open([{@golden_ct, @golden_aad}])
+  assert {:ok, [{:ok, "\"Иван\""}]} = Project.Infra.KeyStore.open([{@golden_ct, @golden_aad}])
 end
 ```
 
@@ -598,10 +599,10 @@ test "каждый маппинг constraint_errors объявлен в changese
   for repo <- write_repos(), do: assert_declared(repo)
 end
 
-# хорошо — test/my_app/repo/constraint_errors_test.exs
-defmodule MyApp.Repo.ConstraintErrorsTest do
+# хорошо — test/project/repo/constraint_errors_test.exs
+defmodule Project.Repo.ConstraintErrorsTest do
   use Core.Repo.ConstraintErrorsCase,
-    otp_app: :my_app,
+    otp_app: :project,
     async: true
 end
 ```
@@ -657,7 +658,7 @@ assert {:error, %Error{code: :code_expired}} = Login.confirm(phone, code, contex
 - `Ecto.Adapters.SQL.Sandbox.allow(DAO, self(), pid)` для порождённых процессов, pid которых тест
   знает до их первого запроса.
 - Процесс, который стартует внутри вызова (процесс агрегата на id при `{Agg.Process, enabled:
-  true}`), тест MUST вести в shared mode sandbox — `async: false` на `MyAppTest.DataCase`
+  true}`), тест MUST вести в shared mode sandbox — `async: false` на `ProjectTest.DataCase`
   (`start_owner!(shared: not async)`), без `allow` и `$callers`: pid появляется посреди вызова,
   который уже ждёт его запроса, и поставить `allow` некому.
 - Циклы OTP проверять синхронным `run_once/1` (`Poller` / `Cleaner`), а не `sleep`
@@ -674,7 +675,7 @@ assert {:error, %Error{code: :code_expired}} = Login.confirm(phone, code, contex
 # плохо — процесс агрегата убран из тестового дерева: execute падает RuntimeError «не запущен»
 children =
   [
-    MyApp.Infra.DAO
+    Project.Infra.DAO
     | if(
         test?,
         do: [],
@@ -683,8 +684,8 @@ children =
   ]
 
 # хорошо — дерево одно, config/test.exs выключает процесс: команда идёт в процессе теста
-children = [MyApp.Infra.DAO, {Account.Process, Application.fetch_env!(:my_app, Account.Process)}]
-config :my_app, Account.Process, enabled: false
+children = [Project.Infra.DAO, {Account.Process, Application.fetch_env!(:project, Account.Process)}]
+config :project, Account.Process, enabled: false
 ```
 
 ```elixir
@@ -693,8 +694,8 @@ config :my_app, Account.Process, enabled: false
 {:ok, tree} = start_supervised({Account.Process, enabled: true})
 Ecto.Adapters.SQL.Sandbox.allow(DAO, self(), tree)
 
-# хорошо — async: false: MyAppTest.DataCase ставит shared mode, соединение теста видят все процессы
-use MyAppTest.DataCase, async: false
+# хорошо — async: false: ProjectTest.DataCase ставит shared mode, соединение теста видят все процессы
+use ProjectTest.DataCase, async: false
 {:ok, _tree} = start_supervised({Account.Process, enabled: true})
 ```
 
@@ -720,14 +721,14 @@ use MyAppTest.DataCase, async: false
 
 ```elixir
 # плохо — обработчик вызван своим кодом: filter, декод тела и перехват исключения — мимо
-:ok = MyApp.<Component>.on_message(event, nil, Core.Context.new())
+:ok = Project.<Component>.on_message(event, nil, Core.Context.new())
 
 # хорошо — запись через usecase, доставка тем же списком подписчиков, что у дерева
 {:ok, {:accepted, id, _version}} = <Aggregate>.Client.Usecases.open(attrs, context)
-:ok = Core.Outbox.Test.drain(MyApp.<Component>.subscribers())
+:ok = Core.Outbox.Test.drain(Project.<Component>.subscribers())
 
 # хорошо — тест через HTTP: реактор гонит цепочку, пока запрос ждёт проекцию реакции
-reactor = start_supervised!({Core.Outbox.Test.Reactor, subscribers: MyApp.<Component>.subscribers()})
+reactor = start_supervised!({Core.Outbox.Test.Reactor, subscribers: Project.<Component>.subscribers()})
 conn = post(conn, ~p"/api/v1/orders", attrs)
 :ok = Core.Outbox.Test.settle(reactor)
 

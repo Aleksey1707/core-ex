@@ -5,8 +5,8 @@ defmodule Core.Es.PromEx do
 
       {Core.Es.PromEx,
        poll_rate: 5_000,
-       projections: {MyAppApp.Application, :projection_opts, []},
-       processes: {MyAppApp.Application, :processes, []}}
+       projections: {ProjectApp.Application, :projection_opts, []},
+       processes: {ProjectApp.Application, :processes, []}}
 
   Event-метрики строятся всегда — по telemetry `[:es, :aggregate, :load]`,
   `[:es, :aggregate, :fold]`, `[:es, :snapshot, :write]`, `[:es, :key_reservation]`,

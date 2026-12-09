@@ -4,7 +4,7 @@ defmodule Core.Labels.ID do
 
   Подключается в Prim-идентификаторе после `use Core.Prim.*`:
 
-      defmodule MyApp.Domain.Sales.Account.ID do
+      defmodule Project.Domain.Sales.Account.ID do
         use Core.Prim.UUID,
           name: "Счёт",
           version: 7
@@ -12,7 +12,7 @@ defmodule Core.Labels.ID do
         use Core.Labels.ID,
           kind: :ref,
           entity: :account,
-          resolver: MyApp.Domain.Sales.Account.Query
+          resolver: Project.Domain.Sales.Account.Query
       end
 
   | `kind:` | В сведениях (`Core.Labels.Details`) | Опции |

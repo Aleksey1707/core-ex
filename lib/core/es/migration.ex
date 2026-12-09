@@ -5,7 +5,7 @@ defmodule Core.Es.Migration do
 
   Потребитель заводит миграцию со своим timestamp и делегирует DDL сюда:
 
-      defmodule MyApp.Infra.DAO.Migrations.CreateEsEvents do
+      defmodule Project.Infra.DAO.Migrations.CreateEsEvents do
         use Ecto.Migration
 
         defdelegate up, to: Core.Es.Migration
@@ -38,7 +38,7 @@ defmodule Core.Es.Migration do
   топикам, а не по `es_events`. Их добавляет `add_operation_columns/0` — её вызывает и `up/0`, и
   миграция уже выкаченной базы:
 
-      defmodule MyApp.Infra.DAO.Migrations.AddEsEventsOperation do
+      defmodule Project.Infra.DAO.Migrations.AddEsEventsOperation do
         use Ecto.Migration
 
         def up, do: Core.Es.Migration.add_operation_columns()
@@ -164,7 +164,7 @@ defmodule Core.Es.Migration do
   Удалить строку `es_checkpoints` проекции `name` — в миграции потребителя, которая удаляет таблицы
   убранной из кода проекции.
 
-      defmodule MyApp.Infra.DAO.Migrations.DropAccountList do
+      defmodule Project.Infra.DAO.Migrations.DropAccountList do
         use Ecto.Migration
 
         def up do

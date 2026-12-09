@@ -13,7 +13,7 @@
 
 - примитивы и множества — `core/prim`, `core/enum`, `core/validator`;
 - сериализация — `core/codec` (+ `core/codec/redump`), профили
-  `MyApp.Codec.Prim.{Internal,External}` и entity-фасады `MyApp.Codec.{Internal,External}`;
+  `Project.Codec.Prim.{Internal,External}` и entity-фасады `Project.Codec.{Internal,External}`;
 - модели и контекст вызова — `core/view`, `core/context`, `core/es`;
 - сквозные типы — `Version`, `Pagination`, `Result` / `Option`.
 
@@ -185,7 +185,7 @@ Prim вложен в агрегат-владелец **по имени** (`<Aggr
 без владельца — `deps/core/docs/rules/app/11-domain.md`, «Prim и Enum». В файле агрегата:
 
 ```elixir
-defmodule MyApp.Domain.<BC>.<Aggregate> do
+defmodule Project.Domain.<BC>.<Aggregate> do
   import Core.Helper.String, only: [first_line: 1]
 
   defmodule Name do
@@ -397,8 +397,8 @@ Entity-фасад (`alias Codec.Internal, as: InCodec`):
 
 ```elixir
 use Core.Codec.Facade,
-  prim: MyApp.Codec.Prim.Internal,
-  plugins: [MyApp.Domain.<BC>.<Aggregate>.Codec]
+  prim: Project.Codec.Prim.Internal,
+  plugins: [Project.Domain.<BC>.<Aggregate>.Codec]
 ```
 
 **Весь интерфейс фасада — `dump/1`, `load/2`, `load!/2`.** Единственная ось диспетчеризации —
@@ -734,14 +734,14 @@ InCodec.dump(item)
 builder'ы («Нагрузка по полям»; `13-repos.md`, «View (read-модель)»).
 
 ```elixir
-defmodule MyApp.Domain.<BC>.Account.Address do
+defmodule Project.Domain.<BC>.Account.Address do
   use Core.Struct,
     fields: [
-      city: [prim: MyApp.Domain.<BC>.Account.City],
-      note: [prim: MyApp.Domain.<BC>.Account.Note, optional: true, wire: "comment"],
-      kind: [enum: MyApp.Domain.<BC>.Account.AddressKind, default: :postal],
-      tags: [list: [prim: MyApp.Domain.<BC>.Account.Tag], default: []],
-      holder: [prim: MyApp.Domain.<BC>.Account.Holder, optional: true, personal: true]
+      city: [prim: Project.Domain.<BC>.Account.City],
+      note: [prim: Project.Domain.<BC>.Account.Note, optional: true, wire: "comment"],
+      kind: [enum: Project.Domain.<BC>.Account.AddressKind, default: :postal],
+      tags: [list: [prim: Project.Domain.<BC>.Account.Tag], default: []],
+      holder: [prim: Project.Domain.<BC>.Account.Holder, optional: true, personal: true]
     ]
 end
 ```
@@ -1020,19 +1020,19 @@ Struct команды MAY быть структурой по полям («Ст�
 её значении (кроме вариантов `union:` и ручного struct); `events:` у команды по полям.
 
 ```elixir
-defmodule MyApp.Domain.<BC>.Account.Cmd.Rename do
+defmodule Project.Domain.<BC>.Account.Cmd.Rename do
   use Core.Es.Cmd
 
   use Core.Struct,
     fields: [
-      name: [prim: MyApp.Domain.<BC>.Account.Name],
+      name: [prim: Project.Domain.<BC>.Account.Name],
       at: [prim: Core.Es.Event.At],
-      by: [prim: MyApp.Domain.<BC>.Values.UserID]
+      by: [prim: Project.Domain.<BC>.Values.UserID]
     ]
 end
 
 # ручной struct — `at` и `by` перечислены в `@enforce_keys`
-defmodule MyApp.Domain.<BC>.Account.Cmd.Rename do
+defmodule Project.Domain.<BC>.Account.Cmd.Rename do
   use Core.Es.Cmd
 
   @enforce_keys ~w(name at by)a
@@ -1059,7 +1059,7 @@ View — не домен: инвариантов не держит и мутац
 целиком уходит в crash-репорты OTP-процессов, а его значения чувствительны (`12-errors.md`).
 
 `Context.Accessor` — типизированный доступ к ключу (пример:
-`MyApp.Domain.<BC>.<Aggregate>.CurrentUser` с `use Core.Context.Accessor` → `:current_user_id`):
+`Project.Domain.<BC>.<Aggregate>.CurrentUser` с `use Core.Context.Accessor` → `:current_user_id`):
 
 - `key:` (обязательна) — атом ключа;
 - `type:` — модуль значения; спеки сужаются до `<Mod>.t()`, а `put/2` принимает только
@@ -1580,12 +1580,12 @@ end
 выходят одной формой.
 
 ```elixir
-defmodule MyAppWeb.Schemas.Event do
+defmodule ProjectWeb.Schemas.Event do
   use Core.Web.Event,
-    codec: MyApp.Codec.External,
+    codec: Project.Codec.External,
     user_ref: [
-      dump: &MyAppWeb.Presenters.User.ref/2,
-      schema: MyAppWeb.Schemas.UserRef
+      dump: &ProjectWeb.Presenters.User.ref/2,
+      schema: ProjectWeb.Schemas.UserRef
     ],
     labels: true
 end
@@ -1626,9 +1626,9 @@ end
 (ADR-0063).
 
 ```elixir
-defmodule MyApp.Labels.CompletenessTest do
+defmodule Project.Labels.CompletenessTest do
   use Core.Labels.CompletenessCase,
-    otp_app: :my_app,
+    otp_app: :project,
     async: true
 end
 ```

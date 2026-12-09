@@ -9,9 +9,9 @@ defmodule Core.Config do
 
   ```elixir
   config :core,
-    otp_app: :my_app,
-    dao: MyApp.Infra.DAO,
-    codec: MyApp.Codec.Internal
+    otp_app: :project,
+    dao: Project.Infra.DAO,
+    codec: Project.Codec.Internal
   ```
 
   - `otp_app` — приложение, в app-env которого потребитель держит свои DI-ключи
@@ -26,7 +26,7 @@ defmodule Core.Config do
   ```elixir
   config :core,
     tz: "Etc/UTC",
-    telemetry_prefix: [:my_app]
+    telemetry_prefix: [:project]
   ```
 
   - `tz` — часовой пояс приложения по умолчанию; дефолт `"Etc/UTC"`.
@@ -92,13 +92,13 @@ defmodule Core.Config do
   @doc """
   Реализация репозитория для доменного behaviour: из app-env потребителя, иначе `<Behaviour>.Pg`.
 
-      @repo Config.repo!(MyApp.Domain.Users.User.Repo)
+      @repo Config.repo!(Project.Domain.Users.User.Repo)
 
   Разворачивается в `Application.compile_env/3` по ключу `behaviour` в приложении `otp_app/0`:
   значение запекается на компиляции call site, а правка ключа заставляет его перекомпилировать.
   Ключ нужен только нестандартной реализации:
 
-      config :my_app, MyApp.Domain.Users.User.Repo, MyApp.Domain....User.Repo.Memory
+      config :project, Project.Domain.Users.User.Repo, Project.Domain....User.Repo.Memory
 
   Модуль-реализация проверяется на компиляции — и выведенный по конвенции, и заданный ключом.
   """

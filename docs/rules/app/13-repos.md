@@ -1,9 +1,9 @@
 # Репозитории приложения
 
-- **Область.** `lib/my_app/domain/<bc>/<aggregate>/{repo,event,cmd}*`,
+- **Область.** `lib/project/domain/<bc>/<aggregate>/{repo,event,cmd}*`,
   `<aggregate>/<name>_key.ex`, каталоги read-моделей
   `<bc>/<read_model>/{view,read_repo,projection}*`, подкаталоги актора
-  `<aggregate>/<actor>/{repo,read_repo,view}*`, `lib/my_app/infra/dao.ex`, DI-ключи репозиториев в
+  `<aggregate>/<actor>/{repo,read_repo,view}*`, `lib/project/infra/dao.ex`, DI-ключи репозиториев в
   `config/**`.
 - **Читать перед.** Новым репозиторием, Ecto-схемой, read-моделью, View, проекцией, Specs, модулем
   ключа, событием или командой; правкой `default_filters`, `constraint_errors`,
@@ -99,7 +99,7 @@ Read-модель — единица раскладки чтения: View, Read
     select: %{o | invoice_status: i.status}
 
   # хорошо — статус счёта копирует своя проекция из экспортированного события Billing
-  def project(%MyApp.Domain.Billing.Invoice.Event.Paid{} = event),
+  def project(%Project.Domain.Billing.Invoice.Event.Paid{} = event),
     do: set_invoice_status(event, :paid)
   ```
 - Read-модель без таблицы — значение, которое `ReadRepo` собирает на чтении сворачиванием потоков
@@ -175,17 +175,17 @@ Read-модель — единица раскладки чтения: View, Read
 произволен — агрегат на границе переезжал бы туда и обратно.
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` — правило `module-path`: модуль
-`MyApp.Domain.<BC>.<Aggregate>.{Event,Cmd}.<Name>`, вложенный в семейство (кодек семейства —
+`Project.Domain.<BC>.<Aggregate>.{Event,Cmd}.<Name>`, вложенный в семейство (кодек семейства —
 не член).
 
 ```elixir
 # плохо — <aggregate>/event.ex: события вложены в семейство
-defmodule MyApp.Domain.<BC>.<Aggregate>.Event do
+defmodule Project.Domain.<BC>.<Aggregate>.Event do
   defmodule Opened do
     defmodule Payload do ... end
 
     use Core.Es.Event,
-      family: MyApp.Domain.<BC>.<Aggregate>.Event,
+      family: Project.Domain.<BC>.<Aggregate>.Event,
       payload: Payload
   end
 
@@ -193,8 +193,8 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Event do
 end
 
 # хорошо — <aggregate>/event/opened.ex
-defmodule MyApp.Domain.<BC>.<Aggregate>.Event.Opened do
-  alias MyApp.Domain.<BC>.<Aggregate>
+defmodule Project.Domain.<BC>.<Aggregate>.Event.Opened do
+  alias Project.Domain.<BC>.<Aggregate>
 
   defmodule Payload do ... end
 
@@ -204,13 +204,13 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Event.Opened do
 end
 
 # хорошо — <aggregate>/event.ex
-defmodule MyApp.Domain.<BC>.<Aggregate>.Event do
+defmodule Project.Domain.<BC>.<Aggregate>.Event do
   @moduledoc "События агрегата."
 
-  alias MyApp.Domain.<BC>.<Aggregate>
-  alias MyApp.Domain.<BC>.<Aggregate>.Event.Closed
-  alias MyApp.Domain.<BC>.<Aggregate>.Event.Opened
-  alias MyApp.Domain.Users.User
+  alias Project.Domain.<BC>.<Aggregate>
+  alias Project.Domain.<BC>.<Aggregate>.Event.Closed
+  alias Project.Domain.<BC>.<Aggregate>.Event.Opened
+  alias Project.Domain.Users.User
 
   use Core.Es.Event.Family,
     aggregate: <Aggregate>,
@@ -242,7 +242,7 @@ end
   event-sourced агрегата репозитория записи актора нет («Event-sourced агрегат»).
 
 ```elixir
-alias MyApp.Domain.<BC>.<Aggregate>
+alias Project.Domain.<BC>.<Aggregate>
 
 def insert(%<Aggregate>{} = agg, %Context{} = context, opts \\ []),
   do: <Aggregate>.Repo.Pg.insert(agg, context, opts)
@@ -314,13 +314,13 @@ def insert(%<Aggregate>{} = agg, %Context{} = context, opts \\ []),
 
 ```elixir
 # плохо — своя обёртка повтора: об отказе соседнего потока она не знает
-MyApp.Transact.run(version, fn -> ... end)
+Project.Transact.run(version, fn -> ... end)
 
 # хорошо — вручную
 Core.Es.Transact.run(fn -> ... end)
 
 # хорошо — аннотацией над usecase-функцией: та же транзакция и повтор
-defmodule MyApp.Domain.<BC>.<Aggregate>.Take do
+defmodule Project.Domain.<BC>.<Aggregate>.Take do
   use Core.Transact
 
   @transact []
@@ -336,7 +336,7 @@ end
 
 - Элемент `{<Aggregate>.Process, process_opts(<Aggregate>.Process)}` ставит дерево приложения;
   процесс объявляет `processes/0` модуля `<BC>.Supervision`, список и опции собирает
-  `MyAppApp.Application` (`17-otp-concurrency.md`, «Объявления контекста»).
+  `ProjectApp.Application` (`17-otp-concurrency.md`, «Объявления контекста»).
 - Сопутствующие записи (постановка фоновой задачи, строка соседней таблицы) идут колбэком
   `fun.(events)`; что в нём допустимо — `10-architecture.md`, «Что можно внутри `Transact.run`».
 
@@ -346,8 +346,8 @@ end
 запись после commit. Шаги замера и куда идут его цифры — `20-agreements.md`, «Решения о
 производительности»; здесь — что мерить.
 
-- Повод — длительность загрузки `my_app_prom_ex_es_aggregate_load_duration_milliseconds` и длина
-  свёртки `my_app_prom_ex_es_aggregate_fold_events`: распределение длин потоков задаёт размеры
+- Повод — длительность загрузки `project_prom_ex_es_aggregate_load_duration_milliseconds` и длина
+  свёртки `project_prom_ex_es_aggregate_fold_events`: распределение длин потоков задаёт размеры
   сценария.
 - Параметр — сценарий `bench/snapshot_bench.exs`: загрузка агрегата на длинах из повода, без
   снапшота и со снапшотом. Хвост после снапшота короче `every`, поэтому `every:` — наибольшая
@@ -365,7 +365,7 @@ end
 # bench/snapshot_bench.exs: `mix run bench/snapshot_bench.exs plain` без `snapshot:`
 # у `<Aggregate>.Repo.Pg`, затем `mix run bench/snapshot_bench.exs snapshot` — с ним
 alias Core.Context
-alias MyApp.Domain.<BC>.<Aggregate>
+alias Project.Domain.<BC>.<Aggregate>
 
 [tag] = System.argv()
 
@@ -405,7 +405,7 @@ Prim `use Core.Prim.UUID, version: 5` (`deps/core/docs/rules/11-domain.md`, «Т
 
 - Namespace UUIDv5 — один на приложение и неизменяемый: другая константа переименовала бы потоки
   всех таких агрегатов. `namespace:` MUST браться из одной публичной функции модуля приложения
-  (`MyApp.Infra.StreamID.namespace()`, имя — на выбор приложения); литерал в Prim MUST NOT.
+  (`Project.Infra.StreamID.namespace()`, имя — на выбор приложения); литерал в Prim MUST NOT.
 - `scope:` — область ключа — MUST быть у каждого идентификатора из ключа и неизменяема, как тип
   агрегата. Идентификатор, общий у нескольких агрегатов, — одна область.
 - Конструктор MUST лежать в Prim идентификатора агрегата (`<Aggregate>.ID.from_<key>` любой
@@ -434,7 +434,7 @@ use Core.Prim.UUID,
 use Core.Prim.UUID,
   name: first_line(@moduledoc),
   version: 5,
-  namespace: MyApp.Infra.StreamID.namespace(),
+  namespace: Project.Infra.StreamID.namespace(),
   scope: "agg_member"
 
 def from_member(%Agg.ID{} = agg_id, %Actor.ID{} = actor_id),
@@ -575,20 +575,20 @@ end
 - проекция регистрируется в общем списке приложения (`17-otp-concurrency.md`).
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` — правило `projection-layout`: модуль
-с `use Core.Es.Projection` — `MyApp.Domain.<BC>.<ReadModel>.Projection` (или
+с `use Core.Es.Projection` — `Project.Domain.<BC>.<ReadModel>.Projection` (или
 `ProjectionV<N>`) ровно в каталоге read-модели; модуль `*.Projector` под `ReadRepo` — MUST NOT
 (слово `Projector` вне `ReadRepo` бывает доменным и не проверяется). Отступление — маркер и строка
 `DEBT.md` (`10-architecture.md`, «Отступление»).
 
 ```elixir
 # плохо — одна проекция на контекст, строки пишет проектор под ReadRepo
-defmodule MyApp.Domain.<BC>.Projection do
+defmodule Project.Domain.<BC>.Projection do
   def project(%Agg.Event.Completed{} = event),
     do: Agg.ReadRepo.Pg.Projector.completed(event)
 end
 
 # хорошо — проекция read-модели в её каталоге пишет свою таблицу сама
-defmodule MyApp.Domain.<BC>.<Aggregate>.Projection do
+defmodule Project.Domain.<BC>.<Aggregate>.Projection do
   use Core.Es.Projection,
     name: "<aggregate>",
     events: [Agg.Event.Opened, Agg.Event.Completed]

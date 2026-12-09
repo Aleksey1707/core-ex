@@ -5,7 +5,7 @@ defmodule Core.Labels.Resolver do
   Реализуется в `Query` контекста — владельца записи, а модуль называется в `resolver:` у
   `use Core.Labels.ID` её Prim-идентификатора:
 
-      defmodule MyApp.Domain.Sales.Account.Query do
+      defmodule Project.Domain.Sales.Account.Query do
         @behaviour Core.Labels.Resolver
 
         @impl true

@@ -30,7 +30,7 @@ priv/dao/migrations/20260915120000_drop_<entity>_<children>.exs
 таблице индекс MUST создаваться `concurrently`:
 
 ```elixir
-defmodule MyApp.Infra.DAO.Migrations.Add<Entities>StatusIndex do
+defmodule Project.Infra.DAO.Migrations.Add<Entities>StatusIndex do
   use Ecto.Migration
 
   # concurrently нельзя выполнять внутри транзакции
@@ -119,7 +119,7 @@ DDL очереди (`outbox`) и event sourcing (`es_events`, `es_snapshots`, `e
 только делегирует:
 
 ```elixir
-defmodule MyApp.Infra.DAO.Migrations.CreateOutbox do
+defmodule Project.Infra.DAO.Migrations.CreateOutbox do
   use Ecto.Migration
 
   defdelegate up, to: Core.Outbox.Migration
@@ -139,7 +139,7 @@ end
   звать миграция приложения со своим timestamp. Колонки операции, сеанса и основания `es_events`:
 
   ```elixir
-  defmodule MyApp.Infra.DAO.Migrations.AddEsEventsOperation do
+  defmodule Project.Infra.DAO.Migrations.AddEsEventsOperation do
     use Ecto.Migration
 
     def up, do: Core.Es.Migration.add_operation_columns()

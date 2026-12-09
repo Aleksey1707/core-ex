@@ -4,20 +4,20 @@ defmodule Core.Outbox.Supervisor do
   супервизор очереди у приложения — `MUST NOT` (`docs/adr/0045-outbox-ready-tree.md`).
 
       children = [
-        MyApp.Infra.DAO,
+        Project.Infra.DAO,
         {Core.Outbox.Supervisor,
          enabled: true,
          cluster_query: nil,
-         connection: {Core.Mq.Stream.Connection, name: MyAppApp.Outbox.Connection},
+         connection: {Core.Mq.Stream.Connection, name: ProjectApp.Outbox.Connection},
          pollers: [
            [
-             name: MyAppApp.Outbox.Poller,
+             name: ProjectApp.Outbox.Poller,
              label: "stream",
              writer:
                {Core.Mq.Stream.Writer,
-                connection: MyAppApp.Outbox.Connection,
-                reference_prefix: "my_app-outbox",
-                name: MyAppApp.Outbox.Writer}
+                connection: ProjectApp.Outbox.Connection,
+                reference_prefix: "project-outbox",
+                name: ProjectApp.Outbox.Writer}
            ]
          ],
          poll_interval_ms: 1_000,

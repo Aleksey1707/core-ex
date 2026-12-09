@@ -1,7 +1,7 @@
 # Наблюдаемость приложения
 
-- **Область.** `lib/my_app_app/prom_ex*`, `lib/my_app_app/metrics_server.ex`, корни дашборда
-  Oban Web (`lib/my_app_app/oban_dashboard*`, `lib/my_app_web/oban_dashboard*`),
+- **Область.** `lib/project_app/prom_ex*`, `lib/project_app/metrics_server.ex`, корни дашборда
+  Oban Web (`lib/project_app/oban_dashboard*`, `lib/project_web/oban_dashboard*`),
   `deploy/monitoring/**`, ключи `:sentry` и `:oban_met` в `config/*.exs`: служебные эндпоинты,
   дашборды, правила алертов, списки наблюдаемых сущностей, конфигурация службы учёта ошибок.
 - **Читать перед.** Новой метрикой, дашбордом или правилом алерта; правкой списков процессов и
@@ -26,17 +26,17 @@
 числа вторую систему счёта MUST NOT: два несходящихся значения и два места починки.
 
 Префикс имён метрик — `otp_app` из `use PromEx` приложения: плагины `Core.*.PromEx` называют
-метрики `my_app_prom_ex_<плагин>_…` (`PromEx.metric_prefix/2`). Менять его у работающей
+метрики `project_prom_ex_<плагин>_…` (`PromEx.metric_prefix/2`). Менять его у работающей
 установки MUST NOT: имена в дашбордах и алертах завязаны на префикс. `telemetry_prefix`
 (`10-architecture.md`) задаёт только имена telemetry-событий, метрики от него не зависят.
 
 ## Метрики
 
-Плагины перечисляет `MyAppApp.PromEx.plugins/0` — единственное место, где метрика включается в
+Плагины перечисляет `ProjectApp.PromEx.plugins/0` — единственное место, где метрика включается в
 экспорт.
 
 - Плагин, которому нужен список наблюдаемых сущностей, MUST получать его **MFA-провайдером**
-  (`{MyAppApp.Application, :watch_list, []}`), а не готовым списком: список принадлежит
+  (`{ProjectApp.Application, :watch_list, []}`), а не готовым списком: список принадлежит
   рантайму и пересобирается на каждом цикле сбора, иначе процесс, поднятый позже сборки
   плагинов, в метрики не попадёт. Провайдер отдаёт `watch_list/0` приложения — конкатенацию
   списков контекстов, компонентов, готовых деревьев и элементов разделяемой инфраструктуры
@@ -52,11 +52,11 @@
 
   ```elixir
   # плохо — литерал имени события компонента: переименование молча обнулит метрику
-  counter("my_app.order.dispatch.sent.count", event_name: [:my_app, :order, :dispatch, :sent])
+  counter("project.order.dispatch.sent.count", event_name: [:project, :order, :dispatch, :sent])
 
   # хорошо — имя из модуля telemetry компонента, экспортированного контекстом
-  counter("my_app.order.dispatch.sent.count",
-    event_name: MyApp.Domain.Orders.Order.Dispatch.Telemetry.sent()
+  counter("project.order.dispatch.sent.count",
+    event_name: Project.Domain.Orders.Order.Dispatch.Telemetry.sent()
   )
   ```
 - Сбой провайдера поглощают два уровня `rescue`, поэтому метрика застывает **незаметно** для
@@ -69,8 +69,8 @@
 - Недоступный кеш провайдер размеров MUST пропускать: гейдж уходит в stale, а не в ноль.
 - Список, который уже собирает дерево процессов, вторым списком в PromEx MUST NOT: плагин и
   дерево разошлись бы молча (`17-otp-concurrency.md`). Для проекций это та же
-  `MyAppApp.Application.projection_opts/0`, что поднимает дерево: у `Core.Es.PromEx` она идёт
-  ключом `projections:`; `processes:` — тот же `MyAppApp.Application.processes/0`, что поднимает
+  `ProjectApp.Application.projection_opts/0`, что поднимает дерево: у `Core.Es.PromEx` она идёт
+  ключом `projections:`; `processes:` — тот же `ProjectApp.Application.processes/0`, что поднимает
   процессы агрегата, и задаётся, только если они есть.
 - Уровень детализации и `poll_rate` — общие для всех плагинов приложения; отклонение
   фиксируется в `DEBT.md`. Провайдер, который ходит в БД за медленно меняющимся состоянием,
@@ -83,7 +83,7 @@
 Служебный эндпоинт (`CONTEXT.md`, «Служебный эндпоинт») — сервер метрик, дашборд Oban Web на
 отдельном эндпоинте — устроен по одному шаблону; разный у них только плаг.
 
-- Порт MUST быть свой: отдавать служебное с `MyAppWeb.Endpoint` MUST NOT. Клиентский порт
+- Порт MUST быть свой: отдавать служебное с `ProjectWeb.Endpoint` MUST NOT. Клиентский порт
   публикуется наружу, а на служебный не действуют `force_ssl`, аутентификация и прочие пайплайны
   клиентов.
 - Адрес задаёт ключ `ip:` конфигурации корня: `{0, 0, 0, 0}` — только в prod, где к порту ходят
@@ -101,7 +101,7 @@
 ```elixir
 # плохо — адрес литералом в корне: dev-узел открывает служебный порт локальной сети
 children = [
-  {Bandit, plug: {Core.Web.MetricsPlug, prom_ex_module: MyAppApp.PromEx}, ip: {0, 0, 0, 0}}
+  {Bandit, plug: {Core.Web.MetricsPlug, prom_ex_module: ProjectApp.PromEx}, ip: {0, 0, 0, 0}}
 ]
 
 # хорошо — config/runtime.exs: адрес и тумблер задаёт окружение; test.exs тумблер выключает
@@ -111,7 +111,7 @@ if config_env() != :test do
       do: {0, 0, 0, 0},
       else: {127, 0, 0, 1}
 
-  config :my_app, MyAppApp.MetricsServer,
+  config :project, ProjectApp.MetricsServer,
     enabled: System.get_env("METRICS_SERVER_ENABLED", "true") == "true",
     ip: listen_ip,
     port: String.to_integer(System.get_env("METRICS_SERVER_PORT", "9568"))
@@ -128,7 +128,7 @@ ports: ["127.0.0.1:9568:9568"]
 
 ## Сервер метрик
 
-Сервер метрик `MyAppApp.MetricsServer` — служебный эндпоинт («Служебный эндпоинт»):
+Сервер метрик `ProjectApp.MetricsServer` — служебный эндпоинт («Служебный эндпоинт»):
 
 - плаг сервера — `Core.Web.MetricsPlug`: на чужом пути он отвечает 404, тогда как штатный плаг
   PromEx пропустил бы `conn` дальше и адаптер отдал бы 500;
@@ -141,10 +141,10 @@ ports: ["127.0.0.1:9568:9568"]
 
 | Аутентификация оператора в браузере | Где дашборд | Доступ |
 |---|---|---|
-| нет | служебный эндпоинт: корень `MyAppApp.ObanDashboard`, эндпоинт `MyAppApp.ObanDashboard.Endpoint` со своим роутером | пускают сеть и обратный прокси с логином; внутри — резолвер по умолчанию |
-| есть: сессия, пользователь в `conn.assigns` | маршрут `oban_dashboard` в `MyAppWeb.Router` за пайплайном аутентификации; корень `MyAppWeb.ObanDashboard` держит только сборщик метрик | `resolver:` — свой `Oban.Web.Resolver`, по умолчанию только чтение |
+| нет | служебный эндпоинт: корень `ProjectApp.ObanDashboard`, эндпоинт `ProjectApp.ObanDashboard.Endpoint` со своим роутером | пускают сеть и обратный прокси с логином; внутри — резолвер по умолчанию |
+| есть: сессия, пользователь в `conn.assigns` | маршрут `oban_dashboard` в `ProjectWeb.Router` за пайплайном аутентификации; корень `ProjectWeb.ObanDashboard` держит только сборщик метрик | `resolver:` — свой `Oban.Web.Resolver`, по умолчанию только чтение |
 
-- Дашборд без аутентификации в `MyAppWeb.Router` MUST NOT: клиентский порт публикуется наружу, и
+- Дашборд без аутентификации в `ProjectWeb.Router` MUST NOT: клиентский порт публикуется наружу, и
   задачи правит любой, кто до него дошёл.
 - Без аутентификации порт дашборда MUST закрывать обратный прокси с логином. Прокси MUST
   пропускать upgrade до websocket: без него страница грузится, но не обновляется. Страница,
@@ -171,10 +171,10 @@ socket "/oban/live", Phoenix.LiveView.Socket, check_origin: false
 # хорошо — с аутентификацией: маршрут за ней, права — резолвером
 scope "/" do
   pipe_through [:browser, :require_operator]
-  oban_dashboard "/oban", resolver: MyAppWeb.ObanDashboard.Resolver
+  oban_dashboard "/oban", resolver: ProjectWeb.ObanDashboard.Resolver
 end
 
-defmodule MyAppWeb.ObanDashboard.Resolver do
+defmodule ProjectWeb.ObanDashboard.Resolver do
   @behaviour Oban.Web.Resolver
 
   @impl true
@@ -182,7 +182,7 @@ defmodule MyAppWeb.ObanDashboard.Resolver do
 
   @impl true
   def resolve_access(user) do
-    case MyAppWeb.ObanDashboard.enabled?() do
+    case ProjectWeb.ObanDashboard.enabled?() do
       false -> {:forbidden, "/"}
       true -> access(user)
     end
@@ -219,13 +219,13 @@ location /oban {
 
 ```elixir
 # плохо — плагин Oban: выключенный дашборд не останавливает опрос oban_jobs
-config :my_app, Oban, plugins: [Oban.Met]
+config :project, Oban, plugins: [Oban.Met]
 
 # хорошо — config/config.exs
 config :oban_met, auto_start: false
 
 # хорошо — init/1 корня дашборда
-children = met(Oban.config(Oban)) ++ [{MyAppApp.ObanDashboard.Endpoint, endpoint_opts}]
+children = met(Oban.config(Oban)) ++ [{ProjectApp.ObanDashboard.Endpoint, endpoint_opts}]
 
 defp met(%Oban.Config{testing: :disabled} = conf), do: [{Oban.Met, conf: conf}]
 defp met(%Oban.Config{}), do: []
@@ -238,11 +238,11 @@ defp met(%Oban.Config{}), do: []
 
 - Корень служебного эндпоинта дашборда выключается, как любой служебный эндпоинт («Служебный
   эндпоинт»).
-- Корень `MyAppWeb.ObanDashboard` ветки основного роутера служебным эндпоинтом не является, но
+- Корень `ProjectWeb.ObanDashboard` ветки основного роутера служебным эндпоинтом не является, но
   тумблер и `:ignore` держит так же — по `17-otp-concurrency.md`, «Компонент»; в `config/test.exs`
   он выключен. Маршрут при выключенном корне MUST отвечать отказом, а не открывать дашборд без
   сборщика: резолвер отдаёт `{:forbidden, path}` по `enabled?/0` корня (пример выше). Поэтому
-  корень этой ветки лежит в `MyAppWeb`, а не в `MyAppApp`: ссылка web на корень приложения
+  корень этой ветки лежит в `ProjectWeb`, а не в `ProjectApp`: ссылка web на корень приложения
   запрещена (`10-architecture.md`, «Boundary»).
 
 ### `secret_key_base`
@@ -258,7 +258,7 @@ defp met(%Oban.Config{}), do: []
 secret_key_base: :crypto.strong_rand_bytes(64)
 
 # хорошо — config/runtime.exs: один ключ окружения на все ноды
-config :my_app, MyAppApp.ObanDashboard,
+config :project, ProjectApp.ObanDashboard,
   secret_key_base: System.fetch_env!("OBAN_DASHBOARD_SECRET_KEY_BASE")
 ```
 
@@ -288,7 +288,7 @@ config :my_app, MyAppApp.ObanDashboard,
 два — выгрузки: их источник — шаблон зависимости, а не файл в репозитории.
 
 - Штатный дашборд и дашборд подсистемы библиотеки MUST быть выгрузкой
-  `mix core.dashboards.export --module MyAppApp.PromEx` без ручных правок: повторный экспорт
+  `mix core.dashboards.export --module ProjectApp.PromEx` без ручных правок: повторный экспорт
   стирает правку молча. `mix prom_ex.dashboard.export` для штатных дашбордов MUST NOT: core
   рендерит шаблоны PromEx и применяет миграцию legacy-панелей (`graph` → `timeseries`) и общие
   исправления, локальная копия их теряет.
@@ -314,7 +314,7 @@ config :my_app, MyAppApp.ObanDashboard,
 ```bash
 # плохо — панель памяти контейнера дописана руками в выгрузку beam.json: следующий экспорт её сотрёт
 # хорошо — выгрузки как их выдал экспорт, своя панель — в доменном дашборде
-mix core.dashboards.export --module MyAppApp.PromEx
+mix core.dashboards.export --module ProjectApp.PromEx
 ```
 
 ```elixir
@@ -322,8 +322,8 @@ mix core.dashboards.export --module MyAppApp.PromEx
 test "выгрузки дашбордов совпадают с рендером" do
   dir = "deploy/monitoring/grafana/dashboards"
 
-  Core.PromEx.Dashboards.assert_fresh!(MyAppApp.PromEx, dir)
-  Core.PromEx.Dashboards.assert_no_surplus!(MyAppApp.PromEx, dir)
+  Core.PromEx.Dashboards.assert_fresh!(ProjectApp.PromEx, dir)
+  Core.PromEx.Dashboards.assert_no_surplus!(ProjectApp.PromEx, dir)
 end
 ```
 
@@ -347,7 +347,7 @@ end
   сортировка по `max` desc), а запрос MUST фильтроваться переменной дашборда
   (`projection=~"$projection"`; multi, All, `allValue: ".*"`);
 - состояние с растущей меткой рисуется `timeseries` со значением «1 = проблема»: запрос
-  начинается с `1 - ` (`1 - my_app_prom_ex_workers_up`). Колонки `lastNotNull` и `max` у значений
+  начинается с `1 - ` (`1 - project_prom_ex_workers_up`). Колонки `lastNotNull` и `max` у значений
   0/1 ничего не сообщают, поэтому легенда такой панели MUST быть списком справа без `calcs`, а
   подсказка — `multi` с `hideZeros`: под курсором видны только процессы с проблемой;
 - график произведения растущей метки на фиксированную (`projection × result`) SHOULD иметь
@@ -369,7 +369,7 @@ end
 разбираются: `system=` и `by (...)` внутри кавычек не задают матчер и группировку, а `)` не ломает
 вложенность агрегаций.
 
-Норма охватывает запросы с метриками плагинов модуля PromEx — `my_app_prom_ex_*` и префиксы
+Норма охватывает запросы с метриками плагинов модуля PromEx — `project_prom_ex_*` и префиксы
 `metric_prefix:` из `plugins/0` — во всех дашбордах каталога — доменных и выгрузках
 `mix core.dashboards.export`. Метки экспортёров (`datname`, `mountpoint`) задаёт
 окружение, и под норму они не подпадают; выгрузки штатных дашбордов PromEx (файлы с именем его
@@ -380,7 +380,7 @@ end
 ```elixir
 # хорошо — тест приложения: панель, нарушившая форму, валит сборку
 test "форма панелей дашбордов" do
-  Core.PromEx.Dashboards.assert_form!(MyAppApp.PromEx, "deploy/monitoring/grafana/dashboards")
+  Core.PromEx.Dashboards.assert_form!(ProjectApp.PromEx, "deploy/monitoring/grafana/dashboards")
 end
 ```
 
@@ -442,7 +442,7 @@ SDK и экспортёр подключает приложение. Пока о
   исход и своя длительность.
 - Свой span или своя метрика длительности того же вызова — MUST NOT: второй счёт того же числа.
 - Приложение с внешними вызовами MUST включать `Core.External.PromEx` в
-  `MyAppApp.PromEx.plugins/0` и SHOULD заводить алерты ниже с порогами по системе.
+  `ProjectApp.PromEx.plugins/0` и SHOULD заводить алерты ниже с порогами по системе.
 
 ```elixir
 # плохо — span и метрика своим кодом, исход неотличим от исключения

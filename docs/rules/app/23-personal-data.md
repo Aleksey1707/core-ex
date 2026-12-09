@@ -1,6 +1,6 @@
 # Персональные данные приложения
 
-- **Область.** `lib/my_app/**`: код, который извлекает ПДн-значение из Prim (`Prim.value/1`,
+- **Область.** `lib/project/**`: код, который извлекает ПДн-значение из Prim (`Prim.value/1`,
   `raw/1`, сопоставление `%Mod{value: v}`) и выводит его; подписчики на события агрегатов и
   интеграционные события с ПДн.
 - **Читать перед.** Логом, исключением или атрибутом span'а рядом с ПДн; новым Prim с ПДн;
@@ -206,7 +206,7 @@ KEK и секрет индекса MUST храниться вне базы со�
 1. новый KEK — версией в `keks:` на все ноды, `current_kek:` прежний;
 2. `current_kek:` — на новую версию, на все ноды;
 3. перевёртка — `mix es.personal.rewrap` из корня приложения, в релизе — `rewrap/1` и `status/0`
-   из задачи релиза через `bin/my_app eval`; прерванный прогон продолжается повторным запуском,
+   из задачи релиза через `bin/project eval`; прерванный прогон продолжается повторным запуском,
    а `:kek_unknown` не пройдёт, пока версия строки не вернётся в `keks:`;
 4. когда под старой версией ноль, старый KEK удаляется из `keks:` и хранилища секретов — не
    раньше, чем истекут копии базы, нужные для восстановления.
@@ -228,10 +228,10 @@ keks на все ноды → current_kek на все ноды → rewrap → st
 alias Core.Es.Personal.KeyStore.Pg
 
 def rewrap_keks do
-  Application.load(:my_app)
+  Application.load(:project)
 
   {:ok, result, _apps} =
-    Ecto.Migrator.with_repo(MyApp.Infra.DAO, fn _dao ->
+    Ecto.Migrator.with_repo(Project.Infra.DAO, fn _dao ->
       with {:ok, count} <- Pg.rewrap(on_batch: &IO.puts("перевёрнуто: #{&1}")),
            {:ok, status} <- Pg.status(),
            do: {:ok, count, status}

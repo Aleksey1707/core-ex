@@ -1,7 +1,7 @@
 # OTP и конкурентность приложения
 
-- **Область.** `lib/my_app_app/application.ex`, объявления контекстов
-  `lib/my_app/domain/<bc>/supervision.ex`, корни компонентов `<Component>.Supervisor`,
+- **Область.** `lib/project_app/application.ex`, объявления контекстов
+  `lib/project/domain/<bc>/supervision.ex`, корни компонентов `<Component>.Supervisor`,
   периодические процессы, реестры наблюдаемых процессов.
 - **Читать перед.** Добавлением процесса в дерево, правкой порядка старта, заведением компонента,
   проекции или процесса агрегата, правкой тумблера и списка наблюдаемых процессов.
@@ -13,17 +13,17 @@ backpressure, `trap_exit`, backoff у периодических циклов �
 
 ## Дерево процессов
 
-`MyAppApp.Application` — композиционный корень, `strategy: :one_for_one`. В нём MUST быть только:
+`ProjectApp.Application` — композиционный корень, `strategy: :one_for_one`. В нём MUST быть только:
 
 1. `Core.Config.validate!()`, проверки разделяемой инфраструктуры (`10-architecture.md`,
-   «Обязательства перед библиотекой») и порта `MyApp.Authz.validate!/0` (там же, «Проверка
+   «Обязательства перед библиотекой») и порта `Project.Authz.validate!/0` (там же, «Проверка
    доступа») — **до** подъёма детей: неверная конфигурация роняет старт, а не всплывает на первом
    запросе;
 2. инициализация общего состояния без процессов («Состояние без процессов») — там же, до детей;
 3. сама разделяемая инфраструктура: PromEx, `DAO`, кластер, PubSub, соединения с брокером,
    планировщик задач `Oban`. Соединение, у которого один пользователь, — не разделяемое: оно
    живёт в корне этого компонента под его тумблером, у очереди — опцией `connection:` её дерева.
-   Тумблер разделяемой инфраструктуры — функция её владельца (`MyApp.Mq.Kafka.enabled?/0`): её
+   Тумблер разделяемой инфраструктуры — функция её владельца (`Project.Mq.Kafka.enabled?/0`): её
    читают ребёнок `Application`, провайдер `watch_list` и компоненты, которым инфраструктура
    нужна;
 4. шаги инициализации, которым нужен процесс дерева («Состояние без процессов»), — сразу после
@@ -31,9 +31,9 @@ backpressure, `trap_exit`, backoff у периодических циклов �
 5. корни компонентов («Компонент») и готовые деревья Core с тумблером, которым свой корень не
    нужен («Готовое дерево без корня»), — плоско, списком детей; корни компонентов контекста —
    из `children/0` его объявлений («Объявления контекста»);
-6. web и служебные эндпоинты вне дерева компонентов: `MyAppWeb.Telemetry`, сервер метрик
-   `MyAppApp.MetricsServer` и корень дашборда Oban (`21-observability.md`, «Служебный эндпоинт»,
-   «Oban Web»), `MyAppWeb.Endpoint` — последним.
+6. web и служебные эндпоинты вне дерева компонентов: `ProjectWeb.Telemetry`, сервер метрик
+   `ProjectApp.MetricsServer` и корень дашборда Oban (`21-observability.md`, «Служебный эндпоинт»,
+   «Oban Web»), `ProjectWeb.Endpoint` — последним.
 
 `strategy: :one_for_one` — и при значимом порядке детей: порядок здесь — только порядок старта.
 `rest_for_one` из общего правила (`deps/core/docs/rules/17-otp-concurrency.md`, «Дерево
@@ -42,13 +42,13 @@ backpressure, `trap_exit`, backoff у периодических циклов �
 
 Процесс компонента отдельным ребёнком `Application` и проверка старта компонента в `start/2` —
 MUST NOT: тумблер, опции и наблюдение компонента расходятся по двум местам, и `Application`
-начинает знать его внутренности. Корень над корнями компонентов (`MyApp.Domain.<BC>.Supervisor`
+начинает знать его внутренности. Корень над корнями компонентов (`Project.Domain.<BC>.Supervisor`
 на контекст) — MUST NOT: порядок старта глобальный и виден только в `Application`, а лишний
 уровень перезапуска ни одной зависимости не упорядочивает.
 
 Порядок детей значим — зависимости идут раньше потребителей:
 
-1. сбор метрик (`MyAppApp.PromEx`) — раньше всех: PromEx ловит init-события детей
+1. сбор метрик (`ProjectApp.PromEx`) — раньше всех: PromEx ловит init-события детей
    (`[:ecto, :repo, :init]` у `PromEx.Plugins.Ecto`), а опрос БД плагинами `Core.*.PromEx`
    до старта пула пропускает цикл (`Core.PromEx.Safe`), а не роняет процесс;
 2. пул БД — раньше всех, кто в неё ходит;
@@ -57,8 +57,8 @@ MUST NOT: тумблер, опции и наблюдение компонент�
 5. планировщик фоновых задач — разделяемая инфраструктура: раньше компонентов, которые ставят
    задачи;
 6. очередь, дерево проекций, процессы агрегатов, затем компоненты подсистем, дети контекстов и
-   компоненты границы входа `MyAppIngest` — граница после тех, от кого она зависит: дети
-   контекстов в порядке `MyAppApp.contexts/0`, а внутри `children/0` контекста кеш read-модели с
+   компоненты границы входа `ProjectIngest` — граница после тех, от кого она зависит: дети
+   контекстов в порядке `ProjectApp.contexts/0`, а внутри `children/0` контекста кеш read-модели с
    его инвалидатором — раньше прочих компонентов контекста;
 7. служебные эндпоинты и HTTP-эндпоинт — последними: они поднимаются, когда зависимости готовы,
    а сервер метрик, поднятый раньше компонентов, отдавал бы `up=0` до их старта.
@@ -71,17 +71,17 @@ MUST NOT: тумблер, опции и наблюдение компонент�
 # плохо — кеш рядом с супервизором своего инвалидатора, проверка компонента в start/2
 def start(_type, _args) do
   Core.Config.validate!()
-  MyApp.<Subsystem>.Client.ensure_available!(<subsystem>_opts)
+  Project.<Subsystem>.Client.ensure_available!(<subsystem>_opts)
 
   children = [
-    MyAppApp.PromEx,
-    MyApp.Infra.DAO,
-    {Cachex, name: MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Cache},
-    MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Supervisor,
-    MyAppWeb.Endpoint
+    ProjectApp.PromEx,
+    Project.Infra.DAO,
+    {Cachex, name: Project.Domain.<BC>.<ReadModel>.ReadRepo.Cache},
+    Project.Domain.<BC>.<ReadModel>.ReadRepo.Supervisor,
+    ProjectWeb.Endpoint
   ]
 
-  Supervisor.start_link(children, strategy: :one_for_one, name: MyAppApp.Supervisor)
+  Supervisor.start_link(children, strategy: :one_for_one, name: ProjectApp.Supervisor)
 end
 
 # хорошо — разделяемая инфраструктура и корни компонентов плоско, дети контекстов — из объявлений
@@ -91,20 +91,20 @@ def start(_type, _args) do
 
   children =
     [
-      MyAppApp.PromEx,
-      MyApp.Infra.DAO,
-      {Phoenix.PubSub, name: MyApp.PubSub},
-      MyApp.Mq.Connection,
-      {Oban, Application.fetch_env!(:my_app, Oban)},
+      ProjectApp.PromEx,
+      Project.Infra.DAO,
+      {Phoenix.PubSub, name: Project.PubSub},
+      Project.Mq.Connection,
+      {Oban, Application.fetch_env!(:project, Oban)},
       {Core.Outbox.Supervisor, outbox_opts()},
       {Core.Es.Projection.Supervisor, projection_opts()}
     ] ++
       Enum.map(processes(), &{&1, process_opts(&1)}) ++
-      [MyApp.<Subsystem>.Supervisor] ++
-      Enum.flat_map(MyAppApp.contexts(), & &1.children()) ++
-      [MyAppIngest.<Source>.Supervisor, MyAppApp.MetricsServer, MyAppWeb.Endpoint]
+      [Project.<Subsystem>.Supervisor] ++
+      Enum.flat_map(ProjectApp.contexts(), & &1.children()) ++
+      [ProjectIngest.<Source>.Supervisor, ProjectApp.MetricsServer, ProjectWeb.Endpoint]
 
-  Supervisor.start_link(children, strategy: :one_for_one, name: MyAppApp.Supervisor)
+  Supervisor.start_link(children, strategy: :one_for_one, name: ProjectApp.Supervisor)
 end
 ```
 
@@ -148,12 +148,12 @@ Supervisor.init(children, strategy: :rest_for_one)
 ```elixir
 def start(_type, _args) do
   Core.Config.validate!()
-  MyApp.<Subsystem>.Registry.load!()
+  Project.<Subsystem>.Registry.load!()
   ...
 end
 
 # нужен процесс дерева — шаг после него, без процесса
-children = [MyApp.Infra.DAO, %{id: MyApp.<Subsystem>.Catalog, start: {MyApp.<Subsystem>.Catalog, :load, []}}, ...]
+children = [Project.Infra.DAO, %{id: Project.<Subsystem>.Catalog, start: {Project.<Subsystem>.Catalog, :load, []}}, ...]
 ```
 
 ## Компонент
@@ -190,7 +190,7 @@ MUST жить под одним корнем `<Component>.Supervisor`; проц�
   и вливать их поверх конфигурации — MUST NOT; подмена в тестах — `Application.put_env/3`.
 - Конфигурацию MUST читать одна приватная `config/0` корня: `Application.fetch_env!/2` и
   `Core.Options.validate!/3` по схеме `@config NimbleOptions.new!(@config_schema)` с меткой
-  `"config :my_app, <Key>"`. Остальные функции корня зовут `config/0`, а не `Application.*`: вторая
+  `"config :project, <Key>"`. Остальные функции корня зовут `config/0`, а не `Application.*`: вторая
   точка чтения проверила бы конфигурацию иначе или не проверила бы вовсе.
 - Описание конфигурации — `@doc` `start_link/1`: раздел `## Конфигурация`, ключ и вставка
   `Core.Options.docs(@config_schema)`. `@opts_schema` над `start_link([])` — MUST NOT: опций у неё
@@ -198,7 +198,7 @@ MUST жить под одним корнем `<Component>.Supervisor`; проц�
   функции»).
 
 ```elixir
-defmodule MyApp.<Subsystem>.Supervisor do
+defmodule Project.<Subsystem>.Supervisor do
   use Supervisor
 
   require Logger
@@ -214,7 +214,7 @@ defmodule MyApp.<Subsystem>.Supervisor do
 
   ## Конфигурация
 
-  `config :my_app, MyApp.<Subsystem>.Supervisor` из `config/runtime.exs`:
+  `config :project, Project.<Subsystem>.Supervisor` из `config/runtime.exs`:
 
   #{Core.Options.docs(@config_schema)}
   """
@@ -229,7 +229,7 @@ defmodule MyApp.<Subsystem>.Supervisor do
         :ignore
 
       true ->
-        MyApp.<Subsystem>.Client.ensure_available!(config)
+        Project.<Subsystem>.Client.ensure_available!(config)
         Supervisor.start_link(__MODULE__, config, name: __MODULE__)
     end
   end
@@ -237,22 +237,22 @@ defmodule MyApp.<Subsystem>.Supervisor do
   def watch_list do
     case Keyword.fetch!(config(), :enabled) do
       false -> []
-      true -> [%{component: "<subsystem>", name: MyApp.<Subsystem>.Worker}]
+      true -> [%{component: "<subsystem>", name: Project.<Subsystem>.Worker}]
     end
   end
 
   @impl true
   def init(config) do
     worker_opts = [interval_ms: Keyword.fetch!(config, :interval_ms)]
-    Supervisor.init([{MyApp.<Subsystem>.Worker, worker_opts}], strategy: :one_for_one)
+    Supervisor.init([{Project.<Subsystem>.Worker, worker_opts}], strategy: :one_for_one)
   end
 
   # ---
 
   defp config do
-    :my_app
+    :project
     |> Application.fetch_env!(__MODULE__)
-    |> Core.Options.validate!(@config, "config :my_app, #{inspect(__MODULE__)}")
+    |> Core.Options.validate!(@config, "config :project, #{inspect(__MODULE__)}")
   end
 end
 ```
@@ -292,12 +292,12 @@ end
 
 | Компонент | Где лежит |
 |---|---|
-| реакция на доменное событие — подписчик топика своего приложения, зовёт usecases одного агрегата | реагирующий контекст, каталог агрегата, чей usecase зовёт: `lib/my_app/domain/<bc>/<aggregate>/<component>/` |
-| реакция, которая зовёт usecases нескольких агрегатов | реагирующий контекст, `lib/my_app/domain/<bc>/reactions/<component>/` |
+| реакция на доменное событие — подписчик топика своего приложения, зовёт usecases одного агрегата | реагирующий контекст, каталог агрегата, чей usecase зовёт: `lib/project/domain/<bc>/<aggregate>/<component>/` |
+| реакция, которая зовёт usecases нескольких агрегатов | реагирующий контекст, `lib/project/domain/<bc>/reactions/<component>/` |
 | кеш read-модели и его инвалидатор | каталог read-модели, `<read_model>/read_repo/supervisor.ex` (`16-caching.md`) |
-| вход внешней системы: подписчик её брокера, разбор её формата, DLQ отклонённого | граница входа `MyAppIngest`, `lib/my_app_ingest/<source>/` (`10-architecture.md`, «Boundary») |
-| usecases не зовёт: клиент внешнего сервиса, реестр, техническое состояние без версии и событий (сессии, журнал прогонов) | подсистема `MyApp.<Subsystem>` — своя граница (`10-architecture.md`, «Состав контекста») |
-| очередь outbox | своего каталога нет: дерево `Core.Outbox.Supervisor` в `MyAppApp.Application` («Очередь outbox») |
+| вход внешней системы: подписчик её брокера, разбор её формата, DLQ отклонённого | граница входа `ProjectIngest`, `lib/project_ingest/<source>/` (`10-architecture.md`, «Boundary») |
+| usecases не зовёт: клиент внешнего сервиса, реестр, техническое состояние без версии и событий (сессии, журнал прогонов) | подсистема `Project.<Subsystem>` — своя граница (`10-architecture.md`, «Состав контекста») |
+| очередь outbox | своего каталога нет: дерево `Core.Outbox.Supervisor` в `ProjectApp.Application` («Очередь outbox») |
 
 - Компонент контекста MUST NOT звать изменяющие usecases другого контекста: его место — у того
   контекста, реакцией или воркером (`10-architecture.md`, «Usecases»). События производителя
@@ -312,20 +312,21 @@ end
 
 ```text
 # плохо — реакция контекста Billing на событие заказа лежит у производителя и зовёт usecases Billing
-lib/my_app/domain/orders/order/invoicing/supervisor.ex
+lib/project/domain/orders/order/invoicing/supervisor.ex
 # плохо — разбор топика внешней системы и его DLQ в контексте, чьи usecases он зовёт
-lib/my_app/domain/billing/invoice/<source>_feed/supervisor.ex
+lib/project/domain/billing/invoice/<source>_feed/supervisor.ex
 
 # хорошо — реакция у реагирующего, рядом с usecases, которые зовёт; вход — своя граница
-lib/my_app/domain/billing/invoice/order_events/supervisor.ex
-lib/my_app_ingest/<source>/supervisor.ex
+lib/project/domain/billing/invoice/order_events/supervisor.ex
+lib/project_ingest/<source>/supervisor.ex
 ```
 
 ## Объявления контекста
 
 Контекст сам объявляет то, что поднимает и наблюдает корень: модуль объявлений
-`MyApp.Domain.<BC>.Supervision` (`lib/my_app/domain/<bc>/supervision.ex`) отдаёт списки его части,
-а `MyAppApp.Application` склеивает их по списку `MyAppApp.contexts/0`. Новая проекция, процесс
+`Project.Domain.<BC>.Supervision` (`lib/project/domain/<bc>/supervision.ex`) отдаёт списки его
+части, а `ProjectApp.Application` склеивает их по списку `ProjectApp.contexts/0`. Новая проекция,
+процесс
 или компонент правят свой контекст, а не центральный список. Модуль объявлений — не супервизор:
 процессов он не поднимает.
 
@@ -350,13 +351,13 @@ lib/my_app_ingest/<source>/supervisor.ex
 - Детей контекст MUST отдавать списком, а не своим супервизором («Дерево процессов»).
 - `children/0` и `watch_list/0` MUST перечислять одни и те же корни: компонент без строки в
   `watch_list/0` падает молча («Наблюдение за процессами»).
-- `MyAppApp.contexts/0` MUST перечислять модули объявлений контекстов в порядке зависимостей —
+- `ProjectApp.contexts/0` MUST перечислять модули объявлений контекстов в порядке зависимостей —
   контекст после тех, от кого он зависит: этот порядок задаёт старт детей контекстов.
 
 ```elixir
-# lib/my_app/domain/orders/supervision.ex — объявления контекста для корня
-defmodule MyApp.Domain.Orders.Supervision do
-  alias MyApp.Domain.Orders.Order
+# lib/project/domain/orders/supervision.ex — объявления контекста для корня
+defmodule Project.Domain.Orders.Supervision do
+  alias Project.Domain.Orders.Order
 
   def projections, do: [Order.Projection, <ReadModel>.Projection]
   def processes, do: [Order.Process]
@@ -364,19 +365,19 @@ defmodule MyApp.Domain.Orders.Supervision do
   def watch_list, do: <ReadModel>.ReadRepo.Supervisor.watch_list()
 end
 
-# lib/my_app_app.ex — корень: контексты в порядке зависимостей
-defmodule MyAppApp do
+# lib/project_app.ex — корень: контексты в порядке зависимостей
+defmodule ProjectApp do
   use Boundary,
     deps: [
-      MyApp.Domain.Billing,
-      MyApp.Domain.Orders,
-      MyApp.Infra,
-      MyApp.Authz,
-      MyAppWeb,
-      MyAppIngest
+      Project.Domain.Billing,
+      Project.Domain.Orders,
+      Project.Infra,
+      Project.Authz,
+      ProjectWeb,
+      ProjectIngest
     ]
 
-  def contexts, do: [MyApp.Domain.Orders.Supervision, MyApp.Domain.Billing.Supervision]
+  def contexts, do: [Project.Domain.Orders.Supervision, Project.Domain.Billing.Supervision]
 end
 ```
 
@@ -394,7 +395,7 @@ end
 - Тумблер компонента и его значения из env (tunables очереди, проекций) живут **только** в
   `config/runtime.exs`; дублировать их в `config.exs` MUST NOT: у значения появились бы два
   источника, и они разойдутся.
-- Тумблер читается из того же ключа, что и остальная конфигурация компонента, — под `:my_app`.
+- Тумблер читается из того же ключа, что и остальная конфигурация компонента, — под `:project`.
   Расхождение даёт дерево, которое считает выключенное включённым.
 - Каждый отключаемый компонент MUST иметь записанную цену: что именно перестаёт работать.
 
@@ -423,10 +424,10 @@ end
 Config и env библиотека не читает.
 
 - Список проекций и опции MUST собирать одна функция приложения —
-  `MyAppApp.Application.projection_opts/0` из `projections/0` объявлений контекстов («Объявления
+  `ProjectApp.Application.projection_opts/0` из `projections/0` объявлений контекстов («Объявления
   контекста»): её же принимают `Core.Es.Projection.Supervisor.watch_list/1` и PromEx-плагин
   (`21-observability.md`). Вторая сборка разошлась бы со списком, который видят `await` и метрики.
-- Опции дерева MUST лежать под ключом `config :my_app, Core.Es.Projection.Supervisor`, как опции
+- Опции дерева MUST лежать под ключом `config :project, Core.Es.Projection.Supervisor`, как опции
   процесса агрегата — под ключом его модуля: ключ называет то, что настраивается.
 - Опции приходят из env `ES_PROJECTIONS_*` в `config/runtime.exs`, длительности — через
   `Core.DurationParser`.
@@ -440,18 +441,18 @@ Config и env библиотека не читает.
 ```elixir
 # плохо — список и опции собраны на месте старта: await и метрики видят другой список
 {Core.Es.Projection.Supervisor,
- projections: [MyApp.Domain.<BC>.<ReadModel>.Projection], enabled: true}
+ projections: [Project.Domain.<BC>.<ReadModel>.Projection], enabled: true}
 
 # хорошо — одна функция корня; её же читают watch_list/1 и Core.Es.PromEx
 def projection_opts do
-  [projections: Enum.flat_map(MyAppApp.contexts(), & &1.projections())] ++
-    Application.fetch_env!(:my_app, Core.Es.Projection.Supervisor)
+  [projections: Enum.flat_map(ProjectApp.contexts(), & &1.projections())] ++
+    Application.fetch_env!(:project, Core.Es.Projection.Supervisor)
 end
 
 children = [{Core.Es.Projection.Supervisor, projection_opts()}]
 
 # config/runtime.exs
-config :my_app, Core.Es.Projection.Supervisor,
+config :project, Core.Es.Projection.Supervisor,
   enabled: System.get_env("ES_PROJECTIONS_ENABLED", "true") == "true",
   poll_interval_ms:
     Core.DurationParser.to_timeout!(System.get_env("ES_PROJECTIONS_POLL_INTERVAL", "1s")),
@@ -462,7 +463,7 @@ config :my_app, Core.Es.Projection.Supervisor,
   notifications: System.get_env("ES_PROJECTIONS_NOTIFICATIONS", "true") == "true"
 
 # хорошо — одна нода: сигнала внутри ноды хватает, NOTIFY пачек не нужен
-config :my_app, Core.Es.Projection.Supervisor, notifications: false
+config :project, Core.Es.Projection.Supervisor, notifications: false
 ```
 
 ```text
@@ -475,17 +476,17 @@ max_connections >= ноды × (pool_size + различных repo: проек�
 
 Процесс агрегата ставится в дерево элементом
 `{<Aggregate>.Process, process_opts(<Aggregate>.Process)}` (`13-repos.md`, «Процесс агрегата») —
-готовое дерево без корня. Список процессов и их опции MUST собирать `MyAppApp.Application`:
+готовое дерево без корня. Список процессов и их опции MUST собирать `ProjectApp.Application`:
 `processes/0` — модули процессов из `processes/0` объявлений контекстов, `process_opts/1` —
 опции процесса из `config/runtime.exs`. Их же читают `<Aggregate>.Process.watch_list/1` в склейке
 («Наблюдение за процессами») и `processes:` плагина `Core.Es.PromEx` (`21-observability.md`):
 вторая сборка разошлась бы с деревом.
 
 ```elixir
-def processes, do: Enum.flat_map(MyAppApp.contexts(), & &1.processes())
-def process_opts(process), do: Application.fetch_env!(:my_app, process)
+def processes, do: Enum.flat_map(ProjectApp.contexts(), & &1.processes())
+def process_opts(process), do: Application.fetch_env!(:project, process)
 
-children = [MyApp.Infra.DAO | Enum.map(processes(), &{&1, process_opts(&1)})]
+children = [Project.Infra.DAO | Enum.map(processes(), &{&1, process_opts(&1)})]
 ```
  При `enabled: false`
 команда идёт тем же путём, но без процесса на id: выключенное дерево не ломает команды, а
@@ -501,7 +502,7 @@ children = [MyApp.Infra.DAO | Enum.map(processes(), &{&1, process_opts(&1)})]
 
 ```elixir
 # config/runtime.exs
-config :my_app, MyApp.Domain.<BC>.Account.Process,
+config :project, Project.Domain.<BC>.Account.Process,
   enabled: System.get_env("ES_ACCOUNT_PROCESS_ENABLED", "true") == "true",
   state_max_age:
     Core.DurationParser.to_timeout!(System.get_env("ES_ACCOUNT_PROCESS_STATE_MAX_AGE", "5m"))
@@ -516,17 +517,17 @@ writer (если задан) и поллер каждого элемента `po
 очереди — MUST NOT: поллер вне дерева не стартует, а wake после вставки будит только поллеры
 из отметки дерева.
 
-- Опции MUST собирать одна функция приложения — `MyAppApp.Application.outbox_opts/0` из
-  `config :my_app, Core.Outbox.Supervisor`: её же принимает `Core.Outbox.Supervisor.watch_list/1`.
+- Опции MUST собирать одна функция приложения — `ProjectApp.Application.outbox_opts/0` из
+  `config :project, Core.Outbox.Supervisor`: её же принимает `Core.Outbox.Supervisor.watch_list/1`.
   Состав опций — `@doc` `Core.Outbox.Supervisor.start_link/1`, env — `14-events-outbox.md`,
   «Конфигурация».
 - Соединение с брокером, у которого других пользователей нет, — опция `connection:` дерева;
   соединение, которое делят несколько компонентов, — ребёнок `Application` («Дерево процессов»).
 - Контекст поллеров и cleaner'а MUST собирать фабрика приложения — опция дерева
-  `context_factory: &MyApp.ContextFactory.system/0`: доставка и чистка — фоновая работа от системной
-  учётной записи (`11-domain.md`, «Context»), а без опции дерево берёт `&Context.new/0`.
+  `context_factory: &Project.ContextFactory.system/0`: доставка и чистка — фоновая работа от
+  системной учётной записи (`11-domain.md`, «Context»), а без опции дерево берёт `&Context.new/0`.
 - Тумблер транспорта поллера — функция владельца разделяемой инфраструктуры
-  (`MyApp.Mq.Kafka.enabled?/0`): её учитывает сборка списка `pollers:`, а не опция дерева. Поллер
+  (`Project.Mq.Kafka.enabled?/0`): её учитывает сборка списка `pollers:`, а не опция дерева. Поллер
   на процессе, которым владеет приложение (клиент Kafka), задаётся `via:`, writer-процесс,
   который поднимает дерево, — `writer:`.
 - В prod тумблер транспорта, чьи топики пишет outbox, MUST быть включён: выключенный транспорт не
@@ -538,7 +539,7 @@ writer (если задан) и поллер каждого элемента `po
 
 ```elixir
 # плохо — свой корень очереди: порядок детей, проверки и имена поллеров для wake — у приложения
-defmodule MyAppApp.Outbox.Supervisor do
+defmodule ProjectApp.Outbox.Supervisor do
   use Supervisor
   ...
 end
@@ -546,37 +547,37 @@ end
 # хорошо — одна функция корня; её же читает watch_list/1
 def outbox_opts do
   {reference_prefix, opts} =
-    Keyword.pop(Application.fetch_env!(:my_app, Core.Outbox.Supervisor), :reference_prefix)
+    Keyword.pop(Application.fetch_env!(:project, Core.Outbox.Supervisor), :reference_prefix)
 
   kafka =
-    if MyApp.Mq.Kafka.enabled?(),
+    if Project.Mq.Kafka.enabled?(),
       do: [kafka_poller()],
       else: []
 
   opts
   |> Keyword.put(:pollers, [stream_poller(reference_prefix) | kafka])
-  |> Keyword.put(:context_factory, &MyApp.ContextFactory.system/0)
+  |> Keyword.put(:context_factory, &Project.ContextFactory.system/0)
 end
 
 defp stream_poller(reference_prefix) do
   [
-    name: MyAppApp.Outbox.StreamPoller,
+    name: ProjectApp.Outbox.StreamPoller,
     label: "stream",
     topics: {:except, kafka_topics()},
     writer:
       {Core.Mq.Stream.Writer,
-       connection: MyApp.Mq.Connection,
+       connection: Project.Mq.Connection,
        reference_prefix: reference_prefix,
-       name: MyAppApp.Outbox.StreamWriter}
+       name: ProjectApp.Outbox.StreamWriter}
   ]
 end
 
 defp kafka_poller do
   [
-    name: MyAppApp.Outbox.KafkaPoller,
+    name: ProjectApp.Outbox.KafkaPoller,
     label: "kafka",
     topics: {:only, kafka_topics()},
-    via: {Core.Mq.Kafka.Writer, MyApp.Mq.Kafka.client()}
+    via: {Core.Mq.Kafka.Writer, Project.Mq.Kafka.client()}
   ]
 end
 
@@ -587,7 +588,7 @@ children = [{Core.Outbox.Supervisor, outbox_opts()}]
 
 Каждый критичный именованный процесс MUST быть в `watch_list/0` своего компонента — по нему
 работает алерт на падение (`21-observability.md`). `watch_list/0` приложения —
-`MyAppApp.Application.watch_list/0`, провайдер плагина `Core.Workers.PromEx` — MUST быть
+`ProjectApp.Application.watch_list/0`, провайдер плагина `Core.Workers.PromEx` — MUST быть
 конкатенацией `watch_list/0` объявлений контекстов, списков остальных компонентов и готовых
 деревьев и своих элементов только для разделяемой инфраструктуры — детей, которых `Application`
 перечисляет сам (соединение с брокером, `Oban`), под тумблерами их владельцев. Список живёт рядом
@@ -623,19 +624,19 @@ children = [{Core.Outbox.Supervisor, outbox_opts()}]
 ```elixir
 # плохо — реестр повторяет тумблеры и имена процессов компонентов
 def watch_list do
-  if Application.fetch_env!(:my_app, MyApp.<Subsystem>.Supervisor)[:enabled],
-    do: [%{component: "<subsystem>", name: MyApp.<Subsystem>.Worker}],
+  if Application.fetch_env!(:project, Project.<Subsystem>.Supervisor)[:enabled],
+    do: [%{component: "<subsystem>", name: Project.<Subsystem>.Worker}],
     else: []
 end
 
 # хорошо — конкатенация списков, каждый отфильтрован своим корнем
 def watch_list do
-  [%{component: "mq_connection", name: MyApp.Mq.Connection}] ++
+  [%{component: "mq_connection", name: Project.Mq.Connection}] ++
     [%{component: "oban", name: Oban.Registry.via(Oban)}] ++
     Core.Outbox.Supervisor.watch_list(outbox_opts()) ++
-    MyApp.<Subsystem>.Supervisor.watch_list() ++
-    Enum.flat_map(MyAppApp.contexts(), & &1.watch_list()) ++
-    MyAppIngest.<Source>.Supervisor.watch_list() ++
+    Project.<Subsystem>.Supervisor.watch_list() ++
+    Enum.flat_map(ProjectApp.contexts(), & &1.watch_list()) ++
+    ProjectIngest.<Source>.Supervisor.watch_list() ++
     Core.Es.Projection.Supervisor.watch_list(projection_opts()) ++
     Enum.flat_map(processes(), &(&1.watch_list(process_opts(&1))))
 end
@@ -703,16 +704,16 @@ end
 
 ```elixir
 # плохо — воркер контекста Billing лежит у постановщика, и Orders собирает чужую задачу
-defmodule MyApp.Domain.Orders.Order.Client.VoidInvoice do
+defmodule Project.Domain.Orders.Order.Client.VoidInvoice do
   use Oban.Worker, queue: :billing
 end
 
 # плохо — тип постановщика и контекст в функции постановки, исполнение от имени поставившего
-def enqueue(%MyApp.Domain.Orders.Order.ID{} = order_id, %Context{} = context), do: ...
+def enqueue(%Project.Domain.Orders.Order.ID{} = order_id, %Context{} = context), do: ...
 def perform(%Oban.Job{args: %{"user_id" => id}} = job), do: void(job, ContextFactory.as_user(id))
 
 # хорошо — воркер у исполнителя, аргументы — его типы, автор решения — аргумент, исполняет система
-defmodule MyApp.Domain.Billing.Invoice.Void do
+defmodule Project.Domain.Billing.Invoice.Void do
   use Oban.Worker, queue: :billing, unique: [period: :infinity, keys: [:invoice_id]]
 
   def enqueue(%Invoice.ID{} = id, %User.ID{} = requested_by), do: ...

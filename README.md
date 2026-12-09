@@ -30,7 +30,7 @@ Usecase MAY нести аннотацию `@transact`: тело функции �
 значение проверяется на сборке; ручной вызов остаётся равноправным:
 
 ```elixir
-defmodule MyApp.Checkout.Submit do
+defmodule Project.Checkout.Submit do
   use Core.Transact
 
   @transact []
@@ -70,12 +70,12 @@ Handle `Core.Mq.Kafka.Writer` — id клиента `:brod` (атом). Клие
 ```elixir
 children = [
   %{
-    id: MyApp.Kafka,
-    start: {:brod, :start_link_client, [[{"kafka", 9092}], MyApp.Kafka, [auto_start_producers: true]]}
+    id: Project.Kafka,
+    start: {:brod, :start_link_client, [[{"kafka", 9092}], Project.Kafka, [auto_start_producers: true]]}
   }
 ]
 
-Core.Mq.Kafka.Writer.put_many(MyApp.Kafka, messages)
+Core.Mq.Kafka.Writer.put_many(Project.Kafka, messages)
 ```
 
 `Core.Mq.Kafka.Reader` — `Mq.ReaderReliable` поверх того же клиента без consumer group: смещения
@@ -87,11 +87,11 @@ Core.Mq.Kafka.Writer.put_many(MyApp.Kafka, messages)
 
 ```elixir
 {Core.Mq.Kafka.Reader,
- client: MyApp.Kafka,
+ client: Project.Kafka,
  topic: Core.Mq.Topic.new!("orders"),
- subscriber_name: Core.Mq.SubscriberName.new!("my_app.orders"),
- repo: MyApp.Infra.DAO,
- name: MyApp.Orders.Reader}
+ subscriber_name: Core.Mq.SubscriberName.new!("project.orders"),
+ repo: Project.Infra.DAO,
+ name: Project.Orders.Reader}
 ```
 
 Всё, что не зависит от конкретного клиента, компилируется всегда: `Core.Mq.Writer` /
@@ -159,9 +159,9 @@ behaviour — менять библиотеку для этого не нужн�
 
 ```elixir
 config :core,
-  otp_app: :my_app,
-  dao: MyApp.Infra.DAO,
-  codec: MyApp.Codec.Internal
+  otp_app: :project,
+  dao: Project.Infra.DAO,
+  codec: Project.Codec.Internal
 ```
 
 | Ключ | Тип | Назначение |
@@ -197,7 +197,7 @@ config :core, Core.Es.Personal.KeyStore.Pg,
 
 Сборке ни KEK, ни секрет индекса не нужны: конфигурация читается при обращении к хранилищу.
 Свою реализацию порта (`Core.Es.Personal.KeyStore`: Vault, KMS, СКЗИ) подключает
-`config :core, Core.Es.Personal.KeyStore, MyApp.KeyStore` — тогда ключ
+`config :core, Core.Es.Personal.KeyStore, Project.KeyStore` — тогда ключ
 `Core.Es.Personal.KeyStore.Pg` не нужен. Нормы — `docs/rules/23-personal-data.md`, «Хранилище
 ключей».
 
@@ -215,7 +215,7 @@ KEK ротирует `mix es.personal.rewrap`: перевёртка ключей
 Ключа не требуют: реализация выводится из имени behaviour по конвенции `<Behaviour>.Pg`
 (`Core.Config.repo!/1`, `Core.Config.outbox_repo/0`, `Core.Config.key_store/0`).
 `config :core, Core.Outbox.Repo`, `config :core, Core.Es.Personal.KeyStore` и
-`config :my_app, <Behaviour>` нужны только при подмене реализации — например тестовой
+`config :project, <Behaviour>` нужны только при подмене реализации — например тестовой
 или in-memory. Решение и его цена — `docs/adr/0006-repo-impl-resolved-by-convention.md`.
 
 ### Проверка конфигурации на старте
@@ -260,9 +260,9 @@ end
    выполняются:
 
    ```elixir
-   defmodule MyApp.Infra.DAO do
+   defmodule Project.Infra.DAO do
      use Core.DAO,
-       otp_app: :my_app,
+       otp_app: :project,
        adapter: Ecto.Adapters.Postgres
    end
    ```
@@ -279,7 +279,7 @@ end
    миграцию со своим timestamp и делегирует туда:
 
    ```elixir
-   defmodule MyApp.Infra.DAO.Migrations.CreateOutbox do
+   defmodule Project.Infra.DAO.Migrations.CreateOutbox do
      use Ecto.Migration
 
      defdelegate up, to: Core.Outbox.Migration
@@ -296,7 +296,7 @@ end
    `es_checkpoints` — так же, DDL всех трёх таблиц живёт в `Core.Es.Migration`:
 
    ```elixir
-   defmodule MyApp.Infra.DAO.Migrations.CreateEsEvents do
+   defmodule Project.Infra.DAO.Migrations.CreateEsEvents do
      use Ecto.Migration
 
      defdelegate up, to: Core.Es.Migration
@@ -312,7 +312,7 @@ end
    `Core.Es.KeyReservation.Migration`:
 
    ```elixir
-   defmodule MyApp.Infra.DAO.Migrations.CreateEsKeyReservations do
+   defmodule Project.Infra.DAO.Migrations.CreateEsKeyReservations do
      use Ecto.Migration
 
      defdelegate up, to: Core.Es.KeyReservation.Migration
@@ -325,7 +325,7 @@ end
    `Core.Es.Personal.KeyStore.Migration`:
 
    ```elixir
-   defmodule MyApp.Infra.DAO.Migrations.CreateEsSubjectKeys do
+   defmodule Project.Infra.DAO.Migrations.CreateEsSubjectKeys do
      use Ecto.Migration
 
      defdelegate up, to: Core.Es.Personal.KeyStore.Migration
@@ -342,7 +342,7 @@ end
    DDL живёт в `Core.Mq.Kafka.Migration` и собирается без клиента `:brod`:
 
    ```elixir
-   defmodule MyApp.Infra.DAO.Migrations.CreateMqKafkaReader do
+   defmodule Project.Infra.DAO.Migrations.CreateMqKafkaReader do
      use Ecto.Migration
 
      defdelegate up, to: Core.Mq.Kafka.Migration
@@ -357,7 +357,7 @@ end
    `Core.Mq.Dlq.Migration`:
 
    ```elixir
-   defmodule MyApp.Infra.DAO.Migrations.CreateMqDlq do
+   defmodule Project.Infra.DAO.Migrations.CreateMqDlq do
      use Ecto.Migration
 
      defdelegate up, to: Core.Mq.Dlq.Migration
@@ -377,15 +377,15 @@ end
 
    require Config
 
-   @repo Config.repo!(MyApp.Domain.<BC>.<Aggregate>.Repo)
+   @repo Config.repo!(Project.Domain.<BC>.<Aggregate>.Repo)
    ```
 
-   Без ключа берётся `MyApp.Domain.<BC>.<Aggregate>.Repo.Pg`. Ключ под своим `otp_app`
+   Без ключа берётся `Project.Domain.<BC>.<Aggregate>.Repo.Pg`. Ключ под своим `otp_app`
    нужен только при подмене:
 
    ```elixir
-   config :my_app, MyApp.Domain.<BC>.<Aggregate>.Repo,
-     MyApp.Domain.<BC>.<Aggregate>.Repo.Memory
+   config :project, Project.Domain.<BC>.<Aggregate>.Repo,
+     Project.Domain.<BC>.<Aggregate>.Repo.Memory
    ```
 
    Прямой `Application.compile_env!/2` на доменный behaviour — нарушение
@@ -410,11 +410,11 @@ end
     cluster_query: System.get_env("DNS_CLUSTER_QUERY"),
     pollers: [
       [
-        name: MyAppApp.Outbox.Poller,
+        name: ProjectApp.Outbox.Poller,
         label: "stream",
         writer:
           {Core.Mq.Stream.Writer,
-           connection: MyApp.Mq.Connection, reference_prefix: "my_app-outbox", name: MyAppApp.Outbox.Writer}
+           connection: Project.Mq.Connection, reference_prefix: "project-outbox", name: ProjectApp.Outbox.Writer}
       ]
     ],
     poll_interval_ms: 1_000,
@@ -439,7 +439,7 @@ end
    # config/runtime.exs
    duration = &Core.DurationParser.to_timeout!(System.get_env(&1, &2))
 
-   config :my_app, Core.Es.Projection.Supervisor,
+   config :project, Core.Es.Projection.Supervisor,
      enabled: System.get_env("ES_PROJECTIONS_ENABLED", "true") == "true",
      batch_size: String.to_integer(System.get_env("ES_PROJECTIONS_BATCH_SIZE", "100")),
      idle_min_ms: duration.("ES_PROJECTIONS_IDLE_MIN", "50ms"),
@@ -451,13 +451,13 @@ end
      await_max_ms: duration.("ES_PROJECTIONS_AWAIT_MAX", "100ms"),
      notifications: System.get_env("ES_PROJECTIONS_NOTIFICATIONS", "true") == "true"
 
-   # lib/my_app_app/application.ex — проекции объявляет контекст: <BC>.Supervision.projections/0
+   # lib/project_app/application.ex — проекции объявляет контекст: <BC>.Supervision.projections/0
    def projection_opts do
-     [projections: Enum.flat_map(MyAppApp.contexts(), & &1.projections())] ++
-       Application.fetch_env!(:my_app, Core.Es.Projection.Supervisor)
+     [projections: Enum.flat_map(ProjectApp.contexts(), & &1.projections())] ++
+       Application.fetch_env!(:project, Core.Es.Projection.Supervisor)
    end
 
-   children = [MyApp.Infra.DAO, {Core.Es.Projection.Supervisor, projection_opts()}]
+   children = [Project.Infra.DAO, {Core.Es.Projection.Supervisor, projection_opts()}]
    ```
 
    `enabled: false` — дерево не стартует (`:ignore`); так ставится в `config/test.exs` вместе с
@@ -479,11 +479,11 @@ end
    ставится в тестах.
 
    ```elixir
-   # lib/my_app_app/application.ex — процессы объявляет контекст: <BC>.Supervision.processes/0
-   def processes, do: Enum.flat_map(MyAppApp.contexts(), & &1.processes())
-   def process_opts(process), do: Application.fetch_env!(:my_app, process)
+   # lib/project_app/application.ex — процессы объявляет контекст: <BC>.Supervision.processes/0
+   def processes, do: Enum.flat_map(ProjectApp.contexts(), & &1.processes())
+   def process_opts(process), do: Application.fetch_env!(:project, process)
 
-   children = [MyApp.Infra.DAO | Enum.map(processes(), &{&1, process_opts(&1)})]
+   children = [Project.Infra.DAO | Enum.map(processes(), &{&1, process_opts(&1)})]
    ```
 
 6. **Регистрация PromEx-плагинов** в модуле `use PromEx`:
@@ -494,34 +494,34 @@ end
        {Core.Outbox.PromEx, poll_rate: 5_000},
        {Core.Mq.PromEx,
         poll_rate: 5_000,
-        stream_readers: {MyAppApp.PromEx.Mq, :stream_readers, []},
-        kafka_readers: {MyAppApp.PromEx.Mq, :kafka_readers, []},
-        dlq_repo: MyApp.Infra.DAO},
-       {Core.Workers.PromEx, poll_rate: 5_000, watch: {MyAppApp.Application, :watch_list, []}},
-       {Core.Cache.PromEx, poll_rate: 5_000, sizes: {MyAppApp.PromEx.Caches, :sizes, []}},
+        stream_readers: {ProjectApp.PromEx.Mq, :stream_readers, []},
+        kafka_readers: {ProjectApp.PromEx.Mq, :kafka_readers, []},
+        dlq_repo: Project.Infra.DAO},
+       {Core.Workers.PromEx, poll_rate: 5_000, watch: {ProjectApp.Application, :watch_list, []}},
+       {Core.Cache.PromEx, poll_rate: 5_000, sizes: {ProjectApp.PromEx.Caches, :sizes, []}},
        {Core.Cgroup.PromEx, poll_rate: 5_000},
        {Core.Es.PromEx,
         poll_rate: 5_000,
-        projections: {MyAppApp.Application, :projection_opts, []},
-        processes: {MyAppApp.Application, :processes, []}}
+        projections: {ProjectApp.Application, :projection_opts, []},
+        processes: {ProjectApp.Application, :processes, []}}
      ]
    end
    ```
 
    Читатели проекций в `watch:` — `Core.Es.Projection.Supervisor.watch_list(projection_opts())`
-   в `MyAppApp.Application.watch_list/0`: при `enabled: false` элементов нет, и нода без дерева не
+   в `ProjectApp.Application.watch_list/0`: при `enabled: false` элементов нет, и нода без дерева не
    показывает `up=0`.
 
    `Core.Es.PromEx` без `projections:` и `processes:` строит только event-метрики. `projections:` —
    тот же провайдер опций дерева, что у `{Core.Es.Projection.Supervisor, projection_opts()}`:
    из него плагин берёт список проекций ноды для отставания, пересборки, `outdated` и сирот
    чекпоинтов. `processes:` — список модулей процесса агрегата, тот же
-   `MyAppApp.Application.processes/0`, что у дерева.
+   `ProjectApp.Application.processes/0`, что у дерева.
 
 7. **Дашборды подсистем библиотеки и штатные PromEx** выгружаются задачей в каталог provisioning Grafana:
 
    ```bash
-   mix core.dashboards.export --module MyAppApp.PromEx
+   mix core.dashboards.export --module ProjectApp.PromEx
    ```
 
    Набор по умолчанию — по `plugins/0`:
@@ -557,10 +557,10 @@ end
 ## Имена метрик
 
 Telemetry-события Core называются `telemetry_prefix ++ suffix`. По умолчанию префикс —
-`[otp_app()]`, то есть `[:my_app, :outbox, :poller, :cycle]`; он нужен собственным обработчикам
+`[otp_app()]`, то есть `[:project, :outbox, :poller, :cycle]`; он нужен собственным обработчикам
 telemetry приложения. Имена метрик от него не зависят: плагины `Core.*.PromEx` строят их через
 `PromEx.metric_prefix(otp_app, <плагин>)`, где `otp_app` — из `use PromEx` приложения
-(`my_app_prom_ex_outbox_poller_cycles_total`), а переопределяет его опция плагина
+(`project_prom_ex_outbox_poller_cycles_total`), а переопределяет его опция плагина
 `metric_prefix:`. Если приложение переезжает на библиотеку с уже работающими дашбордами,
 сверьтесь с ними по этим именам. Рекомендованные алерты подсистем —
 `docs/rules/21-observability.md`, «Рекомендованные алерты».
@@ -582,7 +582,7 @@ Gauge `outbox_queue_count{status}` выставляется для `:new`, `:in_
 (батч из 100 с ошибкой на первой записи даёт `retry = 100`). Это «не опубликовано в этом
 цикле», а не «столько раз повторяли».
 
-Метрики `Core.Es.PromEx` — `es_*` под префиксом PromEx (`my_app_prom_ex_es_projection_lag_seconds`):
+Метрики `Core.Es.PromEx` — `es_*` под префиксом PromEx (`project_prom_ex_es_projection_lag_seconds`):
 
 | Метрика | Метки | Что это |
 |---|---|---|
@@ -645,7 +645,7 @@ Usecase и helper MAY нести аннотацию `@span`: `use Core.Otel.Span
 `defp`, scope берёт из модуля функции, а имя по умолчанию — `<Модуль>.<функция>/<арность>`:
 
 ```elixir
-defmodule MyApp.Checkout.Submit do
+defmodule Project.Checkout.Submit do
   use Core.Otel.Span
 
   @span "checkout submit"
@@ -668,9 +668,9 @@ end
 ```
 
 ```elixir
-# MyAppApp.Application.start/2 — до старта supervision tree
+# ProjectApp.Application.start/2 — до старта supervision tree
 OpentelemetryPhoenix.setup(adapter: :bandit)
-OpentelemetryEcto.setup([:my_app, :infra, :dao], db_statement: :enabled)
+OpentelemetryEcto.setup([:project, :infra, :dao], db_statement: :enabled)
 OpentelemetryOban.setup()
 
 # корреляция логов

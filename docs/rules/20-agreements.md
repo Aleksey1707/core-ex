@@ -108,7 +108,7 @@ Logger.debug(
 
 `IO.puts` вместо `Logger` — MUST NOT: вывод мимо `Logger` теряет уровень, metadata и
 `trace_id`. Вывод точки входа оператора (mix-таска) — не лог, а ответ оператору:
-`Mix.shell().info/1`. Задача релиза (`MyAppApp.Release.*`, `bin/my_app eval`) Mix не видит: её
+`Mix.shell().info/1`. Задача релиза (`ProjectApp.Release.*`, `bin/project eval`) Mix не видит: её
 ответ оператору — `IO.puts`, исключение `Credo` — на её файлы. Так же и скрипт библиотеки
 `scripts/*.exs`: его запускает `elixir`, без Mix-проекта.
 
@@ -431,12 +431,12 @@ def handle_call(:get, _from, state), do: {:reply, state, state}
 
 ```elixir
 # плохо — API-модуль без `@moduledoc`, публичная функция без дока
-defmodule MyApp.Orders do
+defmodule Project.Orders do
   def add(a, b), do: a + b
 end
 
 # хорошо — настоящий `@moduledoc`; API-функция с доком, внутренняя — `@doc false`
-defmodule MyApp.Orders do
+defmodule Project.Orders do
   @moduledoc "Заказы: сложение позиций."
 
   @doc "Сложить две позиции."
@@ -655,7 +655,7 @@ Prim.String.new(value)
 | `Core.Prim`, `Core.Validator` | `String`, `Integer`, `Date`, `DateTime`, `Decimal` | одноимённые модули Elixir и `decimal` |
 | `Core.Repo` | `Pg`, `Sc` | рядом нужен сам `Core.Repo` (`use Repo.Pg`, `@behaviour Core.Repo`) |
 | `Core.Codec` | `Facade`, `Plugin`, `Redump` | рядом нужен сам `Core.Codec` (`use Core.Codec`) |
-| `MyAppWeb.<Api>.<Version>.<Resource>` | `Params` | лист занят `Core.Web.Params` (`alias Core.Web.Params` в контроллере): разбор входа ресурса адресуется через родителя (`<Resource>.Params.Filter`) |
+| `ProjectWeb.<Api>.<Version>.<Resource>` | `Params` | лист занят `Core.Web.Params` (`alias Core.Web.Params` в контроллере): разбор входа ресурса адресуется через родителя (`<Resource>.Params.Filter`) |
 
 Совпадение со **std-модулем, которого в файле нет**, конфликтом не считается: `alias Core.Version`
 затеняет `Version` из Elixir осознанно — semver в домене не используется. Появилась нужда в

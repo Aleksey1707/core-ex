@@ -2,9 +2,9 @@ defmodule Core.Es.Event.TagsCase do
   @moduledoc """
   Case-модуль wire-тегов событий: тег квалифицирован типом агрегата и уникален на приложение.
 
-      defmodule MyApp.Es.EventTagsTest do
+      defmodule Project.Es.EventTagsTest do
         use Core.Es.Event.TagsCase,
-          otp_app: :my_app,
+          otp_app: :project,
           async: true
       end
 

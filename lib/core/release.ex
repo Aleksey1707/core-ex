@@ -1,17 +1,17 @@
 defmodule Core.Release do
   @moduledoc """
-  Миграции на релизе, где Mix нет (`bin/my_app eval`).
+  Миграции на релизе, где Mix нет (`bin/project eval`).
 
   Приложение зовёт задачи из своего модуля релиза:
 
-      defmodule MyAppApp.Release do
-        def migrate, do: Core.Release.migrate(:my_app)
+      defmodule ProjectApp.Release do
+        def migrate, do: Core.Release.migrate(:project)
 
-        def rollback(version), do: Core.Release.rollback(:my_app, MyApp.Infra.DAO, version)
+        def rollback(version), do: Core.Release.rollback(:project, Project.Infra.DAO, version)
       end
 
-      bin/my_app eval 'MyAppApp.Release.migrate()'
-      bin/my_app eval 'MyAppApp.Release.rollback(20260902110000)'
+      bin/project eval 'ProjectApp.Release.migrate()'
+      bin/project eval 'ProjectApp.Release.rollback(20260902110000)'
 
   Задача сама загружает приложение (`Application.load/1`), чтобы прочитать `:ecto_repos` и
   конфигурацию репозиториев, но его не стартует: на время команды поднимается только репозиторий

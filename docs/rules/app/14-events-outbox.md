@@ -1,6 +1,6 @@
 # События и outbox приложения
 
-- **Область.** `lib/my_app/domain/**/{event,outbox}*`, `lib/my_app_app/application.ex` (опции
+- **Область.** `lib/project/domain/**/{event,outbox}*`, `lib/project_app/application.ex` (опции
   очереди), подписчики брокера и фоновые задачи, ключи `OUTBOX_*` в `config/runtime.exs`.
 - **Читать перед.** Новым событием или правкой его wire-формата, правкой outbox и подписчиков,
   разбором записей `:failed` и сообщений в DLQ.
@@ -82,7 +82,7 @@
   ```elixir
   # хорошо — топик в голове функции подписчика: атрибут от производителя, а не литерал;
   # topic сообщения — Prim `Core.Mq.Topic`, сравнивается его строка
-  @topic MyApp.Domain.Orders.Order.Outbox.topic()
+  @topic Project.Domain.Orders.Order.Outbox.topic()
 
   def on_message(%Core.Mq.Message{topic: topic} = message, context),
     do: rule(Core.Mq.Topic.value(topic), message, context)
@@ -100,7 +100,7 @@ topics: [
 ]
 
 # хорошо — топик из модуля outbox производителя, экспорт его контекста
-alias MyApp.Domain.Orders.Order
+alias Project.Domain.Orders.Order
 
 topics: [
   [
@@ -137,7 +137,7 @@ topics: [
 ## Подписчики
 
 - Место подписчика: топика своего приложения — реакция в реагирующем контексте, топика внешней
-  системы вместе с разбором её формата и DLQ — граница входа `MyAppIngest`
+  системы вместе с разбором её формата и DLQ — граница входа `ProjectIngest`
   (`17-otp-concurrency.md`, «Место компонента»); `repo:` его деревьев — `10-architecture.md`,
   «Boundary».
 - Исход обработки сообщения MUST быть явным: `:ok`, `{:skip, reason}`, `{:reject, error}` или
@@ -211,7 +211,7 @@ consumer group, со смещениями и арендой топика в БД
   перечитывания SHOULD NOT задаваться меньше секунды: пустой `get` — запрос в базу. Без опции
   подписчик опрашивает `Core.Mq.Dlq.Reader` раз в 5 с — умолчание объявляет сам читатель.
 - Задача релиза для оператора MUST звать `Core.Mq.Dlq.Release.requeue/2` после
-  `Application.load(:my_app)`, а не собственный `UPDATE`: статус и захват записи — контракт
+  `Application.load(:project)`, а не собственный `UPDATE`: статус и захват записи — контракт
   библиотеки.
 - Строки `dead` вручную MUST NOT удаляться: строка — единственный след сообщения. Строки
   `processed` библиотека не удаляет; их MAY удалять оператор.
@@ -220,22 +220,22 @@ consumer group, со смещениями и арендой топика в БД
 {Core.PubSub.MqSubscriberReliable.Supervisor,
  enabled: true,
  component: "orders_dlq",
- name: MyAppIngest.<Source>.DlqSubscribers,
+ name: ProjectIngest.<Source>.DlqSubscribers,
  dlq_writer:
    {Core.Mq.Dlq.Writer,
     repo: Keyword.fetch!(opts, :repo),
-    subscriber_name: Core.Mq.SubscriberName.new!("my_app.orders"),
-    name: MyAppIngest.<Source>.DlqRewriter},
+    subscriber_name: Core.Mq.SubscriberName.new!("project.orders"),
+    name: ProjectIngest.<Source>.DlqRewriter},
  topics: [
    [
      reader:
        {Core.Mq.Dlq.Reader,
         repo: Keyword.fetch!(opts, :repo),
         topic: Core.Mq.Topic.new!("orders"),
-        subscriber_name: Core.Mq.SubscriberName.new!("my_app.orders"),
-        name: MyAppIngest.<Source>.DlqReader},
+        subscriber_name: Core.Mq.SubscriberName.new!("project.orders"),
+        name: ProjectIngest.<Source>.DlqReader},
      subscriber: [
-       name: MyAppIngest.<Source>.DlqSubscriber,
+       name: ProjectIngest.<Source>.DlqSubscriber,
        topic: "orders",
        from_message: …,
        on_message: …
@@ -246,7 +246,7 @@ consumer group, со смещениями и арендой топика в БД
 
 Разбор: алерт `MqSubscriberDlq` → запрос к `mq_dlq` (`reason`, `error`, позиция источника) →
 починка обработчика или данных → `mix mq.dlq.requeue --all` / `--topic <топик>` / `--id <id>`, в
-релизе — `bin/my_app eval 'MyAppApp.Release.dlq_requeue(:all)'`. Возвращённое, которое не
+релизе — `bin/project eval 'ProjectApp.Release.dlq_requeue(:all)'`. Возвращённое, которое не
 перечитывается, поднимает `MqDlqRequeuedStuck` (`deps/core/docs/rules/21-observability.md`,
 «Рекомендованные алерты»).
 
@@ -289,9 +289,9 @@ DLQ — `deps/core/docs/rules/14-events-outbox.md`, «Идемпотентнос
 ## Конфигурация
 
 Тумблер и tunables очереди (`enabled`, `batch_size`, `poll_interval_ms`, `idle_min_ms`, …) живут
-в `config/runtime.exs` под ключом `config :my_app, Core.Outbox.Supervisor` и читаются из env
+в `config/runtime.exs` под ключом `config :project, Core.Outbox.Supervisor` и читаются из env
 (`17-otp-concurrency.md`, «Тумблер компонента»). Библиотека из этого ключа не читает ничего: опции
-дерева собирает `MyAppApp.Application.outbox_opts/0` (`17-otp-concurrency.md`, «Готовое дерево без
+дерева собирает `ProjectApp.Application.outbox_opts/0` (`17-otp-concurrency.md`, «Готовое дерево без
 корня»); их состав — moduledoc `Core.Outbox.Supervisor`.
 
 | Ключ | Что задаёт |
@@ -317,15 +317,15 @@ DLQ — `deps/core/docs/rules/14-events-outbox.md`, «Идемпотентнос
 
   ```elixir
   # config/runtime.exs
-  config :my_app, Core.Outbox.Supervisor, cluster_query: nil, enabled: outbox_enabled?, ...
+  config :project, Core.Outbox.Supervisor, cluster_query: nil, enabled: outbox_enabled?, ...
 
   if config_env() == :prod do
-    config :my_app, Core.Outbox.Supervisor, cluster_query: System.get_env("DNS_CLUSTER_QUERY")
+    config :project, Core.Outbox.Supervisor, cluster_query: System.get_env("DNS_CLUSTER_QUERY")
   end
   ```
 
 - В `:test` runtime-блок очереди пропускается, overlay в `config/test.exs` —
-  `config :my_app, Core.Outbox.Supervisor, enabled: false`: выключенному дереву прочие опции не
+  `config :project, Core.Outbox.Supervisor, enabled: false`: выключенному дереву прочие опции не
   нужны, оно отвечает `:ignore`, и wake после вставки никого не будит.
 - Репозиторий очереди дерево берёт из `Core.Config.outbox_repo/0` — того же ключа, которым пишут
   записи; опции `repo:` у дерева нет
@@ -344,7 +344,7 @@ Cleaner удаляет только `published`, поэтому `:failed` коп
 2. Починить источник отказа: брокер, топик, права, формат нагрузки.
 3. Вернуть в очередь: `mix outbox.requeue --all` либо `--id <uuid>` (задача приезжает с
    библиотекой; что она меняет в записи — `deps/core/docs/rules/14-events-outbox.md`,
-   «Порядок доставки»), в релизе — `bin/my_app eval 'MyAppApp.Release.outbox_requeue(:all)'`
+   «Порядок доставки»), в релизе — `bin/project eval 'ProjectApp.Release.outbox_requeue(:all)'`
    (`10-architecture.md`, «Задачи релиза»).
 
 Удалять записи `:failed` руками MUST NOT: строка — единственный след недоставленного события.
@@ -359,7 +359,7 @@ Cleaner удаляет только `published`, поэтому `:failed` коп
 пересоздаются, а события окна возвращаются в них из хранилища событий.
 
 1. Восстановить базу на момент T; удалить и пересоздать топики приложения.
-2. Переопубликовать окно: `bin/my_app eval 'MyAppApp.Release.outbox_republish_since(~U[...])'`
+2. Переопубликовать окно: `bin/project eval 'ProjectApp.Release.outbox_republish_since(~U[...])'`
    (`10-architecture.md`, «Задачи релиза»). `since` — начало окна, которое снова должно лежать в
    топиках.
 3. Сверить вывод: строка на каждый найденный топик, `0` — топик найден, событий окна нет. Топика

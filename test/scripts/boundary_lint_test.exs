@@ -462,6 +462,32 @@ defmodule BoundaryLintTest do
     assert out =~ "нарушений — 3"
   end
 
+  test "entry-query: `ProjectApp` — точка входа по суффиксу `App`, `Project` — нет", %{tmp_dir: dir} do
+    write_index(dir, "Users", "Project")
+    write(dir, "lib/project.ex", "defmodule Project do\nend\n")
+
+    write(dir, "lib/project_app/application.ex", """
+    defmodule ProjectApp.Application do
+      def get(id, context), do: Project.Domain.Users.Account.Query.get(id, context)
+    end
+    """)
+
+    write(dir, "lib/project/infra/dao.ex", """
+    defmodule Project.Infra.DAO do
+      def get(id, context), do: Project.Domain.Users.Account.Query.get(id, context)
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+
+    assert out =~
+             "project_app/application.ex:2: `ProjectApp.Application` ссылается на " <>
+               "`Project.Domain.Users.Account.Query`"
+
+    refute out =~ "project/infra/dao.ex"
+    assert out =~ "нарушений — 1"
+  end
+
   test "DI через `alias … as:`, `defprotocol` по пути", %{tmp_dir: dir} do
     write_index(dir, "Orders")
 
@@ -694,12 +720,12 @@ defmodule BoundaryLintTest do
     File.write!(path, source)
   end
 
-  defp write_index(dir, bc),
+  defp write_index(dir, bc, root \\ "MyApp"),
     do:
       write(
         dir,
-        "lib/my_app/domain/#{Macro.underscore(bc)}.ex",
-        "defmodule MyApp.Domain.#{bc} do\n  use Boundary, deps: [], exports: []\nend\n"
+        "lib/#{Macro.underscore(root)}/domain/#{Macro.underscore(bc)}.ex",
+        "defmodule #{root}.Domain.#{bc} do\n  use Boundary, deps: [], exports: []\nend\n"
       )
 
   defp lint(dir, dirs \\ ["lib", "test"]) do

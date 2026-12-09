@@ -4,7 +4,7 @@ defmodule Core.Es.Outbox do
 
       use Core.Es.Outbox,
         topic: "roles",
-        family: MyApp.Domain.<BC>.Role.Event
+        family: Project.Domain.<BC>.Role.Event
 
   Генерирует `topic/0`, `from_events/1`, `from_event/1` и интроспекцию `__es_event__/0` — семейство
   (сверка с семейством кодека в `Core.Repo.Pg.StateStored` и `Core.Es.Aggregate.Repo.Pg`).

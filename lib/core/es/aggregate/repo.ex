@@ -2,9 +2,9 @@ defmodule Core.Es.Aggregate.Repo do
   @moduledoc """
   Билдер behaviour write-репозитория event-sourced агрегата (`use`).
 
-      defmodule MyApp.Domain.<BC>.Account.Repo do
+      defmodule Project.Domain.<BC>.Account.Repo do
         use Core.Es.Aggregate.Repo,
-          aggregate: MyApp.Domain.<BC>.Account
+          aggregate: Project.Domain.<BC>.Account
       end
 
   Генерирует `@callback`:

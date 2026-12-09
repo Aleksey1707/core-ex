@@ -5,7 +5,7 @@ defmodule Core.Labels.Event do
   Подключается в модуле события после `use Core.Es.Event`:
 
       use Core.Es.Event,
-        family: MyApp.Domain.Sales.Account.Event,
+        family: Project.Domain.Sales.Account.Event,
         payload: Payload
 
       use Core.Labels.Event, title: "Счёт переименован"
@@ -15,8 +15,8 @@ defmodule Core.Labels.Event do
   нагрузки-Prim своих полей нет, и её подпись — `payload:` события:
 
       use Core.Es.Event,
-        family: MyApp.Domain.Sales.Account.Event,
-        payload: MyApp.Domain.Sales.Account.Name
+        family: Project.Domain.Sales.Account.Event,
+        payload: Project.Domain.Sales.Account.Name
 
       use Core.Labels.Event,
         title: "Счёт переименован",

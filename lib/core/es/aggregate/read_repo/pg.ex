@@ -3,10 +3,10 @@ defmodule Core.Es.Aggregate.ReadRepo.Pg do
   Реализация read-репозитория состояния event-sourced агрегата на версии через его
   write-репозиторий (`use`).
 
-      defmodule MyApp.Domain.<BC>.Account.AtVersion.ReadRepo.Pg do
+      defmodule Project.Domain.<BC>.Account.AtVersion.ReadRepo.Pg do
         use Core.Es.Aggregate.ReadRepo.Pg,
-          behaviour: MyApp.Domain.<BC>.Account.AtVersion.ReadRepo,
-          to_view: &MyApp.Domain.<BC>.Account.AtVersion.View.from_state/1
+          behaviour: Project.Domain.<BC>.Account.AtVersion.ReadRepo,
+          to_view: &Project.Domain.<BC>.Account.AtVersion.View.from_state/1
       end
 
   Генерирует `get_at/3,4` с головой `%Agg.ID{}` + `%Version{}` + `%Context{}`:

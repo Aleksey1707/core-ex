@@ -5,7 +5,7 @@ defmodule Core.Es.Personal.KeyStore.Migration do
 
   Потребитель заводит миграцию со своим timestamp и делегирует DDL сюда:
 
-      defmodule MyApp.Infra.DAO.Migrations.CreateEsSubjectKeys do
+      defmodule Project.Infra.DAO.Migrations.CreateEsSubjectKeys do
         use Ecto.Migration
 
         defdelegate up, to: Core.Es.Personal.KeyStore.Migration

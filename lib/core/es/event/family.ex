@@ -3,9 +3,9 @@ defmodule Core.Es.Event.Family do
   Семейство событий агрегата (`use`): union всех событий одного владельца потока (ADR-0084).
 
   ```elixir
-  defmodule MyApp.Domain.Sales.Account.Event do
-    alias MyApp.Domain.Sales.Account
-    alias MyApp.Domain.Sales.Values.UserID
+  defmodule Project.Domain.Sales.Account.Event do
+    alias Project.Domain.Sales.Account
+    alias Project.Domain.Sales.Values.UserID
 
     use Core.Es.Event.Family,
       aggregate: Account,

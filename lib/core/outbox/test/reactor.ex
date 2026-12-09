@@ -6,7 +6,7 @@ defmodule Core.Outbox.Test.Reactor do
   реакций, пока тест заблокирован, некому. Перед проверками тест зовёт
   `Core.Outbox.Test.settle/2`, мёртвые письма читает `Core.Outbox.Test.dead_letters/1` с реактором.
 
-      reactor = start_supervised!({Core.Outbox.Test.Reactor, subscribers: MyApp.Notify.subscribers()})
+      reactor = start_supervised!({Core.Outbox.Test.Reactor, subscribers: Project.Notify.subscribers()})
 
   Реактор ставит себе `$callers = [владелец]`: sandbox Ecto и прочие владения по `$callers` видят
   его без `allow`, и тест остаётся `async: true`. Подписки на commit нет — только опрос.

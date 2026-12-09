@@ -3,7 +3,7 @@ defmodule Core.Telemetry do
   Имена telemetry-событий Core.
 
   Префикс задаётся потребителем — `Core.Config.telemetry_prefix/0`
-  (`config :core, telemetry_prefix: [:my_app]`, по умолчанию `[otp_app()]`).
+  (`config :core, telemetry_prefix: [:project]`, по умолчанию `[otp_app()]`).
   Суффикс задаёт вызывающий: `Telemetry.event([:outbox, :poller, :cycle])`.
 
   Резолв рантаймовый: библиотека компилируется один раз на все приложения,

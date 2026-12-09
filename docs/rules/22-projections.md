@@ -278,7 +278,7 @@ Read-модель, чьё View отдаётся после `await`, не кеш�
 # плохо — медиана ожидания кратна шагам страховки, а пачки короче: сигнала нет, ответ даёт шаг
 # хорошо — медиана ожидания на уровне длительности пачки: ответ даёт сигнал
 histogram_quantile(0.5, sum by (le, projection)
-  (rate(my_app_prom_ex_es_projection_await_duration_milliseconds_bucket[5m])))
+  (rate(project_prom_ex_es_projection_await_duration_milliseconds_bucket[5m])))
 ```
 
 `:projection_timeout` и `:projection_rebuilding` — не отказ команды: запись уже закоммичена.
@@ -457,15 +457,15 @@ def down, do: raise(Ecto.MigrationError, "удаление проекции acco
 
 Метрики проекций отдаёт `Core.Es.PromEx`: перечень и подключение — README. Алерты
 проекций приложение SHOULD заводить по таблице; пороги — `<порог>` и `for:` — выбирает само, по
-объёму истории и нагрузке. Имена метрик — с префиксом PromEx `my_app_prom_ex_es_`.
+объёму истории и нагрузке. Имена метрик — с префиксом PromEx `project_prom_ex_es_`.
 
 | Алерт | PromQL | Смысл |
 |---|---|---|
-| `EsProjectionRetrying` | `sum by (projection, error) (increase(my_app_prom_ex_es_projection_retry_total[5m])) > 0`, `for: <порог>` | пачка отказывает подряд и чекпоинт стоит; событие отказа — `event_id=` в `warning` читателя |
-| `EsProjectionLagging` | `max by (projection) (my_app_prom_ex_es_projection_lag_seconds) > <порог> and on (projection) max by (projection) (my_app_prom_ex_es_projection_rebuilding) == 0` | проекция не успевает за записью: read-модель отстаёт, `await` уходит в `:projection_timeout` |
-| `EsProjectionRebuildLong` | `max by (projection) (my_app_prom_ex_es_projection_rebuilding) == 1`, `for: <порог>` | пересборка идёт дольше ожидаемого; прогресс — убывание `my_app_prom_ex_es_projection_lag_seconds` |
-| `EsProjectionOutdated` | `max by (projection) (my_app_prom_ex_es_projection_outdated) == 1`, `for: <порог>` | код проекции на ноде старше строки чекпоинта дольше выкладки: выкладка застряла или `version:` понижена |
-| `EsProjectionSignalLost` | `increase(my_app_prom_ex_es_projection_signal_received_total[10m]) == 0 and on (repo) sum by (repo) (increase(my_app_prom_ex_es_projection_signal_sent_total[10m])) > 0`, `for: <порог>` | кластер шлёт сигнал чекпоинта, а нода его не получает: соединение слушателя потеряно или стоит за pgbouncer в transaction mode, `await` на ноде идёт шагами |
+| `EsProjectionRetrying` | `sum by (projection, error) (increase(project_prom_ex_es_projection_retry_total[5m])) > 0`, `for: <порог>` | пачка отказывает подряд и чекпоинт стоит; событие отказа — `event_id=` в `warning` читателя |
+| `EsProjectionLagging` | `max by (projection) (project_prom_ex_es_projection_lag_seconds) > <порог> and on (projection) max by (projection) (project_prom_ex_es_projection_rebuilding) == 0` | проекция не успевает за записью: read-модель отстаёт, `await` уходит в `:projection_timeout` |
+| `EsProjectionRebuildLong` | `max by (projection) (project_prom_ex_es_projection_rebuilding) == 1`, `for: <порог>` | пересборка идёт дольше ожидаемого; прогресс — убывание `project_prom_ex_es_projection_lag_seconds` |
+| `EsProjectionOutdated` | `max by (projection) (project_prom_ex_es_projection_outdated) == 1`, `for: <порог>` | код проекции на ноде старше строки чекпоинта дольше выкладки: выкладка застряла или `version:` понижена |
+| `EsProjectionSignalLost` | `increase(project_prom_ex_es_projection_signal_received_total[10m]) == 0 and on (repo) sum by (repo) (increase(project_prom_ex_es_projection_signal_sent_total[10m])) > 0`, `for: <порог>` | кластер шлёт сигнал чекпоинта, а нода его не получает: соединение слушателя потеряно или стоит за pgbouncer в transaction mode, `await` на ноде идёт шагами |
 
 - `EsProjectionLagging` MUST идти с условием `rebuilding == 0`: при пересборке отставание равно
   возрасту непройденной истории, и алерт горел бы на каждой пересборке — её ведёт
@@ -482,13 +482,13 @@ def down, do: raise(Ecto.MigrationError, "удаление проекции acco
 ```yaml
 # плохо — отставание без условия пересборки: алерт горит на каждой пересборке
 - alert: EsProjectionLagging
-  expr: max by (projection) (my_app_prom_ex_es_projection_lag_seconds) > 300
+  expr: max by (projection) (project_prom_ex_es_projection_lag_seconds) > 300
 
 # хорошо
 - alert: EsProjectionLagging
   expr: >
-    max by (projection) (my_app_prom_ex_es_projection_lag_seconds) > 300
-    and on (projection) max by (projection) (my_app_prom_ex_es_projection_rebuilding) == 0
+    max by (projection) (project_prom_ex_es_projection_lag_seconds) > 300
+    and on (projection) max by (projection) (project_prom_ex_es_projection_rebuilding) == 0
   for: 5m
 ```
 
@@ -500,19 +500,19 @@ rule_files: [alerts.yml]
 tests:
   - interval: 1m
     input_series:
-      - series: 'my_app_prom_ex_es_projection_signal_sent_total{instance="a", repo="MyApp.Infra.DAO"}'
+      - series: 'project_prom_ex_es_projection_signal_sent_total{instance="a", repo="Project.Infra.DAO"}'
         values: '0+5x30'
-      - series: 'my_app_prom_ex_es_projection_signal_received_total{instance="a", repo="MyApp.Infra.DAO"}'
+      - series: 'project_prom_ex_es_projection_signal_received_total{instance="a", repo="Project.Infra.DAO"}'
         values: '0+5x30'
-      - series: 'my_app_prom_ex_es_projection_signal_sent_total{instance="b", repo="MyApp.Infra.DAO"}'
+      - series: 'project_prom_ex_es_projection_signal_sent_total{instance="b", repo="Project.Infra.DAO"}'
         values: '0x30'
-      - series: 'my_app_prom_ex_es_projection_signal_received_total{instance="b", repo="MyApp.Infra.DAO"}'
+      - series: 'project_prom_ex_es_projection_signal_received_total{instance="b", repo="Project.Infra.DAO"}'
         values: '0x30'
     alert_rule_test:
       - eval_time: 20m
         alertname: EsProjectionSignalLost
         exp_alerts:
-          - exp_labels: {instance: b, repo: MyApp.Infra.DAO}
+          - exp_labels: {instance: b, repo: Project.Infra.DAO}
 ```
 
 ## Связанные правила

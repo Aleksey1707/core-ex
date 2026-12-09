@@ -1,24 +1,24 @@
 defmodule Core.Outbox.Release do
   @moduledoc """
-  Команда оператора outbox для релиза, где Mix нет (`bin/my_app eval`).
+  Команда оператора outbox для релиза, где Mix нет (`bin/project eval`).
 
   Приложение зовёт её из своей задачи релиза, загрузив конфигурацию:
 
-      defmodule MyAppApp.Release do
+      defmodule ProjectApp.Release do
         def outbox_requeue(target) do
-          Application.load(:my_app)
+          Application.load(:project)
           Core.Outbox.Release.requeue(target)
         end
       end
 
-      bin/my_app eval 'MyAppApp.Release.outbox_requeue(:all)'
-      bin/my_app eval 'MyAppApp.Release.outbox_requeue([Core.Outbox.ID.new!("0199c0e2-...")])'
+      bin/project eval 'ProjectApp.Release.outbox_requeue(:all)'
+      bin/project eval 'ProjectApp.Release.outbox_requeue([Core.Outbox.ID.new!("0199c0e2-...")])'
 
   Переопубликация окна после восстановления базы приложение загружает сама:
 
-      def outbox_republish_since(since), do: Core.Outbox.Release.republish_since(:my_app, since)
+      def outbox_republish_since(since), do: Core.Outbox.Release.republish_since(:project, since)
 
-      bin/my_app eval 'MyAppApp.Release.outbox_republish_since(~U[2026-10-19 09:00:00Z])'
+      bin/project eval 'ProjectApp.Release.outbox_republish_since(~U[2026-10-19 09:00:00Z])'
 
   Ответ оператору — `IO.puts`: Mix в релизе нет (`20-agreements.md`, «Логирование»). То же из
   корня приложения — `mix outbox.requeue`.

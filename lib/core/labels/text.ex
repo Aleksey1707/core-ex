@@ -5,12 +5,12 @@ defmodule Core.Labels.Text do
   Подключается в Prim после `use Core.Prim.*`, когда значение — машинный код, а человек читает его по
   имени:
 
-      defmodule MyApp.Domain.Sales.Account.Currency do
+      defmodule Project.Domain.Sales.Account.Currency do
         use Core.Prim.String,
           name: "Валюта",
           len: 3
 
-        use Core.Labels.Text, with: &MyApp.Domain.Sales.Account.Currency.title/1
+        use Core.Labels.Text, with: &Project.Domain.Sales.Account.Currency.title/1
       end
 
   Функция получает Prim и отдаёт строку, `nil` ей не передаётся. Поле этого Prim выходит в сведения

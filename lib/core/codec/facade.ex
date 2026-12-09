@@ -4,8 +4,8 @@ defmodule Core.Codec.Facade do
 
   ```elixir
   use Core.Codec.Facade,
-    prim: MyApp.Codec.Prim.Internal,
-    plugins: [MyApp.Domain.<BC>.<Aggregate>.Codec]
+    prim: Project.Codec.Prim.Internal,
+    plugins: [Project.Domain.<BC>.<Aggregate>.Codec]
   ```
 
   Наружу фасад отдаёт три функции — `dump/1`, `load/2`, `load!/2`

@@ -9,9 +9,9 @@ defmodule Core.DefAnnotation do
   Владелец — модуль с `declare/1` и `wrap/3`; его `__using__` возвращает результат `install/3`:
 
   ```text
-  defmodule MyApp.Authorize do
+  defmodule Project.Authorize do
     def declare(ctx), do: {:ok, permission(ctx.value)}
-    def wrap(ctx, state, body), do: {:ok, quote(do: MyApp.Authorize.run(state, unquote(body)))}
+    def wrap(ctx, state, body), do: {:ok, quote(do: Project.Authorize.run(state, unquote(body)))}
 
     defmacro __using__(opts) do
       Core.DefAnnotation.install(__CALLER__, __MODULE__, opts)

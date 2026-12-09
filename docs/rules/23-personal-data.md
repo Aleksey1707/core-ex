@@ -355,7 +355,7 @@ def upcast("order.created.v1", %{"payload" => %{"full_name" => %{"$pd" => nil} =
 
 Встроенная реализация `Core.Es.Personal.KeyStore.Pg` работает по умолчанию; потребитель с
 требованием СКЗИ, Vault или KMS подменяет порт целиком —
-`config :core, Core.Es.Personal.KeyStore, MyApp.KeyStore`. Её тесты — контрактный набор и
+`config :core, Core.Es.Personal.KeyStore, Project.KeyStore`. Её тесты — контрактный набор и
 golden своей схемы (`19-testing.md`, «Хранилище ключей»). Своя реализация MUST:
 
 - отвечать на запись ПДн уничтоженного субъекта `Core.Es.Personal.KeyStore.subject_destroyed/1`;

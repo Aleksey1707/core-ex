@@ -1,7 +1,7 @@
 # Кеширование
 
 - **Область.** Кеш read-модели
-  `lib/my_app/domain/<bc>/<read_model>/read_repo/{cached,invalidator,supervisor}.ex` и
+  `lib/project/domain/<bc>/<read_model>/read_repo/{cached,invalidator,supervisor}.ex` и
   `<aggregate>/<actor>/read_repo/…` у ReadRepo актора, ключи конфигурации кеша и TTL в
   `config/**`, провайдер размеров в PromEx приложения.
 - **Читать перед.** Включением кеша на read-репозитории; правкой `.Cached`, `.Invalidator` и
@@ -70,17 +70,17 @@ SHOULD кешировать репозиторий без ACL-фильтров, 
    `.Cached` с записью в кеш. По ним считается точка безубыточности — доля попаданий, ниже
    которой `.Cached` медленнее `.Pg`: `(miss − pg) / (miss − hit)`. Она идёт в коммит включения
    ожиданием. Доля попаданий после выкладки — `hit` к сумме `hit`, `miss` и `expired` в
-   `my_app_prom_ex_cache_requests_total`: отказы кеша и store в формулу не входят и долю не
+   `project_prom_ex_cache_requests_total`: отказы кеша и store в формулу не входят и долю не
    занижают. Доля устойчиво ниже точки безубыточности — `.Cached` SHOULD снимать.
 
 ```elixir
 # плохо — View с ПДн без ttl_ms: после уничтожения ключа кеш отдаёт ПДн бессрочно
-config :my_app, MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Cached,
-  store: MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Pg
+config :project, Project.Domain.<BC>.<ReadModel>.ReadRepo.Cached,
+  store: Project.Domain.<BC>.<ReadModel>.ReadRepo.Pg
 
 # хорошо
-config :my_app, MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Cached,
-  store: MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Pg,
+config :project, Project.Domain.<BC>.<ReadModel>.ReadRepo.Cached,
+  store: Project.Domain.<BC>.<ReadModel>.ReadRepo.Pg,
   ttl_ms: :timer.minutes(10)
 ```
 
@@ -162,16 +162,16 @@ Usecases (query) → ReadRepo (behaviour)
 
 ```elixir
 # config/config.exs — подмена реализации и TTL (compile-time)
-config :my_app, MyApp.Domain.<BC>.<ReadModel>.ReadRepo,
-       MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Cached
+config :project, Project.Domain.<BC>.<ReadModel>.ReadRepo,
+       Project.Domain.<BC>.<ReadModel>.ReadRepo.Cached
 
-config :my_app, MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Cached,
-  store: MyApp.Domain.<BC>.<ReadModel>.ReadRepo.Pg,
+config :project, Project.Domain.<BC>.<ReadModel>.ReadRepo.Cached,
+  store: Project.Domain.<BC>.<ReadModel>.ReadRepo.Pg,
   ttl_ms: :timer.minutes(10)
 ```
 
 ReadRepo актора (`13-repos.md`, «Репозитории актора») даёт те же ключи со своим именем
-`MyApp.Domain.<BC>.<Aggregate>.<Actor>.ReadRepo`, а его кеш лежит в подкаталоге актора, под его
+`Project.Domain.<BC>.<Aggregate>.<Actor>.ReadRepo`, а его кеш лежит в подкаталоге актора, под его
 ReadRepo.
 
 `config/test.exs` возвращает репозиторий на `.Pg` и выключает инвалидатор: кеш проверяется

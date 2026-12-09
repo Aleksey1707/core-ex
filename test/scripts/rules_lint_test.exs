@@ -91,6 +91,27 @@ defmodule RulesLintTest do
     end
   end
 
+  describe "библиотека: словарь корней app-яруса" do
+    test "корни `Project*` — плейсхолдеры, чужой корень — нарушение", %{tmp_dir: dir} do
+      library(dir)
+
+      append(
+        dir,
+        "docs/rules/app/13-repos.md",
+        "`ProjectApp.Application`, `ProjectWeb.Router`.\n" <>
+          "`ProjectIngest.Handler`, `ProjectTest.DataCase`, `Project.Infra.DAO`."
+      )
+
+      assert {out, 0} = lint_library(dir)
+      refute out =~ "не плейсхолдер"
+
+      append(dir, "docs/rules/app/13-repos.md", "`ShopApp.Router`.")
+
+      assert {out, 1} = lint_library(dir)
+      assert out =~ "корень `ShopApp` не плейсхолдер"
+    end
+  end
+
   describe "библиотека: ссылки на ADR" do
     test "существующие номер и путь в обоих ярусах — без нарушений", %{tmp_dir: dir} do
       library(dir)

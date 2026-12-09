@@ -3,7 +3,7 @@ defmodule Core.Es.Event.Message do
   Сообщение брокера → событие семейства `<Aggregate>.Event` — `from_message:` подписчика того же
   приложения (`Core.PubSub.MqSubscriberReliable`) на топик `<Aggregate>.Outbox.topic/0`.
 
-      from_message: &Core.Es.Event.Message.load(MyApp.Domain.<BC>.Order.Event, &1)
+      from_message: &Core.Es.Event.Message.load(Project.Domain.<BC>.Order.Event, &1)
 
   Тело сообщения — конверт события, который записал flush write-репозитория: ПДн-значения в нём
   лежат `{"$pd": "<base64>"}` (`docs/rules/23-personal-data.md`). `load/2` проходит тот же шаг

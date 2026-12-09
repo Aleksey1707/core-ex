@@ -1,6 +1,6 @@
 # Web API
 
-- **Область.** `lib/my_app_web/**`: контроллеры, схемы OpenApiSpex, презентеры, плаги,
+- **Область.** `lib/project_web/**`: контроллеры, схемы OpenApiSpex, презентеры, плаги,
   `FallbackController`, роутер и эндпоинт.
 - **Читать перед.** Новым ресурсом или экшеном, правкой схемы запроса и ответа, презентера,
   плага аутентификации и обработки ошибок HTTP.
@@ -18,7 +18,7 @@
 
 - Поверхность (публичная, системная, callback внешней системы) — свой префикс и свой пайплайн
   плагов.
-- Версия API — каталог `v1` со своим `ApiSpec` (`MyAppWeb.<Api>.<Version>.ApiSpec`): `servers` и
+- Версия API — каталог `v1` со своим `ApiSpec` (`ProjectWeb.<Api>.<Version>.ApiSpec`): `servers` и
   `info.version` одни на документ, поэтому спецификация — на версию. Спецификация —
   `<префикс версии>/openapi`, UI — `<префикс версии>/swaggerui`. Следующая версия заводится
   соседним каталогом со своим `ApiSpec`, а не флагом внутри существующих модулей. До первого
@@ -38,93 +38,95 @@
 
 ## Раскладка
 
-Путь файла следует из имени модуля (`10-architecture.md`, «Раскладка»). Корень `MyAppWeb` MUST
+Путь файла следует из имени модуля (`10-architecture.md`, «Раскладка»). Корень `ProjectWeb` MUST
 состоять из поверхностей и модулей таблицы: модуль без роли в корне (`Helper`, `Parse`) не
 находится по имени, и под него заводят второй такой же.
 
 | Модуль | Что держит |
 |---|---|
-| `MyAppWeb.<Api>` | поверхность: namespace её версий и ресурсов |
-| `MyAppWeb.<Api>.<Version>.ApiSpec` | спецификация версии поверхности и её схема аутентификации |
-| `MyAppWeb.<Api>.<Version>.<Resource>.Controller` | контроллер ресурса |
-| `MyAppWeb.<Api>.<Version>.<Resource>.Schemas.*` | схемы этого ресурса |
-| `MyAppWeb.<Api>.<Version>.<Resource>.Params.*` | разбор входа ресурса: query и body → Prim, фильтр, attrs |
-| `MyAppWeb.<Api>.<Version>.<Resource>.<Nested>.*` | вложенный ресурс (`/orders/:id/items`) |
-| `MyAppWeb.<Api>.<Version>.<Group>.<Resource>.*` | ресурс группы без своего ресурса (`/security/roles`): `<Group>` — только namespace, его `Schemas` и `Params` — по той же лестнице |
-| `MyAppWeb.<Api>.<Version>.Schemas.*` | схемы, общие для ресурсов одной версии поверхности |
-| `MyAppWeb.<Api>.Schemas.*` | схемы, общие для версий одной поверхности |
-| `MyAppWeb.Schemas.*` | схемы, общие для поверхностей: ответ записи `Written` / `Created`, заголовки `Prefer` / `Preference-Applied` |
-| `MyAppWeb.Params.*` | разбор входа, общий для поверхностей; общий для версий или ресурсов — `<Api>.Params.*`, `<Api>.<Version>.Params.*` |
-| `MyAppWeb.Presenters.*`, `MyAppWeb.Plugs.*` | View / domain → map ответа, одна форма на весь HTTP-слой; контекст и аутентификация. Презентер или плаг одной поверхности (версии, ресурса) — по той же лестнице, что `Schemas` |
-| `MyAppWeb.FallbackController`, `MyAppWeb.ErrorMapper` | ответ на ошибку и таблица статусов; один на приложение в корне, MAY — свой у поверхности (`<Api>.FallbackController`) |
-| `MyAppWeb.ErrorJSON` | ответ Phoenix на исключение (`render_errors:` у `Endpoint`) |
-| `MyAppWeb.Accepted` | режим ожидания `wait:` из `Prefer` и ответ команды по результату usecase — 200, 202 или 204, ответ удаления; один на приложение («Ожидание проекции») |
-| `MyAppWeb.Endpoint`, `MyAppWeb.Router`, `MyAppWeb.Telemetry` | обвязка Phoenix |
+| `ProjectWeb.<Api>` | поверхность: namespace её версий и ресурсов |
+| `ProjectWeb.<Api>.<Version>.ApiSpec` | спецификация версии поверхности и её схема аутентификации |
+| `ProjectWeb.<Api>.<Version>.<Resource>.Controller` | контроллер ресурса |
+| `ProjectWeb.<Api>.<Version>.<Resource>.Schemas.*` | схемы этого ресурса |
+| `ProjectWeb.<Api>.<Version>.<Resource>.Params.*` | разбор входа ресурса: query и body → Prim, фильтр, attrs |
+| `ProjectWeb.<Api>.<Version>.<Resource>.<Nested>.*` | вложенный ресурс (`/orders/:id/items`) |
+| `ProjectWeb.<Api>.<Version>.<Group>.<Resource>.*` | ресурс группы без своего ресурса (`/security/roles`): `<Group>` — только namespace, его `Schemas` и `Params` — по той же лестнице |
+| `ProjectWeb.<Api>.<Version>.Schemas.*` | схемы, общие для ресурсов одной версии поверхности |
+| `ProjectWeb.<Api>.Schemas.*` | схемы, общие для версий одной поверхности |
+| `ProjectWeb.Schemas.*` | схемы, общие для поверхностей: ответ записи `Written` / `Created`, заголовки `Prefer` / `Preference-Applied` |
+| `ProjectWeb.Params.*` | разбор входа, общий для поверхностей; общий для версий или ресурсов — `<Api>.Params.*`, `<Api>.<Version>.Params.*` |
+| `ProjectWeb.Presenters.*`, `ProjectWeb.Plugs.*` | View / domain → map ответа, одна форма на весь HTTP-слой; контекст и аутентификация. Презентер или плаг одной поверхности (версии, ресурса) — по той же лестнице, что `Schemas` |
+| `ProjectWeb.FallbackController`, `ProjectWeb.ErrorMapper` | ответ на ошибку и таблица статусов; один на приложение в корне, MAY — свой у поверхности (`<Api>.FallbackController`) |
+| `ProjectWeb.ErrorJSON` | ответ Phoenix на исключение (`render_errors:` у `Endpoint`) |
+| `ProjectWeb.Accepted` | режим ожидания `wait:` из `Prefer` и ответ команды по результату usecase — 200, 202 или 204, ответ удаления; один на приложение («Ожидание проекции») |
+| `ProjectWeb.Endpoint`, `ProjectWeb.Router`, `ProjectWeb.Telemetry` | обвязка Phoenix |
 
 ```text
-lib/my_app_web/<api>/<version>/api_spec.ex
-lib/my_app_web/<api>/<version>/<resource>/controller.ex
-lib/my_app_web/<api>/<version>/<resource>/schemas/*.ex
-lib/my_app_web/<api>/<version>/<resource>/params/*.ex
-lib/my_app_web/<api>/<version>/<resource>/<nested>/controller.ex
-lib/my_app_web/<api>/<version>/schemas/*.ex
-lib/my_app_web/<api>/schemas/*.ex
-lib/my_app_web/{schemas,params}/*.ex
-lib/my_app_web/{presenters,plugs}/*.ex
-lib/my_app_web/{error_mapper,fallback_controller,error_json,accepted}.ex
-lib/my_app_web/{endpoint,router,telemetry}.ex
+lib/project_web/<api>/<version>/api_spec.ex
+lib/project_web/<api>/<version>/<resource>/controller.ex
+lib/project_web/<api>/<version>/<resource>/schemas/*.ex
+lib/project_web/<api>/<version>/<resource>/params/*.ex
+lib/project_web/<api>/<version>/<resource>/<nested>/controller.ex
+lib/project_web/<api>/<version>/schemas/*.ex
+lib/project_web/<api>/schemas/*.ex
+lib/project_web/{schemas,params}/*.ex
+lib/project_web/{presenters,plugs}/*.ex
+lib/project_web/{error_mapper,fallback_controller,error_json,accepted}.ex
+lib/project_web/{endpoint,router,telemetry}.ex
 ```
 
-- Поверхность MUST быть своим namespace `MyAppWeb.<Api>`: префикс, пайплайн и спецификации у
+- Поверхность MUST быть своим namespace `ProjectWeb.<Api>`: префикс, пайплайн и спецификации у
   поверхностей разные («Поверхности и версии»).
 - Общее для нескольких поверхностей — `FallbackController`, `ErrorMapper`, `Presenters`, `Plugs`,
-  `Schemas` — MUST лежать в корне `MyAppWeb`, а не в одной из поверхностей: иначе вторая
+  `Schemas` — MUST лежать в корне `ProjectWeb`, а не в одной из поверхностей: иначе вторая
   поверхность ссылается на первую.
 - Ресурс — каталог: контроллер и его схемы лежат рядом, а не по типам файлов. Вложенный ресурс
   MUST быть вложенным namespace родителя, а не соседним ресурсом.
 - Схема, которую делят два ресурса, две версии или две поверхности, поднимается в `Schemas`
   ближайшего общего уровня (таблица выше), а не импортируется из соседнего ресурса. Разбор входа
   (`Params`), презентеры и плаги поднимаются по той же лестнице.
-- Ответ записи — `MyAppWeb.Schemas.Written` (`id` и целое `version`, оба обязательны; 200 удаления
-  и 202 любой команды) и `MyAppWeb.Schemas.Created` (`id`, обязателен; создание state-stored),
+- Ответ записи — `ProjectWeb.Schemas.Written` (`id` и целое `version`, оба обязательны; 200 удаления
+  и 202 любой команды) и `ProjectWeb.Schemas.Created` (`id`, обязателен; создание state-stored),
   обе — в `data` обёртки ответа, — MUST лежать в корне при любом числе поверхностей: форма ответа
   записи одна на приложение, и вторая поверхность берёт ту же схему, а не заводит копию. Туда же
-  и по той же причине — определения заголовков ожидания `MyAppWeb.Schemas.Prefer`: параметр
+  и по той же причине — определения заголовков ожидания `ProjectWeb.Schemas.Prefer`: параметр
   запроса `Prefer` и заголовок ответа `Preference-Applied` («Ожидание проекции»).
 - Модуль одной поверхности лежит в её namespace, общий для поверхностей — в корне под ролью из
   таблицы. `Helper` и другие имена без роли — MUST NOT: новая роль корня — новая строка таблицы.
-- `ErrorJSON` MUST лежать в `lib/my_app_web/error_json.ex`, а не в `controllers/`, куда его кладёт
+- `ErrorJSON` MUST лежать в `lib/project_web/error_json.ex`, а не в `controllers/`, куда его кладёт
   генератор Phoenix: путь — по имени модуля, `render_errors:` ссылается на модуль, а не на файл.
 
 ```elixir
 # плохо — схема, общая для поверхностей, лежит в одной из них; вложенный ресурс — сосед родителя;
 # ответ записи у единственной поверхности — в её namespace
-defmodule MyAppWeb.Public.V1.Schemas.UserRef do
-defmodule MyAppWeb.Public.V1.OrderItem.Controller do
-defmodule MyAppWeb.Public.V1.Schemas.Written do
+defmodule ProjectWeb.Public.V1.Schemas.UserRef do
+defmodule ProjectWeb.Public.V1.OrderItem.Controller do
+defmodule ProjectWeb.Public.V1.Schemas.Written do
 
 # хорошо — ответ записи в корне при любом числе поверхностей
-defmodule MyAppWeb.Schemas.UserRef do
-defmodule MyAppWeb.Public.V1.Order.Item.Controller do
-defmodule MyAppWeb.Schemas.Written do
+defmodule ProjectWeb.Schemas.UserRef do
+defmodule ProjectWeb.Public.V1.Order.Item.Controller do
+defmodule ProjectWeb.Schemas.Written do
 
 # плохо — модули без роли в корне web
-defmodule MyAppWeb.Parse.OrderFilter do
-defmodule MyAppWeb.Helper.Projection do
+defmodule ProjectWeb.Parse.OrderFilter do
+defmodule ProjectWeb.Helper.Projection do
 
 # хорошо — разбор входа у своего ресурса, ответ команды по `Prefer` — роль корня
-defmodule MyAppWeb.Public.V1.Order.Params.Filter do
-defmodule MyAppWeb.Accepted do
+defmodule ProjectWeb.Public.V1.Order.Params.Filter do
+defmodule ProjectWeb.Accepted do
 ```
 
-Поверхность — namespace `MyAppWeb.<Api>` хотя бы с одним `MyAppWeb.<Api>.<Version>.ApiSpec`, где
+Поверхность — namespace `ProjectWeb.<Api>` хотя бы с одним `ProjectWeb.<Api>.<Version>.ApiSpec`, где
 `<Version>` — `V<N>`. `ApiSpec` на уровне поверхности (`<Api>.ApiSpec`), в корне
-(`MyAppWeb.ApiSpec`) или глубже (`Helper.Deep.ApiSpec`) поверхностью не делает. Отступление — маркер
+(`ProjectWeb.ApiSpec`) или глубже (`Helper.Deep.ApiSpec`) поверхностью не делает. Отступление —
+маркер
 `web-root` и строка `DEBT.md` (`10-architecture.md`, «Отступление»).
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` — правило `web-root`: второй сегмент
-`MyAppWeb.<X>` — модуль таблицы или поверхность. Нарушение — одно на namespace `MyAppWeb.<X>`: на
-модуле `MyAppWeb.<X>.ApiSpec`, если он есть, иначе на первом модуле; маркер ставится туда же.
+`ProjectWeb.<X>` — модуль таблицы или поверхность. Нарушение — одно на namespace
+`ProjectWeb.<X>`: на модуле `ProjectWeb.<X>.ApiSpec`, если он есть, иначе на первом модуле;
+маркер ставится туда же.
 
 ## Аутентификация в плагах
 
@@ -132,7 +134,7 @@ defmodule MyAppWeb.Accepted do
 
 - Плаг контекста MUST стоять первым: он кладёт `%Context{}` с shadow copy в `conn.assigns` и
   снимает ETS в `before_send` (`11-domain.md`). Плаг аутентификации только докладывает в него
-  текущего пользователя — функцией фабрики `MyApp.ContextFactory.with_user/2`, а не записью
+  текущего пользователя — функцией фабрики `Project.ContextFactory.with_user/2`, а не записью
   аксессора: контекст собирает фабрика (`11-domain.md`, «Context»), и ключи его владельцев web
   не пишет.
 - Отказ формируется на границе: плаг отвечает 401 сам и дальше `conn` не пускает.
@@ -185,12 +187,12 @@ defmodule MyAppWeb.Accepted do
 - Каждый экшен описывается `operation/2`; `@spec` у экшенов не требуется — контракт задаёт
   `operation/2` (`20-agreements.md`).
 - Ответы: `Response.success/1` + `json/2`; ошибки — через `action_fallback`.
-- Создание state-stored агрегата MUST отвечать `{id}` схемой `MyAppWeb.Schemas.Created`: usecase
+- Создание state-stored агрегата MUST отвечать `{id}` схемой `ProjectWeb.Schemas.Created`: usecase
   отдаёт только идентификатор (`10-architecture.md`, «Usecases»), проекции у агрегата нет. Создание
   event-sourced агрегата — «Ожидание проекции».
 
 ```elixir
-# создание state-stored агрегата — `{id}`, в `operation/2` ответ `MyAppWeb.Schemas.Created`
+# создание state-stored агрегата — `{id}`, в `operation/2` ответ `ProjectWeb.Schemas.Created`
 def create(conn, _params) do
   body = OpenApiSpex.body_params(conn)
 
@@ -203,23 +205,23 @@ end
 # выборка — фильтр из тела, страница из query; в `operation/2`
 # `parameters: Params.Schema.page(limit_default: 20)`
 def search(conn, params) do
-  with {:ok, filter} <- MyAppWeb.Public.V1.Order.Params.Filter.parse(OpenApiSpex.body_params(conn)),
+  with {:ok, filter} <- ProjectWeb.Public.V1.Order.Params.Filter.parse(OpenApiSpex.body_params(conn)),
        {:ok, {limit, offset}} <- Params.page(params, limit_default: 20),
        {:ok, page} <- Agg.Client.Usecases.search(filter, limit, offset, conn.assigns.context),
-       do: json(conn, Response.success(Response.page_data(page, &MyAppWeb.Presenters.Order.to_map/1)))
+       do: json(conn, Response.success(Response.page_data(page, &ProjectWeb.Presenters.Order.to_map/1)))
 end
 ```
 
 ```elixir
 # плохо — забытый If-Match на команде становится :current и затирает конкурентную запись
 with {:ok, version} <- Params.optional_version(params),
-     {:ok, result} <- Agg.Client.Usecases.take(id, version, context, wait: MyAppWeb.Accepted.wait(conn)),
-     do: MyAppWeb.Accepted.respond(conn, result, &render_taken/2)
+     {:ok, result} <- Agg.Client.Usecases.take(id, version, context, wait: ProjectWeb.Accepted.wait(conn)),
+     do: ProjectWeb.Accepted.respond(conn, result, &render_taken/2)
 
 # хорошо — команда требует явную версию
 with {:ok, version} <- Params.explicit_version(params),
-     {:ok, result} <- Agg.Client.Usecases.take(id, version, context, wait: MyAppWeb.Accepted.wait(conn)),
-     do: MyAppWeb.Accepted.respond(conn, result, &render_taken/2)
+     {:ok, result} <- Agg.Client.Usecases.take(id, version, context, wait: ProjectWeb.Accepted.wait(conn)),
+     do: ProjectWeb.Accepted.respond(conn, result, &render_taken/2)
 
 # хорошо — чтение по версии: нет заголовка → 400, `*` → :current
 with {:ok, version} <- Params.expected_version(params),
@@ -241,7 +243,7 @@ with {:ok, version} <- Params.optional_version(params),
 результату. Проекцию экшен не видит: её нет в `exports` контекста.
 
 Создание и upsert отвечают так же, как команда. Удаление ждёт проекцию так же, но MUST отвечать
-не представлением, а `{id, version}` записи — одной схемой `MyAppWeb.Schemas.Written` на 200 и на
+не представлением, а `{id, version}` записи — одной схемой `ProjectWeb.Schemas.Written` на 200 и на
 202: 200 значит, что read-модель удаление уже видит, 202 — что ещё нет. Почему не представление —
 ADR-0055 (`deps/core/docs/adr/0055-create-and-upsert-respond-view.md`).
 
@@ -276,21 +278,21 @@ ADR-0039 (`deps/core/docs/adr/0039-usecase-awaits-projection-by-wait.md`).
   Пакетная команда с пустым пакетом отдаёт `{:ok, :unchanged}` — ответ 204 без тела и без
   `Preference-Applied`: записи не было, и ни 200 («`GET` уже видит запись»), ни 202 («ещё не
   видит») не верны (`deps/core/docs/adr/0051-batch-command-unchanged.md`).
-- Операция такой команды MUST объявлять ответ `accepted:` со схемой `MyAppWeb.Schemas.Written`,
+- Операция такой команды MUST объявлять ответ `accepted:` со схемой `ProjectWeb.Schemas.Written`,
   операция удаления — её же и в `ok:`, пакетная команда — ещё и `no_content:` без схемы.
   Параметр-заголовок `Prefer` и заголовок ответа `Preference-Applied` на 200 и 202 операция MUST
-  объявлять общими определениями `MyAppWeb.Schemas.Prefer` («Раскладка»): без них клиент об отказе
+  объявлять общими определениями `ProjectWeb.Schemas.Prefer` («Раскладка»): без них клиент об отказе
   от ожидания не узнает.
 - Тело 200 и 202 — обёртка ответа `Response.success/1` (представление или `{id, version}` в `data`),
   204 — без тела (ADR-0062, `deps/core/docs/adr/0062-response-wrapper.md`).
-- Ответ собирает один хелпер приложения — `MyAppWeb.Accepted` («Раскладка»): `wait/1` разбирает
+- Ответ собирает один хелпер приложения — `ProjectWeb.Accepted` («Раскладка»): `wait/1` разбирает
   `Prefer` через `Core.Web.Prefer` и отдаёт режим `:none | pos_integer()` для `wait:` usecase,
   `respond/3` и `written/2` по результату usecase ставят `Preference-Applied` и отвечают 200 или
   202, `respond/3` на `:unchanged` — 204. Свой разбор `Prefer` в хелпере или экшене MUST NOT:
   разборы разойдутся.
-- Экшен команды с read-моделью MUST передавать usecase `wait: MyAppWeb.Accepted.wait(conn)`:
+- Экшен команды с read-моделью MUST передавать usecase `wait: ProjectWeb.Accepted.wait(conn)`:
   без опции usecase не ждёт, и команда отвечает 202 при любом `Prefer`.
-- Ответ удаления MUST собирать тот же хелпер — `MyAppWeb.Accepted.written/2` (`conn`, результат
+- Ответ удаления MUST собирать тот же хелпер — `ProjectWeb.Accepted.written/2` (`conn`, результат
   usecase удаления): ветка 202 у хелпера одна, и её тест покрывает и удаление.
 - Ветку `:accepted` проверяет тест usecase, ответ 202 на неё и 204 на `:unchanged` — тест хелпера
   (`19-testing.md`, «Event sourcing»).
@@ -298,18 +300,18 @@ ADR-0039 (`deps/core/docs/adr/0039-usecase-awaits-projection-by-wait.md`).
 ```elixir
 # плохо — экшен не передал `wait:`: usecase не ждёт, ответ 202 при любом `Prefer`
 with {:ok, result} <- Agg.Client.Usecases.take(id, expected, context),
-     do: MyAppWeb.Accepted.respond(conn, result, &render_taken/2)
+     do: ProjectWeb.Accepted.respond(conn, result, &render_taken/2)
 
 # плохо — свой разбор `Prefer` в экшене: разборы разойдутся
 wait = if get_req_header(conn, "prefer") == ["respond-async"], do: :none, else: 5_000
 
 # хорошо — режим из `Prefer`, статус — по результату usecase
-with {:ok, result} <- Agg.Client.Usecases.take(id, expected, context, wait: MyAppWeb.Accepted.wait(conn)),
-     do: MyAppWeb.Accepted.respond(conn, result, &render_taken/2)
+with {:ok, result} <- Agg.Client.Usecases.take(id, expected, context, wait: ProjectWeb.Accepted.wait(conn)),
+     do: ProjectWeb.Accepted.respond(conn, result, &render_taken/2)
 
 # хорошо — удаление: {id, version} и на 200, и на 202
-with {:ok, result} <- Agg.Client.Usecases.delete(id, expected, context, wait: MyAppWeb.Accepted.wait(conn)),
-     do: MyAppWeb.Accepted.written(conn, result)
+with {:ok, result} <- Agg.Client.Usecases.delete(id, expected, context, wait: ProjectWeb.Accepted.wait(conn)),
+     do: ProjectWeb.Accepted.written(conn, result)
 
 # хорошо — ядро хелпера (`alias Core.Web.Prefer`): режим — из `Prefer`, `Preference-Applied` — по
 # итоговому статусу: `Prefer.applied(prefer, max_ms, 200 | 202)`
@@ -399,9 +401,9 @@ error_id =
   with {id, _source} <- Sentry.get_last_event_id_and_source(),
     do: id
 
-# хорошо — MyAppWeb.FallbackController со службой учёта ошибок
+# хорошо — ProjectWeb.FallbackController со службой учёта ошибок
 def call(conn, {:error, reason}) do
-  {status, body, level} = MyAppWeb.ErrorMapper.map(reason)
+  {status, body, level} = ProjectWeb.ErrorMapper.map(reason)
   log(level, reason)
 
   error_id =
@@ -420,7 +422,7 @@ end
 ```
 
 ```elixir
-# хорошо — MyAppWeb.ErrorJSON со службой учёта ошибок
+# хорошо — ProjectWeb.ErrorJSON со службой учёта ошибок
 def render(_template, %{status: 500, reason: reason, stack: stack}),
   do: Core.Web.ErrorMapper.by_status(500, error_id: Core.Web.CriticalError.report(reason, stack))
 
@@ -428,7 +430,7 @@ def render(_template, %{status: status}), do: Core.Web.ErrorMapper.by_status(sta
 ```
 
 ```elixir
-# MyAppWeb.Plugs.CastError — render_error: у CastAndValidate; conn останавливает сам CastAndValidate
+# ProjectWeb.Plugs.CastError — render_error: у CastAndValidate; conn останавливает сам CastAndValidate
 def init(errors), do: errors
 
 def call(conn, errors) do
@@ -515,8 +517,9 @@ identity. `to_wire/2` со словарём остаётся для точечн
 контракт клиента, общий для всех приложений, и ручная копия расходится с ним молча.
 
 Схема события — тот же модуль с `use Core.Web.Event`: с `open_api_spex` он и есть схема события, а
-страница событий описывается `Response.Schema.page(MyAppWeb.Schemas.Event)`. Ручная схема события и
-ручная схема страницы событий MUST NOT: схема и дамп заданы одним объявлением, копия расходится с
+страница событий описывается `Response.Schema.page(ProjectWeb.Schemas.Event)`. Ручная схема события
+и ручная схема страницы событий MUST NOT: схема и дамп заданы одним объявлением, копия расходится
+с
 дампом молча. Схема ссылки на учётную запись — `user_ref: [schema:]` того же `use`.
 
 Точечная правка результата `to_wire/2` MAY — например, скрыть нагрузку отдельного события. Подмену
@@ -537,17 +540,17 @@ fields = event |> OutCodec.dump() |> Core.Es.Event.Codec.to_fields()
 %{id: fields.id, aggregateId: fields.aggregate_id, payload: Keys.camelize(fields.payload)}
 
 # плохо — своя схема события
-defmodule MyAppWeb.Schemas.Event do
+defmodule ProjectWeb.Schemas.Event do
   OpenApiSpex.schema(%{title: "Event", type: :object, properties: %{id: %Schema{type: :string}, ...}})
 end
 
 # хорошо — один модуль на приложение: дамп и схема
-defmodule MyAppWeb.Schemas.Event do
+defmodule ProjectWeb.Schemas.Event do
   use Core.Web.Event,
-    codec: MyApp.Codec.External,
+    codec: Project.Codec.External,
     user_ref: [
-      dump: &MyAppWeb.Presenters.User.ref/2,
-      schema: MyAppWeb.Schemas.UserRef
+      dump: &ProjectWeb.Presenters.User.ref/2,
+      schema: ProjectWeb.Schemas.UserRef
     ]
 end
 
@@ -555,7 +558,7 @@ with {:ok, wire} <- Event.to_wire_page(page, context),
      do: json(conn, Response.success(Response.page_data(wire, & &1)))
 
 # в operation/2
-responses: [ok: {"События", "application/json", Response.Schema.page(MyAppWeb.Schemas.Event)}]
+responses: [ok: {"События", "application/json", Response.Schema.page(ProjectWeb.Schemas.Event)}]
 
 # точечная правка — приватный хелпер экшена, а не презентер
 json(conn, Response.success(Response.page_data(page, &event_to_wire(&1, refs))))
@@ -573,8 +576,9 @@ defp event_to_wire(event, refs), do: Event.to_wire(event, refs)
 Название и сведения события MUST уходить на wire тем же модулем события страницы событий — с
 `use Core.Web.Event, labels: true` (`deps/core/docs/rules/11-domain.md`, «Wire сведений»): его
 `to_wire/2` отдаёт `title` и `details` рядом с полями события, а его схема с `open_api_spex` —
-схему сведений вложенным модулем `MyAppWeb.Schemas.Event.Detail`. Свой обход сведений в презентере и
-ручная схема сведений MUST NOT: вид строкой, число строкой и форма ссылки — контракт клиента, общий
+схему сведений вложенным модулем `ProjectWeb.Schemas.Event.Detail`. Свой обход сведений в
+презентере и ручная схема сведений MUST NOT: вид строкой, число строкой и форма ссылки — контракт
+клиента, общий
 для всех приложений, и ручная копия расходится с ним молча.
 
 ```elixir
@@ -582,12 +586,12 @@ defp event_to_wire(event, refs), do: Event.to_wire(event, refs)
 %{title: title, details: Enum.map(details, &dump_detail(&1, refs))}
 
 # хорошо — сведения включены в событие страницы событий
-defmodule MyAppWeb.Schemas.Event do
+defmodule ProjectWeb.Schemas.Event do
   use Core.Web.Event,
-    codec: MyApp.Codec.External,
+    codec: Project.Codec.External,
     user_ref: [
-      dump: &MyAppWeb.Presenters.User.ref/2,
-      schema: MyAppWeb.Schemas.UserRef
+      dump: &ProjectWeb.Presenters.User.ref/2,
+      schema: ProjectWeb.Schemas.UserRef
     ],
     labels: true
 end
@@ -599,7 +603,7 @@ Liveness и readiness отдаёт `Core.Web.HealthPlug` в эндпоинте �
 проверок, `/ready` — `SELECT 1` по каждому репозиторию с таймаутом, `200` либо `503`
 (`deps/core/docs/rules/10-architecture.md`, «Граница HTTP»).
 
-- Плаг MUST стоять в `MyAppWeb.Endpoint` до `Plug.Telemetry` и `Plug.Parsers`: проба раз в
+- Плаг MUST стоять в `ProjectWeb.Endpoint` до `Plug.Telemetry` и `Plug.Parsers`: проба раз в
   несколько секунд не идёт в request-лог и не проходит пайплайны роутера с аутентификацией.
 - `repos:` эндпоинт MUST NOT передавать: репозитории плаг берёт из `:ecto_repos` приложения сам.
   Список в эндпоинте — ссылка web на `DAO` (`20-agreements.md`, «Алиасы приложения») и копия
@@ -616,7 +620,7 @@ Liveness и readiness отдаёт `Core.Web.HealthPlug` в эндпоинте �
 # плохо — проверка в роутере: за аутентификацией и Plug.Telemetry, запрос без таймаута
 get "/health", HealthController, :show
 
-# хорошо — lib/my_app_web/endpoint.ex
+# хорошо — lib/project_web/endpoint.ex
 plug Core.Web.HealthPlug
 plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 ```

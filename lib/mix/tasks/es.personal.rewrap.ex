@@ -16,7 +16,7 @@ defmodule Mix.Tasks.Es.Personal.Rewrap do
   Задача загружает конфигурацию потребителя (`app.config`), поэтому запускается из его корня, но
   приложение не стартует: на время команды поднимается только `Core.Config.dao/0`
   (`Ecto.Migrator.with_repo/2`), и команда работает рядом с запущенным сервером. В релизе без
-  Mix — `rewrap/1` и `status/0` из задачи релиза приложения через `bin/my_app eval`.
+  Mix — `rewrap/1` и `status/0` из задачи релиза приложения через `bin/project eval`.
   """
 
   use Mix.Task

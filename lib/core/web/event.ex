@@ -5,12 +5,12 @@ defmodule Core.Web.Event do
   Подключается модулем приложения; свою часть формы — профиль кодека, ссылку на учётную запись и
   подписи — приложение задаёт опциями:
 
-      defmodule MyAppWeb.Schemas.Event do
+      defmodule ProjectWeb.Schemas.Event do
         use Core.Web.Event,
-          codec: MyApp.Codec.External,
+          codec: Project.Codec.External,
           user_ref: [
-            dump: &MyAppWeb.Presenters.User.ref/2,
-            schema: MyAppWeb.Schemas.UserRef
+            dump: &ProjectWeb.Presenters.User.ref/2,
+            schema: ProjectWeb.Schemas.UserRef
           ],
           labels: true
       end
@@ -73,7 +73,7 @@ defmodule Core.Web.Event do
 
   Если у приложения есть `open_api_spex` (проверка — при раскрытии `use`), модуль становится
   OpenAPI-схемой события страницы событий (`schema/0`), и страница описывается
-  `Core.Web.Response.Schema.page(MyAppWeb.Schemas.Event)`. Название схемы — последний сегмент имени
+  `Core.Web.Response.Schema.page(ProjectWeb.Schemas.Event)`. Название схемы — последний сегмент имени
   модуля; объект открытый, все поля обязательны: `type` — строка без перечисления (схема одна на все
   агрегаты), `aggregateVersion` — целое от 1, `payload` — схема без типа, nullable, с формой уничтоженного
   значения в описании, `at` — `date-time`, `by` — строка без `user_ref:` и `schema:` из `user_ref:` с ним.

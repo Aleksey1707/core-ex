@@ -19,69 +19,69 @@
 | Namespace | Path | Назначение |
 |---|---|---|
 | `Core` | зависимость `:core` | shared-фундамент: `Prim`, `Enum`, `Codec`, `View`, `Context`, `Error`, `Es`, `Repo`, `Outbox`, `Mq`, `PubSub`, `Web`, `Helper` |
-| `MyAppApp` | `lib/my_app_app.ex`, `lib/my_app_app/` | композиционный корень — одна граница: список контекстов, дерево процессов, очередь, метрики, настройка трассировки (сэмплер `MyAppApp.Otel.Sampler`), задачи релиза и mix-таски (см. «Корень и сток») |
-| `MyApp.Codec` | `lib/my_app/codec.ex`, `lib/my_app/codec/` | граница кодека: Prim-профили `MyApp.Codec.Prim.{Internal,External}`, entity-фасады `MyApp.Codec.{Internal,External}`, реестр плагинов (см. «Boundary») |
-| `MyApp.Domain.<BC>` | `lib/my_app/domain/<bc>.ex`, `lib/my_app/domain/<bc>/` | bounded context — граница верхнего уровня: оглавление — корень границы, каталоги агрегатов и уровня контекста (см. «Раскладка», «Boundary») |
-| `MyApp.Infra` | `lib/my_app/infra.ex`, `lib/my_app/infra/` | граница-сток без зависимостей на домен: `DAO`, `StreamID`, Ecto-типы схем (`MyApp.Infra.Types.<Type>`) (см. «Корень и сток») |
-| `MyApp.Authz` | `lib/my_app/authz.ex`, `lib/my_app/authz/` | порт проверки доступа: behaviour, макрос декларации, каталог ошибок отказа, заглушка (см. «Проверка доступа») |
-| `MyApp.ContextFactory` | `lib/my_app/context_factory.ex` | фабрика контекста: сборка `%Context{}` единицы работы, включая плаг контекста web (`11-domain.md`, «Context») |
-| `MyAppWeb` | `lib/my_app_web/` | HTTP-поверхности, плаги, презентеры |
-| `MyAppIngest` | `lib/my_app_ingest.ex`, `lib/my_app_ingest/` | граница входа внешней системы (MAY): подписчики её брокера, разбор её формата, DLQ; зовёт usecases контекстов (см. «Boundary») |
-| `MyAppTest` | `test/support/` | обвязка тестов: case-модули `MyAppTest.DataCase`, `MyAppTest.ConnCase`, дублёры (`19-testing.md`); заготовка `test/my_app_test.exs` от `mix new` удаляется — имя занято границей |
+| `ProjectApp` | `lib/project_app.ex`, `lib/project_app/` | композиционный корень — одна граница: список контекстов, дерево процессов, очередь, метрики, настройка трассировки (сэмплер `ProjectApp.Otel.Sampler`), задачи релиза и mix-таски (см. «Корень и сток») |
+| `Project.Codec` | `lib/project/codec.ex`, `lib/project/codec/` | граница кодека: Prim-профили `Project.Codec.Prim.{Internal,External}`, entity-фасады `Project.Codec.{Internal,External}`, реестр плагинов (см. «Boundary») |
+| `Project.Domain.<BC>` | `lib/project/domain/<bc>.ex`, `lib/project/domain/<bc>/` | bounded context — граница верхнего уровня: оглавление — корень границы, каталоги агрегатов и уровня контекста (см. «Раскладка», «Boundary») |
+| `Project.Infra` | `lib/project/infra.ex`, `lib/project/infra/` | граница-сток без зависимостей на домен: `DAO`, `StreamID`, Ecto-типы схем (`Project.Infra.Types.<Type>`) (см. «Корень и сток») |
+| `Project.Authz` | `lib/project/authz.ex`, `lib/project/authz/` | порт проверки доступа: behaviour, макрос декларации, каталог ошибок отказа, заглушка (см. «Проверка доступа») |
+| `Project.ContextFactory` | `lib/project/context_factory.ex` | фабрика контекста: сборка `%Context{}` единицы работы, включая плаг контекста web (`11-domain.md`, «Context») |
+| `ProjectWeb` | `lib/project_web/` | HTTP-поверхности, плаги, презентеры |
+| `ProjectIngest` | `lib/project_ingest.ex`, `lib/project_ingest/` | граница входа внешней системы (MAY): подписчики её брокера, разбор её формата, DLQ; зовёт usecases контекстов (см. «Boundary») |
+| `ProjectTest` | `test/support/` | обвязка тестов: case-модули `ProjectTest.DataCase`, `ProjectTest.ConnCase`, дублёры (`19-testing.md`); заготовка `test/project_test.exs` от `mix new` удаляется — имя занято границей |
 
-Модуль верхнего уровня, не попавший в таблицу, — либо подсистема приложения `MyApp.<Subsystem>`
-со своей границей (см. «Раскладка»): аутентификация `MyApp.Auth`, клиент внешнего сервиса, — либо
+Модуль верхнего уровня, не попавший в таблицу, — либо подсистема приложения `Project.<Subsystem>`
+со своей границей (см. «Раскладка»): аутентификация `Project.Auth`, клиент внешнего сервиса, — либо
 признак того, что слой выбран неверно. Таблица закрыта: новый вид модуля верхнего уровня в неё не
 добавляется.
 
 ### Корень и сток
 
-Корень `MyAppApp` держит то, что собирает приложение целиком и не принадлежит ни одному
+Корень `ProjectApp` держит то, что собирает приложение целиком и не принадлежит ни одному
 контексту. Граница у него одна: дерево процессов, метрики и очередь ссылаются друг на друга, а
 единственная граница, которой видны и контексты, и web, — корень.
 
 | Модуль | Путь | Назначение |
 |---|---|---|
-| `MyAppApp` | `lib/my_app_app.ex` | корень границы: `use Boundary`, список объявлений контекстов `contexts/0` (`17-otp-concurrency.md`, «Объявления контекста») |
-| `MyAppApp.Application` | `lib/my_app_app/application.ex` | проверки конфигурации на старте, дерево процессов, включая процессы Core, и сборка объявлений контекстов |
-| `MyAppApp.PromEx` | `lib/my_app_app/prom_ex.ex`, `lib/my_app_app/prom_ex/` | плагины метрик и MFA-провайдеры списков |
-| `MyAppApp.MetricsServer` | `lib/my_app_app/metrics_server.ex` | сервер метрик вне `Endpoint` (`21-observability.md`) |
-| `MyAppApp.Release` | `lib/my_app_app/release.ex`, `lib/my_app_app/release/` | задачи релиза без Mix: миграции через `bin/my_app eval`; задачи оператора, общие для mix-таски и `bin/` |
+| `ProjectApp` | `lib/project_app.ex` | корень границы: `use Boundary`, список объявлений контекстов `contexts/0` (`17-otp-concurrency.md`, «Объявления контекста») |
+| `ProjectApp.Application` | `lib/project_app/application.ex` | проверки конфигурации на старте, дерево процессов, включая процессы Core, и сборка объявлений контекстов |
+| `ProjectApp.PromEx` | `lib/project_app/prom_ex.ex`, `lib/project_app/prom_ex/` | плагины метрик и MFA-провайдеры списков |
+| `ProjectApp.MetricsServer` | `lib/project_app/metrics_server.ex` | сервер метрик вне `Endpoint` (`21-observability.md`) |
+| `ProjectApp.Release` | `lib/project_app/release.ex`, `lib/project_app/release/` | задачи релиза без Mix: миграции через `bin/project eval`; задачи оператора, общие для mix-таски и `bin/` |
 | `Mix.Tasks.*` | `lib/mix/tasks/` | mix-таски приложения (см. «Boundary» и «Раскладка») |
 
-Сток `MyApp.Infra` держит инфраструктуру, которой домен не нужен: от него зависят контексты,
+Сток `Project.Infra` держит инфраструктуру, которой домен не нужен: от него зависят контексты,
 подсистемы и корень, а сам он не зависит ни от кого.
 
 | Модуль | Путь | Назначение |
 |---|---|---|
-| `MyApp.Infra.DAO` | `lib/my_app/infra/dao.ex` | единственный `Ecto.Repo` |
-| `MyApp.Infra.StreamID` | `lib/my_app/infra/stream_id.ex` | namespace UUIDv5 идентификаторов из ключа (`13-repos.md`) |
+| `Project.Infra.DAO` | `lib/project/infra/dao.ex` | единственный `Ecto.Repo` |
+| `Project.Infra.StreamID` | `lib/project/infra/stream_id.ex` | namespace UUIDv5 идентификаторов из ключа (`13-repos.md`) |
 
 ### Задачи релиза
 
 Mix в релизе нет: миграции и команды оператора над таблицами библиотеки зовутся через
-`bin/my_app eval` из `MyAppApp.Release`. Библиотека даёт задачи готовыми, и `MyAppApp.Release`
+`bin/project eval` из `ProjectApp.Release`. Библиотека даёт задачи готовыми, и `ProjectApp.Release`
 MUST делегировать им, а не собирать свой обход `Ecto.Migrator` или свой `UPDATE`: состав
 репозиториев, статус и захват записи — контракт библиотеки.
 
 | Задача библиотеки | Что делает | Приложение загружает |
 |---|---|---|
-| `Core.Release.migrate(:my_app)` | накатывает невыполненные миграции каждого репозитория из `:ecto_repos` | сама |
-| `Core.Release.rollback(:my_app, repo, version)` | откатывает миграции репозитория до `version` включительно | сама |
-| `Core.Outbox.Release.requeue(:all \| ids)` | возвращает `:failed` записи outbox в очередь (`14-events-outbox.md`, «Runbook: записи в `:failed`») | вызывающий — `Application.load(:my_app)` |
-| `Core.Outbox.Release.republish_since(:my_app, since)` | переопубликует события окна из хранилища событий в outbox (`14-events-outbox.md`, «Runbook: восстановление базы») | сама |
-| `Core.Mq.Dlq.Release.requeue(repo, target)` | возвращает записи DLQ в обработку (`14-events-outbox.md`, «DLQ в Postgres») | вызывающий — `Application.load(:my_app)` |
+| `Core.Release.migrate(:project)` | накатывает невыполненные миграции каждого репозитория из `:ecto_repos` | сама |
+| `Core.Release.rollback(:project, repo, version)` | откатывает миграции репозитория до `version` включительно | сама |
+| `Core.Outbox.Release.requeue(:all \| ids)` | возвращает `:failed` записи outbox в очередь (`14-events-outbox.md`, «Runbook: записи в `:failed`») | вызывающий — `Application.load(:project)` |
+| `Core.Outbox.Release.republish_since(:project, since)` | переопубликует события окна из хранилища событий в outbox (`14-events-outbox.md`, «Runbook: восстановление базы») | сама |
+| `Core.Mq.Dlq.Release.requeue(repo, target)` | возвращает записи DLQ в обработку (`14-events-outbox.md`, «DLQ в Postgres») | вызывающий — `Application.load(:project)` |
 
 Задача приложение не стартует: на время команды поднимается только репозиторий, и она работает
 рядом с запущенным сервером. Ответ оператору — число записей или миграций, печатает его сама задача.
 
 ```elixir
-defmodule MyAppApp.Release do
-  @app :my_app
+defmodule ProjectApp.Release do
+  @app :project
 
   def migrate, do: Core.Release.migrate(@app)
 
-  def rollback(version), do: Core.Release.rollback(@app, MyApp.Infra.DAO, version)
+  def rollback(version), do: Core.Release.rollback(@app, Project.Infra.DAO, version)
 
   def outbox_requeue(target) do
     Application.load(@app)
@@ -93,21 +93,21 @@ end
 ```
 
 ```bash
-bin/my_app eval 'MyAppApp.Release.migrate()'
-bin/my_app eval 'MyAppApp.Release.rollback(20260902110000)'
-bin/my_app eval 'MyAppApp.Release.outbox_requeue(:all)'
-bin/my_app eval 'MyAppApp.Release.outbox_republish_since(~U[2026-10-19 09:00:00Z])'
+bin/project eval 'ProjectApp.Release.migrate()'
+bin/project eval 'ProjectApp.Release.rollback(20260902110000)'
+bin/project eval 'ProjectApp.Release.outbox_requeue(:all)'
+bin/project eval 'ProjectApp.Release.outbox_republish_since(~U[2026-10-19 09:00:00Z])'
 ```
 
 ## Раскладка
 
 Путь файла от `lib/` MUST совпадать с именем модуля в snake_case:
-`MyApp.Domain.<BC>.<Aggregate>.Repo` лежит в `lib/my_app/domain/<bc>/<aggregate>/repo.ex`. Имя
+`Project.Domain.<BC>.<Aggregate>.Repo` лежит в `lib/project/domain/<bc>/<aggregate>/repo.ex`. Имя
 модуля — ключ поиска: файл находится по нему без обхода дерева, а модуль не по пути не найдёт ни
 читатель, ни агент.
 
 - Сверяется `Macro.underscore` имени модуля, а не обратное преобразование пути: аббревиатура
-  `MyApp.HTTPClient` лежит в `lib/my_app/http_client.ex`.
+  `Project.HTTPClient` лежит в `lib/project/http_client.ex`.
 - Верхнеуровневый модуль в файле MUST быть один. Вложенный `defmodule` следует за родителем и
   своего файла не требует — кроме события и команды: вложенные в семейство
   `<Aggregate>.Event` / `<Aggregate>.Cmd`, они MUST лежать каждое в своём файле (`13-repos.md`,
@@ -120,15 +120,15 @@ bin/my_app eval 'MyAppApp.Release.outbox_republish_since(~U[2026-10-19 09:00:00Z
 
 ### Состав контекста
 
-Bounded context `MyApp.Domain.<BC>` MUST раскладываться вертикалью по агрегату: всё об агрегате —
+Bounded context `Project.Domain.<BC>` MUST раскладываться вертикалью по агрегату: всё об агрегате —
 в его каталоге `<bc>/<aggregate>/`, а то, что не принадлежит одному агрегату, — в каталогах
 уровня контекста по виду содержимого. Общая часть `<BC>.Common` и срезы инициаторов на уровне
 контекста — MUST NOT: они разносят агрегат, его чтение и его usecases по разным деревьям, и правка
 одного понятия идёт через все.
 
 ```text
-lib/my_app/domain/<bc>.ex                  # оглавление — корень границы контекста
-lib/my_app/domain/<bc>/
+lib/project/domain/<bc>.ex                  # оглавление — корень границы контекста
+lib/project/domain/<bc>/
   <aggregate>.ex                           # агрегат
   <aggregate>/
     cmd.ex, cmd/<name>.ex                  # команды
@@ -171,27 +171,27 @@ lib/my_app/domain/<bc>/
 - Usecases актора, которые зовут не из web, а из воркеров, подписчиков и mix-тасок, MUST получать
   актора от `ContextFactory` (`11-domain.md`), а не собирать контекст на месте. Исключение —
   граница аксессора текущего пользователя (`11-domain.md`, «Context»).
-- Значение без агрегата-владельца MUST лежать в `values/` — `MyApp.Domain.<BC>.Values.<Value>`,
+- Значение без агрегата-владельца MUST лежать в `values/` — `Project.Domain.<BC>.Values.<Value>`,
   ошибки нескольких агрегатов — в `<BC>.Errors`, read-модель не по агрегату — каталогом по
   назначению рядом с агрегатами, реакция, которая зовёт usecases нескольких агрегатов, — в
   `reactions/`. Реакция и воркер одного агрегата лежат в его каталоге (`17-otp-concurrency.md`,
   «Место компонента», «Фоновые задания»).
 - Модель, общая нескольким агрегатам контекста и не сводимая к одному значению (правила и
   шаблоны расчёта с их реестром, кодеками и ошибками), MUST лежать каталогом по понятию
-  `<bc>/<concept>/` — `MyApp.Domain.<BC>.<Concept>.*`: в `values/` она не помещается, а под одним
+  `<bc>/<concept>/` — `Project.Domain.<BC>.<Concept>.*`: в `values/` она не помещается, а под одним
   из агрегатов читалась бы его частью. Usecases, проекции и репозитория в нём нет — появились, и
   это агрегат или read-модель по назначению. Имя понятия MUST NOT занимать имя модуля, который
   нужен рядом: `Process` затеняет модуль Elixir и читается как процесс агрегата
   `<Aggregate>.Process` (`deps/core/docs/rules/20-agreements.md`, «Алиасы модулей»; ADR-0049).
 - Часть приложения без агрегатов (хранилище файлов, интеграция с внешним сервисом) MUST быть
-  подсистемой `MyApp.<Subsystem>` вне `Domain` — своей границей (см. «Boundary»), а не
+  подсистемой `Project.<Subsystem>` вне `Domain` — своей границей (см. «Boundary»), а не
   контекстом: контекст без агрегатов — граница без модели. Агрегат в подсистеме MUST NOT: появился
   агрегат — это bounded context. Порт подсистемой не является: контекстов он не видит, а работу
   делает его реализация (см. «Проверка доступа»).
 - Техническое состояние без версии и событий (сессии, журнал прогонов, слот взаимоисключения) —
   не агрегат: оно лежит в подсистеме, его хранилище, кеш и чистка — один компонент
   (`17-otp-concurrency.md`, «Место компонента»), репозиторий —
-  `MyApp.<Subsystem>.<Name>.Repo{,.Pg}` с резолвом через `Core.Config.repo!/1`.
+  `Project.<Subsystem>.<Name>.Repo{,.Pg}` с резолвом через `Core.Config.repo!/1`.
 - Тип, который вводит модель контекста и который его агрегат хранит в состоянии (пространство
   имён у разрешений), MUST лежать в каталоге этого агрегата, а общий нескольким агрегатам — в
   `values/`: это часть модели, и вынос в подсистему разрезал бы её ссылками в обе стороны. Билдер,
@@ -226,7 +226,8 @@ lib/my_app/domain/<bc>/
 
 ### Модуль-оглавление
 
-У каждого контекста MUST быть модуль-оглавление `MyApp.Domain.<BC>` в `lib/my_app/domain/<bc>.ex` —
+У каждого контекста MUST быть модуль-оглавление `Project.Domain.<BC>` в
+`lib/project/domain/<bc>.ex` —
 корень его границы: `use Boundary` с `deps` и `exports` (см. «Boundary») и объявления контекста,
 которые читают на компиляции, — плагины кодека (`11-domain.md`, «Фасады и реестр плагинов») и
 ключи пространств разрешений (см. «Проверка доступа»). Проекции, процессы агрегатов и детей для
@@ -239,7 +240,7 @@ lib/my_app/domain/<bc>/
 компоненты, ссылки на другие контексты.
 
 ```elixir
-defmodule MyApp.Domain.Orders do
+defmodule Project.Domain.Orders do
   @moduledoc """
   Заказы: оформление, оплата и отгрузка заказа клиента.
 
@@ -248,11 +249,11 @@ defmodule MyApp.Domain.Orders do
     неоплаченных по таймеру.
   - Read-модели: карточка заказа — в каталоге `Order`, очередь отгрузки `Backlog` — по назначению.
   - Компоненты: реакция на оплату счёта `Order.Payments`. Фоновые задачи: отмена `Order.Expiry`.
-  - Другие контексты: цены и счета — `MyApp.Domain.Billing`, через его `exports`.
+  - Другие контексты: цены и счета — `Project.Domain.Billing`, через его `exports`.
   """
 
   use Boundary,
-    deps: [MyApp.Authz, MyApp.Codec, MyApp.ContextFactory, MyApp.Infra, MyApp.Domain.Billing],
+    deps: [Project.Authz, Project.Codec, Project.ContextFactory, Project.Infra, Project.Domain.Billing],
     exports: [
       Order.Client.Usecases,
       Order.Admin.Usecases,
@@ -265,14 +266,14 @@ defmodule MyApp.Domain.Orders do
       Supervision
     ]
 
-  alias MyApp.Domain.Orders.Order
+  alias Project.Domain.Orders.Order
 
-  @doc "Плагины кодека контекста; склеивает их `MyApp.Codec.plugins/0`."
+  @doc "Плагины кодека контекста; склеивает их `Project.Codec.plugins/0`."
   @spec codec_plugins() :: [module()]
 
   def codec_plugins, do: [Order.Event.Codec, Order.View.Codec]
 
-  @doc "Пространства разрешений: описание и операции; склеивает их `MyAppApp.authz_namespaces/0`."
+  @doc "Пространства разрешений: описание и операции; склеивает их `ProjectApp.authz_namespaces/0`."
   @spec authz_namespaces() :: [{atom(), {String.t(), [atom()]}}]
 
   def authz_namespaces, do: [orders: {"Заказы и корзины клиентов", ~w(read create update)a}]
@@ -280,7 +281,7 @@ end
 ```
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` — правило `bc-index`: каталог
-`lib/my_app/domain/<bc>/` без модуля `MyApp.Domain.<BC>` или оглавление без `use Boundary`; опции
+`lib/project/domain/<bc>/` без модуля `Project.Domain.<BC>` или оглавление без `use Boundary`; опции
 границы и содержание `@moduledoc` не проверяются.
 
 ### Направления зависимостей
@@ -295,31 +296,32 @@ end
   переживает свою причину (`deps/core/docs/adr/0037-vertical-layout-context-boundary.md`).
 - Внутри контекста направлений нет: каталоги агрегатов, акторов и уровня контекста — одна
   граница. Место операции над несколькими агрегатами — «Usecases».
-- Контекст MAY звать подсистему `MyApp.<Subsystem>`, объявив её в `deps`: связь остаётся
+- Контекст MAY звать подсистему `Project.<Subsystem>`, объявив её в `deps`: связь остаётся
   односторонней.
-- Проверку доступа контекст MUST звать через порт `MyApp.Authz`, а не через контекст, который её
+- Проверку доступа контекст MUST звать через порт `Project.Authz`, а не через контекст, который её
   реализует: в `deps` — порт, а не контекст прав (см. «Проверка доступа»).
-- Сборка приложения и точки входа — закрытый состав границ: корень `MyAppApp` (дерево процессов,
-  метрики, mix-таски, задачи релиза), `MyApp.Codec` (реестр плагинов), `MyAppWeb` и граница входа
-  внешней системы `MyAppIngest` (MAY, см. «Boundary»). Точки входа — `MyAppWeb`, `MyAppIngest` и
+- Сборка приложения и точки входа — закрытый состав границ: корень `ProjectApp` (дерево процессов,
+  метрики, mix-таски, задачи релиза), `Project.Codec` (реестр плагинов), `ProjectWeb` и граница
+  входа внешней системы `ProjectIngest` (MAY, см. «Boundary»). Точки входа — `ProjectWeb`,
+  `ProjectIngest` и
   корень — зовут модули usecases контекстов, а на `Query` MUST NOT ссылаться: в нём нет проверки
   доступа («Usecases»); прочая граница вне контекстов видит контекст, как подсистема.
 - Задача оператора, общая для mix-таски и `bin/` (стартовая инициализация, наполнение стенда),
-  MUST лежать в `MyAppApp.Release.<Name>`, а не модулем верхнего уровня: модуль вне корня —
+  MUST лежать в `ProjectApp.Release.<Name>`, а не модулем верхнего уровня: модуль вне корня —
   подсистема, а не точка входа.
 
 ```elixir
 # плохо — чужой контекст читает репозиторий контекста мимо его exports
-defmodule MyApp.Domain.Orders.Order.Client.Usecases do
-  alias MyApp.Domain.Billing.Invoice.ReadRepo
+defmodule Project.Domain.Orders.Order.Client.Usecases do
+  alias Project.Domain.Billing.Invoice.ReadRepo
   require Core.Config
   @read_repo Core.Config.repo!(ReadRepo)
   def checkout(id, context), do: @read_repo.get(id, context)
 end
 
 # хорошо — через экспортированный модуль usecases
-defmodule MyApp.Domain.Orders.Order.Client.Usecases do
-  def checkout(id, context), do: MyApp.Domain.Billing.Invoice.Usecases.get(id, context)
+defmodule Project.Domain.Orders.Order.Client.Usecases do
+  def checkout(id, context), do: Project.Domain.Billing.Invoice.Usecases.get(id, context)
 end
 ```
 
@@ -333,13 +335,13 @@ end
 
 ```elixir
 # boundary-lint: allow module-path — DEBT.md, «Файл не по имени модуля»
-defmodule MyApp.Domain.<BC>.<Aggregate>.Repo do
+defmodule Project.Domain.<BC>.<Aggregate>.Repo do
 ```
 
 - Маркер гасит нарушения только своего правила и только в строках своего модуля: нарушение DI
   (`13-repos.md`) в том же модуле ловится по-прежнему. Исключения — `bc-index` и `bc-root`:
   нарушение `bc-index` принадлежит каталогу контекста, и его гасит маркер над любым `defmodule` в
-  оглавлении и в файлах `lib/my_app/domain/<bc>/`; нарушение `bc-root` принадлежит части —
+  оглавлении и в файлах `lib/project/domain/<bc>/`; нарушение `bc-root` принадлежит части —
   `Common` или срезу, — и его гасит маркер над любым её модулем.
 - Маркер без ссылки на раздел `DEBT.md` (`DEBT.md, «<раздел>»`) не гасит ничего; хвостовой
   комментарий строки кода маркером не считается.
@@ -352,8 +354,8 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Repo do
 | `bc-index` | каталог контекста без модуля-оглавления, оглавление без `use Boundary` |
 | `bc-root` | `Common` или срез на уровне контекста — раскладка до вертикали |
 | `projection-layout` | проекция не ровно `<BC>.<ReadModel>.Projection`, отдельный модуль записи `*.Projector` под `ReadRepo` (`13-repos.md`, «Проекции read-модели») |
-| `web-root` | модуль в корне `MyAppWeb` вне таблицы и не поверхность (`15-web-api.md`, «Раскладка») |
-| `entry-query` | точка входа (`MyAppWeb`, `MyAppIngest`, `MyAppApp`, `Mix.Tasks`) ссылается на `MyApp.Domain.**.Query` («Usecases») |
+| `web-root` | модуль в корне `ProjectWeb` вне таблицы и не поверхность (`15-web-api.md`, «Раскладка») |
+| `entry-query` | точка входа (`ProjectWeb`, `ProjectIngest`, `ProjectApp`, `Mix.Tasks`) ссылается на `Project.Domain.**.Query` («Usecases») |
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` (шаг `boundary-check`,
 `20-agreements.md`) — правила таблицы, только `lib/`.
@@ -363,7 +365,8 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Repo do
 Всё, что библиотека требует от приложения, лежит под её собственным ключом `config :core`. Ключи,
 их обязательность и дефолты — `deps/core/docs/rules/10-architecture.md`, «Контракт конфигурации».
 
-- `MyApp.Infra.DAO` MUST объявляться через `use Core.DAO`, а не `use Ecto.Repo`: иначе after-commit
+- `Project.Infra.DAO` MUST объявляться через `use Core.DAO`, а не `use Ecto.Repo`: иначе
+  after-commit
   хуки (wake поллера outbox, эталон `Repo.Sc`) молча не выполняются, и ошибка проявится
   отложенной доставкой и перезаписью дочерних строк, а не падением.
 - Состав реестра плагинов фасада, включая `Core.Outbox.Codec`, — `11-domain.md`, «Фасады и
@@ -378,7 +381,7 @@ defmodule MyApp.Domain.<BC>.<Aggregate>.Repo do
   `optional: true`, и без записи в `deps` адаптеров `Core.Mq.*` просто нет. После добавления или
   удаления клиента — `mix deps.compile core --force`, иначе адаптер останется в том состоянии, в
   каком его собрали.
-- Ключи под `:my_app` — только подмена конвенции `<Behaviour>.Pg` (`13-repos.md`), выбор
+- Ключи под `:project` — только подмена конвенции `<Behaviour>.Pg` (`13-repos.md`), выбор
   реализации порта (см. «Проверка доступа») и настройки подсистем самого приложения.
 
 Старт MUST проверять конфигурацию до подъёма дерева — неверная конфигурация роняет старт, а не
@@ -402,9 +405,9 @@ Core.Security.Secret.ensure_configured!()
 
 | Файл | Что в нём |
 |---|---|
-| `config.exs` | `compile_env` и DI-подмены: `config :core` (`otp_app`, `telemetry_prefix`), подмена `<Behaviour>.Pg` (`13-repos.md`, «DI»), `.Cached` и TTL кеша (`16-caching.md`, «Конфигурация»), реализация и реестр порта `MyApp.Authz` (см. «Проверка доступа»), автостарт `oban_met` (`21-observability.md`, «Oban Web») |
+| `config.exs` | `compile_env` и DI-подмены: `config :core` (`otp_app`, `telemetry_prefix`), подмена `<Behaviour>.Pg` (`13-repos.md`, «DI»), `.Cached` и TTL кеша (`16-caching.md`, «Конфигурация»), реализация и реестр порта `Project.Authz` (см. «Проверка доступа»), автостарт `oban_met` (`21-observability.md`, «Oban Web») |
 | `runtime.exs` | env и тумблеры: `OUTBOX_*` (`14-events-outbox.md`, «Конфигурация»), тумблеры поддеревьев и опции процессов, `ES_PROJECTIONS_*` (`17-otp-concurrency.md`), тумблер инвалидатора кеша (`16-caching.md`) |
-| `test.exs` | тестовый overlay: очередь выключена (`14-events-outbox.md`), кеш на `.Pg` (`16-caching.md`), тестовый plug HTTP-клиентов (`19-testing.md`, «Внешние зависимости»), мок порта `MyApp.Authz` (`19-testing.md`, «Проверка доступа»), служебные эндпоинты и PromEx выключены (`21-observability.md`, «Служебный эндпоинт», «Сервер метрик») |
+| `test.exs` | тестовый overlay: очередь выключена (`14-events-outbox.md`), кеш на `.Pg` (`16-caching.md`), тестовый plug HTTP-клиентов (`19-testing.md`, «Внешние зависимости»), мок порта `Project.Authz` (`19-testing.md`, «Проверка доступа»), служебные эндпоинты и PromEx выключены (`21-observability.md`, «Служебный эндпоинт», «Сервер метрик») |
 | `dev.exs`, `prod.exs` | настройки окружения без секретов и env: уровень логов, `debug_errors`, `force_ssl` |
 
 Секреты площадок и чтение env в `dev.exs` / `prod.exs` MUST NOT, их место — `runtime.exs`:
@@ -415,11 +418,11 @@ Core.Security.Secret.ensure_configured!()
 
 ```elixir
 # плохо — config/prod.exs: значение машины сборки, секрет в артефакте
-config :my_app, MyApp.Infra.DAO, password: System.fetch_env!("DB_PASSWORD")
+config :project, Project.Infra.DAO, password: System.fetch_env!("DB_PASSWORD")
 
 # хорошо — config/runtime.exs
 if config_env() == :prod do
-  config :my_app, MyApp.Infra.DAO, password: System.fetch_env!("DB_PASSWORD")
+  config :project, Project.Infra.DAO, password: System.fetch_env!("DB_PASSWORD")
 end
 ```
 
@@ -430,18 +433,18 @@ end
 
 | Boundary | `deps:` | Что внутри |
 |---|---|---|
-| `MyApp.Domain.<BC>` | контексты, от которых зависит, `MyApp.Codec`, `MyApp.Infra`, `MyApp.Authz`, подсистемы | bounded context: корень — оглавление, состав `exports` — ниже |
-| `MyApp.Codec` | — (`check: [out: false]`) | Prim-профили, entity-фасады, реестр плагинов |
-| `MyApp.Infra` | `[]` | сток без зависимостей на домен: `DAO`, `StreamID` |
-| `MyApp.Authz` | `[]`; `exports: [Errors]` | порт проверки доступа: behaviour, макрос декларации, каталог ошибок отказа, заглушка |
-| `MyApp.ContextFactory` | владельцы ключей контекста: граница аксессора текущего пользователя — контекст учётной записи или `MyApp.Auth` | фабрика контекста: сборка `%Context{}` единицы работы |
-| `MyApp.<Subsystem>` | контексты, которые она читает, `MyApp.Infra` | подсистема приложения |
-| `MyAppWeb` | контексты, `MyApp.Codec`, `MyApp.ContextFactory`; `check: [aliases: true]` | web-слой |
-| `MyAppIngest` | контексты, подсистемы, `MyApp.ContextFactory`; `check: [aliases: true]` | граница входа внешней системы: подписчики её брокера, разбор её формата, DLQ |
-| `MyAppApp` | контексты, подсистемы, `MyApp.Infra`, `MyApp.Authz`, `MyAppWeb`, `MyAppIngest` | композиционный корень: `Application`, список контекстов, `PromEx`, `MetricsServer`, `Release`, mix-таски |
-| `MyAppTest` | — (`check: [in: false, out: false]`) | обвязка тестов `test/support/` |
+| `Project.Domain.<BC>` | контексты, от которых зависит, `Project.Codec`, `Project.Infra`, `Project.Authz`, подсистемы | bounded context: корень — оглавление, состав `exports` — ниже |
+| `Project.Codec` | — (`check: [out: false]`) | Prim-профили, entity-фасады, реестр плагинов |
+| `Project.Infra` | `[]` | сток без зависимостей на домен: `DAO`, `StreamID` |
+| `Project.Authz` | `[]`; `exports: [Errors]` | порт проверки доступа: behaviour, макрос декларации, каталог ошибок отказа, заглушка |
+| `Project.ContextFactory` | владельцы ключей контекста: граница аксессора текущего пользователя — контекст учётной записи или `Project.Auth` | фабрика контекста: сборка `%Context{}` единицы работы |
+| `Project.<Subsystem>` | контексты, которые она читает, `Project.Infra` | подсистема приложения |
+| `ProjectWeb` | контексты, `Project.Codec`, `Project.ContextFactory`; `check: [aliases: true]` | web-слой |
+| `ProjectIngest` | контексты, подсистемы, `Project.ContextFactory`; `check: [aliases: true]` | граница входа внешней системы: подписчики её брокера, разбор её формата, DLQ |
+| `ProjectApp` | контексты, подсистемы, `Project.Infra`, `Project.Authz`, `ProjectWeb`, `ProjectIngest` | композиционный корень: `Application`, список контекстов, `PromEx`, `MetricsServer`, `Release`, mix-таски |
+| `ProjectTest` | — (`check: [in: false, out: false]`) | обвязка тестов `test/support/` |
 
-- Bounded context MUST быть границей верхнего уровня, а `MyApp` границей не является
+- Bounded context MUST быть границей верхнего уровня, а `Project` границей не является
   (`deps/core/docs/adr/0037-vertical-layout-context-boundary.md`).
 - `exports` контекста — модули usecases (`<Aggregate>.<Actor>.Usecases`, `<Aggregate>.Usecases`,
   `<ReadModel>.<Actor>.Usecases`, `<Operation>.<Actor>.Usecases`), модули `Query`, которые читают
@@ -454,53 +457,56 @@ end
   telemetry компонентов, на чьи события подписаны плагины PromEx корня (`21-observability.md`,
   «Метрики»); агрегат, репозиторий, схемы, проекция и ReadRepo в него не входят. Семейство событий
   MAY экспортироваться целиком — `{<Aggregate>.Event, []}`: члены, нагрузки и кодек семейства.
-- `MyApp.Codec` MUST нести `check: [out: false]`: фасад знает плагины всех контекстов, контексты
-  зовут фасад, и без него это цикл границ. Контексты объявляют `deps: [MyApp.Codec]`, кодек —
+- `Project.Codec` MUST нести `check: [out: false]`: фасад знает плагины всех контекстов, контексты
+  зовут фасад, и без него это цикл границ. Контексты объявляют `deps: [Project.Codec]`, кодек —
   ни одного.
-- `MyApp.Infra` — сток: от него зависят контексты, подсистемы и корень, а `MyAppWeb` и
-  `MyAppIngest` держать его в `deps` MUST NOT.
-- `MyApp.Authz` — порт: от него зависят контексты и корень, а сам он MUST NOT держать в `deps` ни
+- `Project.Infra` — сток: от него зависят контексты, подсистемы и корень, а `ProjectWeb` и
+  `ProjectIngest` держать его в `deps` MUST NOT.
+- `Project.Authz` — порт: от него зависят контексты и корень, а сам он MUST NOT держать в `deps` ни
   одного контекста — реализацию называет конфигурация, а не ссылка (см. «Проверка доступа»).
   Экспорт порта — каталог отказа `Errors`: ошибку строит реализация в контексте прав.
-- `MyApp.ContextFactory` — подсистема; запрет границе аксессора зависеть от неё —
+- `Project.ContextFactory` — подсистема; запрет границе аксессора зависеть от неё —
   `11-domain.md`, «Context».
-- `MyAppWeb` и `MyAppIngest` MUST нести `check: [aliases: true]`: без этой опции `boundary` видит
+- `ProjectWeb` и `ProjectIngest` MUST нести `check: [aliases: true]`: без этой опции `boundary`
+  видит
   вызов `DAO.all/1`, но не модуль, переданный значением (`Transact.run(DAO, …)`), и точка входа
   дотягивается до `DAO` мимо сборки.
-- Граница входа `MyAppIngest` MAY — она есть у приложения, которое принимает сообщения внешней
+- Граница входа `ProjectIngest` MAY — она есть у приложения, которое принимает сообщения внешней
   системы: компоненты подписчиков её брокера, разбор её формата и DLQ отклонённого
   (`17-otp-concurrency.md`, «Место компонента»). Её `deps` MUST быть только контексты и
   подсистемы (владелец соединения с брокером, фабрика контекста): чужой формат разбирает сам
   вход, а не профили кодека приложения. Репозиторий деревьев библиотеки (`repo:` у
   `Core.Mq.Dlq.Writer`, `Core.Mq.Dlq.Reader`, `Core.Mq.Kafka.Reader`) приходит опцией компонента
-  из `config/runtime.exs`, как `repo:` у `Oban`: литерал `MyApp.Infra.DAO` во входе — ссылка на
+  из `config/runtime.exs`, как `repo:` у `Oban`: литерал `Project.Infra.DAO` во входе — ссылка на
   сток.
-- Ошибки разбора формата внешней системы MUST лежать в каталоге входа `MyAppIngest.Errors`, а не в
+- Ошибки разбора формата внешней системы MUST лежать в каталоге входа `ProjectIngest.Errors`, а не в
   каталогах агрегатов контекста: неразбираемую запись агрегат не видел, и её исход —
   `{:reject, error}` в DLQ входа. Ошибки контекста вход получает только результатом его usecase
   (`12-errors.md`, «Словарь `ns`»).
 
   ```elixir
   # плохо — вход строит ошибку каталогом агрегата: агрегат эту запись не видел
-  {:reject, MyApp.Domain.Orders.Order.Errors.domain(__MODULE__, :invalid_record, %{offset: offset})}
+  {:reject,
+   Project.Domain.Orders.Order.Errors.domain(__MODULE__, :invalid_record, %{offset: offset})}
 
   # хорошо — каталог входа; ошибку контекста вход получает результатом его usecase
-  {:reject, MyAppIngest.Errors.domain(__MODULE__, :invalid_record, %{offset: offset})}
+  {:reject, ProjectIngest.Errors.domain(__MODULE__, :invalid_record, %{offset: offset})}
   ```
 - `Core.*` в `deps:` MUST NOT перечисляться: `boundary` размечает модули этого приложения, а
   чужое OTP-приложение его проверками не покрыто.
-- Корень `MyAppApp` — единственная граница, которая сводит контексты и web вместе (старт
+- Корень `ProjectApp` — единственная граница, которая сводит контексты и web вместе (старт
   `Endpoint`, PromEx-плагин Phoenix с `endpoint:` / `router:`). Зависеть от корня MUST NOT ни
-  одной границе, контекстам и стоку ссылаться на `MyAppWeb` и `MyAppIngest` — тоже.
-- Mix-таски лежат вне дерева `MyAppApp.*` — им нужен явный `use Boundary, classify_to: MyAppApp`.
-- Обвязка `test/support/` без своей границы по имени MUST лежать в границе `MyAppTest` с
+  одной границе, контекстам и стоку ссылаться на `ProjectWeb` и `ProjectIngest` — тоже.
+- Mix-таски лежат вне дерева `ProjectApp.*` — им нужен явный
+  `use Boundary, classify_to: ProjectApp`.
+- Обвязка `test/support/` без своей границы по имени MUST лежать в границе `ProjectTest` с
   `check: [in: false, out: false]`: `boundary` относит модуль к границе по префиксу имени, и
-  case-модуль под `MyApp` или `MyAppWeb` оказался бы вне границ или в границе web со всеми её
+  case-модуль под `Project` или `ProjectWeb` оказался бы вне границ или в границе web со всеми её
   запретами.
 - Цикл между контекстами и его оформление `dirty_xrefs` — «Направления зависимостей».
 
 Ссылку web на `*Repo` и `DAO` ловит сборка: репозитории не входят в `exports` контекстов,
-`MyApp.Infra` нет в `deps` web, а `check: [aliases: true]` видит и модуль, переданный значением.
+`Project.Infra` нет в `deps` web, а `check: [aliases: true]` видит и модуль, переданный значением.
 Архитектурный тест на это не нужен — он был бы вторым механизмом на одно нарушение.
 `Core.Repo.Sc` — shadow copy контекста, а не репозиторий, и библиотеку `boundary` не проверяет.
 
@@ -509,21 +515,21 @@ end
 
 ## Проверка доступа
 
-Проверка доступа — порт `MyApp.Authz`: behaviour проверки и макрос декларации, граница без `deps`
+Проверка доступа — порт `Project.Authz`: behaviour проверки и макрос декларации, граница без `deps`
 на контексты. Реализует порт контекст, который владеет моделью прав (роли, выданные разрешения), а
 у приложения без такой модели — заглушка порта; реализацию выбирает композиционный корень. Ключи
 пространств разрешений объявляет каждый контекст, корень склеивает их в реестр для реализации
 (`deps/core/docs/adr/0042-authz-port.md`).
 
 - Порт MUST держать behaviour `check/4` (типы учётной записи, ключ пространства, операции,
-  `%Context{}`), макрос декларации и каталог ошибок отказа `MyApp.Authz.Errors`. У приложения без
-  модели прав реализация — заглушка порта `MyApp.Authz.Stub`: контекст без агрегатов MUST NOT
+  `%Context{}`), макрос декларации и каталог ошибок отказа `Project.Authz.Errors`. У приложения без
+  модели прав реализация — заглушка порта `Project.Authz.Stub`: контекст без агрегатов MUST NOT
   («Состав контекста»), а проверка, которой нужна модель, — уже реализация в контексте.
-- Реализация в контексте прав — `MyApp.Domain.<BC>.Authz` в `lib/my_app/domain/<bc>/authz.ex` с
-  `@behaviour MyApp.Authz`: модель она читает своими ReadRepo (`13-repos.md`, «Read-модель»). В
+- Реализация в контексте прав — `Project.Domain.<BC>.Authz` в `lib/project/domain/<bc>/authz.ex` с
+  `@behaviour Project.Authz`: модель она читает своими ReadRepo (`13-repos.md`, «Read-модель»). В
   `exports` реализация не входит — её называет только конфигурация.
 - Декларация MUST стоять на каждом модуле usecases, который проверяет доступ, — модуле актора и
-  модуле общего чтения `<Aggregate>.Usecases` («Usecases»): `use MyApp.Authz` с типом учётной
+  модуле общего чтения `<Aggregate>.Usecases` («Usecases»): `use Project.Authz` с типом учётной
   записи `account:` и ключом пространства `namespace:`, общими для всех его usecases. Декларация
   импортирует макрос `check_user/2`, и usecase называет им операцию первым шагом, до транзакции
   («Usecases»).
@@ -551,20 +557,20 @@ end
   `CompileError` в строке вызова. Порт сверяет операции ещё раз с реестром корня до вызова
   реализации: реестр называет MFA конфигурации, и его расхождение с оглавлениями — `ArgumentError`,
   ошибка программиста (ADR-0054).
-- Реестр MUST склеивать одна функция корня `MyAppApp.authz_namespaces/0` из оглавлений
+- Реестр MUST склеивать одна функция корня `ProjectApp.authz_namespaces/0` из оглавлений
   контекстов; ключ, объявленный двумя контекстами, — `CompileError` склейки. Реализация получает
-  реестр функцией порта `MyApp.Authz.namespaces/0`, которая зовёт MFA корня из конфигурации: от
+  реестр функцией порта `Project.Authz.namespaces/0`, которая зовёт MFA корня из конфигурации: от
   корня не зависит ни одна граница («Boundary»). Каталог ролей (роль — набор пространств и
   операций) — модель контекста прав, а не порта: она лежит в его агрегатах и значениях и берёт
   пространства и операции из `namespaces/0` (ADR-0046).
-- Реализацию и реестр MUST называть ключ `config :my_app, MyApp.Authz` в `config.exs` — `impl:` и
+- Реализацию и реестр MUST называть ключ `config :project, Project.Authz` в `config.exs` — `impl:` и
   `namespaces:`, мок порта — `config/test.exs` (`19-testing.md`, «Проверка доступа»). Порт MUST
   читать ключ в рантайме, а не `compile_env`: литерал реализации в порте — ссылка на контекст
   прав, которую репортит `boundary` (ADR-0042).
-- `MyAppApp.Application.start/2` MUST звать `MyApp.Authz.validate!/0` до подъёма дерева: ключ
+- `ProjectApp.Application.start/2` MUST звать `Project.Authz.validate!/0` до подъёма дерева: ключ
   читается в рантайме, и опечатку в `impl:` иначе нашёл бы первый запрос (`17-otp-concurrency.md`,
   «Дерево процессов»).
-- Отказ MUST быть ошибкой каталога `MyApp.Authz.Errors`, которую `ErrorMapper` понимает без своей
+- Отказ MUST быть ошибкой каталога `Project.Authz.Errors`, которую `ErrorMapper` понимает без своей
   клозы (`12-errors.md`, «Границы»): нет права — `%Error{kind: :domain, code: :access_denied}`,
   403; учётной записи нет или она заблокирована — `%Error{kind: :domain, code: :unauthorized}`,
   401 по `auth_codes:`. Существование пользователя плаг не проверяет (`15-web-api.md`,
@@ -572,14 +578,14 @@ end
 
 ```elixir
 # плохо — контекст зовёт реализацию: Orders зависит от модели прав, тест usecase готовит её данные
-use Boundary, deps: [MyApp.Codec, MyApp.Infra, MyApp.Domain.Rights]
+use Boundary, deps: [Project.Codec, Project.Infra, Project.Domain.Rights]
 
-with :ok <- MyApp.Domain.Rights.Authz.check(:client, :orders, ~w(update)a, context),
+with :ok <- Project.Domain.Rights.Authz.check(:client, :orders, ~w(update)a, context),
   do: ...
 
-# хорошо — lib/my_app/domain/orders/order/client/usecases.ex: тип учётной записи и пространство —
+# хорошо — lib/project/domain/orders/order/client/usecases.ex: тип учётной записи и пространство —
 # у актора, операция — у usecase; ключи :orders и :order_files объявлены в authz_namespaces/0
-use MyApp.Authz,
+use Project.Authz,
   account: :client,
   namespace: :orders,
   namespaces: [:order_files]
@@ -593,30 +599,30 @@ def attach(%Order.ID{} = id, file, %Context{} = context) do
        :ok <- check_user(:order_files, ~w(create)a, context), ...
 end
 
-# хорошо — lib/my_app/domain/orders/order/usecases.ex: общее чтение двух акторов
-use MyApp.Authz,
+# хорошо — lib/project/domain/orders/order/usecases.ex: общее чтение двух акторов
+use Project.Authz,
   account: [:client, :admin],
   namespace: :orders
 ```
 
 ```elixir
-# lib/my_app/authz.ex — ключи и операции сверяет сборка, реализацию берёт конфигурация в рантайме
+# lib/project/authz.ex — ключи и операции сверяет сборка, реализацию берёт конфигурация в рантайме
 @required ~w(account namespace)a
 @optional ~w(namespaces)a
 
 defmacro __using__(opts) do
-  :ok = Opts.validate!(opts, @required, @optional, "MyApp.Authz")
+  :ok = Opts.validate!(opts, @required, @optional, "Project.Authz")
   accounts = opts |> Keyword.fetch!(:account) |> List.wrap()
-  namespace = Opts.atom!(opts, :namespace, "MyApp.Authz")
+  namespace = Opts.atom!(opts, :namespace, "Project.Authz")
   namespaces = [namespace | Keyword.get(opts, :namespaces, [])]
-  # оглавление MyApp.Domain.<BC> — по имени модуля декларации (путь = имя модуля, «Раскладка»)
+  # оглавление Project.Domain.<BC> — по имени модуля декларации (путь = имя модуля, «Раскладка»)
   index = index_of(__CALLER__.module)
 
   quote do
     @authz_namespaces unquote(index).authz_namespaces()
     @authz_declaration {unquote(accounts), unquote(namespace), unquote(namespaces)}
-    MyApp.Authz.declared!(@authz_namespaces, unquote(namespaces), __MODULE__)
-    import MyApp.Authz, only: [check_user: 2, check_user: 3]
+    Project.Authz.declared!(@authz_namespaces, unquote(namespaces), __MODULE__)
+    import Project.Authz, only: [check_user: 2, check_user: 3]
   end
 end
 
@@ -651,20 +657,20 @@ defp check_call(namespace, ops, context, caller) do
       else: ops
   authz_namespaces = Module.get_attribute(caller.module, :authz_namespaces)
   :ok = compiled_ops!(authz_namespaces, namespaces, namespace, ops, caller)
-  quote do: MyApp.Authz.check(unquote(accounts), unquote(namespace), unquote(ops), unquote(context))
+  quote do: Project.Authz.check(unquote(accounts), unquote(namespace), unquote(ops), unquote(context))
 end
 
-defp impl, do: :my_app |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(:impl)
+defp impl, do: :project |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(:impl)
 
 # config/config.exs — реализацию выбирает корень
-config :my_app, MyApp.Authz,
-  impl: MyApp.Domain.Rights.Authz,
-  namespaces: {MyAppApp, :authz_namespaces, []}
+config :project, Project.Authz,
+  impl: Project.Domain.Rights.Authz,
+  namespaces: {ProjectApp, :authz_namespaces, []}
 
-# lib/my_app_app.ex — реестр из оглавлений: ключ → {описание, операции}; дубль ключа — CompileError
-@authz_namespaces MyApp.Authz.registry!(
-                    MyApp.Domain.Billing.authz_namespaces() ++
-                      MyApp.Domain.Orders.authz_namespaces()
+# lib/project_app.ex — реестр из оглавлений: ключ → {описание, операции}; дубль ключа — CompileError
+@authz_namespaces Project.Authz.registry!(
+                    Project.Domain.Billing.authz_namespaces() ++
+                      Project.Domain.Orders.authz_namespaces()
                   )
 
 def authz_namespaces, do: @authz_namespaces
@@ -678,7 +684,7 @@ def authz_namespaces, do: @authz_namespaces
 
 ## Usecases
 
-Модуль usecases MUST называться `MyApp.Domain.<BC>.<Aggregate>.<Actor>.Usecases` и лежать в
+Модуль usecases MUST называться `Project.Domain.<BC>.<Aggregate>.<Actor>.Usecases` и лежать в
 подкаталоге актора `<bc>/<aggregate>/<actor>/usecases.ex`: usecases одного актора над одним
 агрегатом — функции этого модуля. Чтение, общее нескольким акторам, — модуль
 `<Aggregate>.Usecases` в `<bc>/<aggregate>/usecases.ex`: модули акторов его функции не копируют.
@@ -686,7 +692,7 @@ Read-модель по назначению держит свои модули �
 `<ReadModel>.Usecases` в её каталоге.
 
 Операция над равноправными агрегатами SHOULD лежать в каталоге уровня контекста по имени операции —
-`MyApp.Domain.<BC>.<Operation>.<Actor>.Usecases` в `<bc>/<operation>/<actor>/usecases.ex`, а не в
+`Project.Domain.<BC>.<Operation>.<Actor>.Usecases` в `<bc>/<operation>/<actor>/usecases.ex`, а не в
 модуле одного из агрегатов: второй агрегат из имени не виден, и операцию ищут не там, где она
 лежит.
 
@@ -726,7 +732,7 @@ Read-модель по назначению держит свои модули �
   задания»). Нужна атомарная запись двух контекстов — это одна модель, и контексты склеиваются
   (`deps/core/docs/adr/0038-one-context-per-transaction.md`).
 - Задача оператора, которая заводит данные нескольких контекстов (стартовая инициализация
-  `MyAppApp.Release.<Name>`), зовёт usecase каждого контекста его транзакцией, а взаимоисключение
+  `ProjectApp.Release.<Name>`), зовёт usecase каждого контекста его транзакцией, а взаимоисключение
   параллельного старта реплик держит сессионная блокировка `Core.Helper.Lock.with_advisory!/4`
   вокруг всех вызовов — не одна транзакция с `advisory_xact!/3`. Прерванный запуск доводит
   повторный: шаги задачи MUST быть идемпотентны (ADR-0048).
@@ -750,12 +756,12 @@ Read-модель по назначению держит свои модули �
 
 ```elixir
 # плохо — оформление меняет корзину и заказ, а лежит в модуле корзины
-defmodule MyApp.Domain.Orders.Cart.Client.Usecases do
+defmodule Project.Domain.Orders.Cart.Client.Usecases do
   def checkout(cart_id, context), do: ...
 end
 
 # хорошо — операция над равноправными агрегатами — каталог по её имени
-defmodule MyApp.Domain.Orders.Checkout.Client.Usecases do
+defmodule Project.Domain.Orders.Checkout.Client.Usecases do
   def checkout(cart_id, context), do: ...
 end
 ```
@@ -764,14 +770,14 @@ end
 # плохо — транзакция отмены заказа аннулирует и счёт контекста Billing
 Transact.run(DAO, fn ->
   with {:ok, _saved} <- @repo.save(order, context),
-       do: MyApp.Domain.Billing.Invoice.System.Usecases.void(order.invoice_id, by, context)
+       do: Project.Domain.Billing.Invoice.System.Usecases.void(order.invoice_id, by, context)
 end)
 
 # хорошо — счёт аннулирует задача контекста Billing: её ставит его экспортированная функция, и
 # задача появится только при commit заказа
 Transact.run(DAO, fn ->
   with {:ok, _saved} <- @repo.save(order, context),
-       do: MyApp.Domain.Billing.Invoice.Void.enqueue(order.invoice_id, by)
+       do: Project.Domain.Billing.Invoice.Void.enqueue(order.invoice_id, by)
 end)
 ```
 
@@ -928,7 +934,7 @@ flowchart TB
   нет в `exports` контекста, и ждёт usecase.
 - Воркеры, подписчики и mix-таски — такие же вызывающие, как web: оркестрация прогона, но не
   доменные мутации.
-- Usecases оркестрируют domain и репозитории; доступ проверяют здесь, через порт `MyApp.Authz`.
+- Usecases оркестрируют domain и репозитории; доступ проверяют здесь, через порт `Project.Authz`.
 - Domain не пишет в БД и не знает про Ecto.
 - Repo пишет состояние и — при наличии — события с outbox в одной транзакции.
 - Command-путь работает с агрегатом на доменных Prim, query-путь — с `<ReadModel>.View`

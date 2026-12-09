@@ -342,6 +342,30 @@
 
 ### Новое
 
+- **Плейсхолдеры потребительского свода: `Project` и `ProjectApp`.** Активные примеры
+  `docs/rules/**`, `README.md`, `CONTEXT.md` и moduledoc `lib/**` называют приложение `Project`,
+  композиционный корень — `ProjectApp`; `rules_lint` принимает эти корни. `Project` — namespace
+  приложения, границей не является; `ProjectApp` — независимая граница корня, а `Project.Codec`,
+  `Project.Infra`, `Project.Authz` и `Project.Domain.<BC>` остаются отдельными top-level Boundary.
+  Соответствие:
+
+  | Было | Стало |
+  |---|---|
+  | `MyApp` | `Project` |
+  | `:my_app` | `:project` |
+  | `MyAppApp` | `ProjectApp` |
+  | `my_app_app` | `project_app` |
+  | `MyAppWeb` | `ProjectWeb` |
+  | `my_app_web` | `project_web` |
+  | `MyAppIngest` | `ProjectIngest` |
+  | `my_app_ingest` | `project_ingest` |
+  | `MyAppTest` | `ProjectTest` |
+  | `my_app_test` | `project_test` |
+
+  Переименование модулей реального потребителя не требуется: заменены только плейсхолдеры
+  документации и примеров, код приложения и его namespace не меняются. Норма —
+  `docs/rules/00-index.md`, «Плейсхолдеры».
+
 - **Нейтральная доставка свода: `AGENTS.md` и `.agents/skills`.** Единственный вход для
   агента — `AGENTS.md`, канон скиллов — `.agents/skills/**`; `CLAUDE.md` удалён,
   вендор-специфичные файлы инструкций запрещены и ловятся `make rules-check`. Правка
