@@ -19,15 +19,19 @@ config :project_app, Project.Infra.DAO,
 
 config :project_app, Project.Authz, Project.Authz.Stub
 
+# Брокер tagged-прогона (`make reference-stream`/`reference-kafka`). Пусто — дерево
+# приложения не поднимает соединение и клиента, и обычная сборка остаётся без optional-клиентов.
+config :project_app, :broker, nil
+
 config :project_app, Core.Outbox.Supervisor, enabled: false
 config :project_app, Core.Es.Projection.Supervisor, enabled: false, await: :inline
 config :project_app, Project.Domain.Orders.Order.Process, enabled: true
 
-# Живого читателя брокера у reference пока нет (расширение 07/08); дерево реакции демонстрирует
-# тот же список подписчиков, что гоняет `Core.Outbox.Test.drain/2`.
+# Дерево реакции демонстрирует тот же список подписчиков, что гоняет `Core.Outbox.Test.drain/2`;
+# живой брокер у него не поднимается.
 config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: false
 
-# Живой RabbitMQ Stream у источника появится в 10; в check/test вместо него fake-читатель.
+# В check/test источник читает fake-читатель; живой Stream/Kafka — только в tagged-окружениях.
 config :project_app, ProjectIngest.Source.Supervisor,
   enabled: false,
   context_factory: &ProjectApp.ContextFactory.system/0

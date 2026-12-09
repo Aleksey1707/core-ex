@@ -36,6 +36,32 @@ make reference-db       # только Postgres (podman compose); при DOCKER=
    на sandbox, golden-фикстура события и тест проекции; проверка отсутствия optional-клиентов;
 4. `MIX_ENV=check mix run --no-start --no-compile check.exs` — runtime-приёмка на отдельной БД.
 
+## Tagged-прогоны брокеров
+
+Живой RabbitMQ Stream и Kafka проверяются отдельными целями — обычный `make` их не запускает:
+
+```bash
+make reference-stream   # MIX_ENV=stream; RabbitMQ Stream, RABBIT_STREAM_PORT (по умолчанию 5553)
+make reference-kafka    # MIX_ENV=kafka; Kafka, KAFKA_PORT (по умолчанию 9093)
+```
+
+Цель поднимает нужный сервис из `deploy/infra/compose.yml` (при `DOCKER=true` — no-op: инфраструктуру
+поднимает внешний прогон), тянет tagged-зависимость (`rabbitmq_stream`/`brod`), пересоздаёт
+отдельную БД и запускает `check.exs --tag rabbit_stream|kafka`. В tagged-окружении:
+
+- дерево `ProjectApp.Application` поднимает соединение Stream (`Core.Mq.Stream.Connection`) или
+  клиента `:brod` (`:project_reference_kafka`) перед `ProjectIngest.Source.Supervisor`;
+- внешняя запись публикуется публичным адаптером: `Core.Mq.Stream.Writer.put/2` (создаёт stream)
+  или `Core.Mq.Kafka.Writer.put/2`; для Kafka топик `ingest.orders` создаётся одной партицией до
+  старта приложения (автосоздание в compose выключено);
+- живой `Core.Mq.Stream.Reader`/`Core.Mq.Kafka.Reader` источника создаёт заказ, check ждёт событие
+  `order.placed` с пределом, прогоняет проекцию и читает `Order.ReadRepo`;
+- списки `ProjectApp.PromEx.Mq.stream_readers/0`/`kafka_readers/0` непусты и совпадают с деревом
+  источника, читателей другого брокера в сборке нет.
+
+Сценарии используют те же публичные адаптеры и конфигурацию `ProjectIngest`, что приложение;
+Postgres DLQ и cluster — расширения 11 и отдельные прогоны.
+
 ## Базы
 
 Reference использует только свои БД:
@@ -44,8 +70,10 @@ Reference использует только свои БД:
 |---|---|---|
 | `test` | `project_reference_test` | `Ecto.Adapters.SQL.Sandbox` |
 | `check` | `project_reference_check` | обычный |
+| `stream` | `project_reference_stream` | обычный |
+| `kafka` | `project_reference_kafka` | обычный |
 
-`check.exs` сам дропает и создаёт `project_reference_check`; `project_reference_test`
+`check.exs` сам дропает и создаёт БД текущего окружения; `project_reference_test`
 пересоздаётся Make-целью перед `mix test`. `core_test*` reference не трогает.
 
 ## Что проверяет `check.exs`

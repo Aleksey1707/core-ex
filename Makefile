@@ -108,6 +108,35 @@ reference-check: reference-db
 	cd reference && MIX_ENV=test mix test
 	cd reference && MIX_ENV=check mix run --no-start --no-compile check.exs
 
+# Tagged-прогон reference на живом RabbitMQ Stream: отдельная БД project_reference_stream,
+# внешняя запись публикуется `Core.Mq.Stream.Writer`, её читает `Core.Mq.Stream.Reader` источника.
+.PHONY: reference-stream
+reference-stream: reference-db
+	@if [ "$(DOCKER)" = "true" ]; then \
+		echo "reference-stream: DOCKER=true — шаг пропущен"; \
+	else \
+		$(DOCKER) compose -f deploy/infra/compose.yml up -d --wait rabbitmq; \
+	fi
+	cd reference && MIX_ENV=stream mix deps.get --check-locked
+	cd reference && MIX_ENV=stream mix ecto.drop --quiet || true
+	cd reference && MIX_ENV=stream mix ecto.create --quiet
+	cd reference && MIX_ENV=stream mix run --no-start check.exs --tag rabbit_stream
+
+# Tagged-прогон reference на живом Kafka: отдельная БД project_reference_kafka, топик источника
+# создаётся до старта, внешняя запись публикуется `Core.Mq.Kafka.Writer`, её читает
+# `Core.Mq.Kafka.Reader` источника.
+.PHONY: reference-kafka
+reference-kafka: reference-db
+	@if [ "$(DOCKER)" = "true" ]; then \
+		echo "reference-kafka: DOCKER=true — шаг пропущен"; \
+	else \
+		$(DOCKER) compose -f deploy/infra/compose.yml up -d --wait kafka; \
+	fi
+	cd reference && MIX_ENV=kafka mix deps.get --check-locked
+	cd reference && MIX_ENV=kafka mix ecto.drop --quiet || true
+	cd reference && MIX_ENV=kafka mix ecto.create --quiet
+	cd reference && MIX_ENV=kafka mix run --no-start check.exs --tag kafka
+
 # Тесты, которым нужен живой RabbitMQ Stream (по умолчанию исключены тегом).
 .PHONY: test-stream
 test-stream: infra-up

@@ -2,10 +2,12 @@ defmodule ProjectIngest.Source.Supervisor do
   @moduledoc """
   Компонент источника внешней системы: дерево подписчиков топика `ingest.orders`.
 
-  Живого читателя у reference пока нет: в check и тестах `reader:` — fake-читатель
-  `ProjectTest.SourceReader`, в prod-конфиге компонент выключен. Список подписчиков — одна функция
-  `subscribers/0`: её же зовут check и тесты, поэтому проверяется тот обработчик, что работает в
-  проде. DLQ-читатели появятся вместе с Postgres DLQ (11); место объявлено `dlq_readers/0`.
+  Читатель выбирается конфигурацией `reader:`: в check и тестах — fake-читатель
+  `ProjectTest.SourceReader`, в tagged-окружениях (`MIX_ENV=stream`/`kafka`) — живой
+  `Core.Mq.Stream.Reader`/`Core.Mq.Kafka.Reader`; в prod-конфиге компонент выключен. Список
+  подписчиков — одна функция `subscribers/0`: её же зовут check и тесты, поэтому проверяется тот
+  обработчик, что работает в проде. DLQ-читатели появятся вместе с Postgres DLQ (11); место
+  объявлено `dlq_readers/0`.
   """
 
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
@@ -68,7 +70,12 @@ defmodule ProjectIngest.Source.Supervisor do
   defp reader(subscriber) do
     {module, extra} = config(:reader, {@fallback_reader, []})
 
-    required = [name: reader_name(), topic: subscriber[:topic], subscriber_name: @component]
+    required = [
+      name: reader_name(),
+      topic: Core.Mq.Topic.new!(subscriber[:topic]),
+      subscriber_name: Core.Mq.SubscriberName.new!(@component)
+    ]
+
     {module, Keyword.merge(extra, required)}
   end
 

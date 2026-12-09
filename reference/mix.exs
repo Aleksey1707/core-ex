@@ -40,7 +40,11 @@ defmodule ProjectApp.MixProject do
       {:core, path: ".."},
       {:boundary, "~> 0.10", runtime: false},
       {:hackney, "~> 4.9", override: true},
-      {:jason, "~> 1.2"}
+      {:jason, "~> 1.2"},
+      # Только tagged-прогоны: в `:check`/`:test` клиентов нет, и это остаётся проверкой
+      # сборки без optional-зависимостей библиотеки.
+      {:rabbitmq_stream, "~> 0.4.2", only: :stream},
+      {:brod, "~> 4.7", only: :kafka}
     ]
   end
 end

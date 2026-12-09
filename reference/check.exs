@@ -7,10 +7,15 @@
 # Живой брокер не нужен: optional-клиенты не собираются, доставка не поднимается, вход внешней
 # системы читает fake-источник.
 # База — только `project_reference_check`; `core_test*` не трогается.
+#
+# Tagged-прогоны (`make reference-stream`/`reference-kafka`) принимают `--tag rabbit_stream` или
+# `--tag kafka` (синоним `--only`): тот же старт приложения, но внешняя запись публикуется через
+# публичный адаптер брокера, а заказ создаёт живой читатель источника.
 
 defmodule ReferenceCheck do
   @moduledoc false
 
+  alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
   alias Project.Infra.DAO
 
   @tables ~w(
@@ -21,6 +26,8 @@ defmodule ReferenceCheck do
   @additive_fragment "add_inventory_note"
 
   @profiles ~w(app-crud app-es app-integration)
+  @tags ~w(rabbit_stream kafka)
+  @tagged_timeout_ms 30_000
 
   @failover_topic "reference.failover"
   @failover_published_tag :outbox_published
@@ -54,6 +61,13 @@ defmodule ReferenceCheck do
     {:ok, _} = Application.ensure_all_started(:ecto_sql)
     {:ok, _} = Application.ensure_all_started(:postgrex)
 
+    case tag(System.argv()) do
+      nil -> deterministic()
+      tag -> tagged(tag)
+    end
+  end
+
+  defp deterministic do
     phase("optional-клиенты отсутствуют", &check_optional_clients!/0)
     phase("чистая установка и таблицы библиотеки", &check_clean_install!/0)
     phase("ожидающая аддитивная миграция", &check_pending_migration!/0)
@@ -76,6 +90,33 @@ defmodule ReferenceCheck do
     IO.puts("reference-check: ok")
   end
 
+  defp tagged(tag) do
+    phase("optional-клиенты тега #{tag}", fn -> check_tagged_clients!(tag) end)
+    phase("чистая установка и таблицы библиотеки", &check_clean_install!/0)
+    if tag == "kafka", do: create_kafka_topic!()
+    phase("старт OTP-приложения", fn -> start_application!(false) end)
+    phase("согласованность дерева, наблюдения и провайдеров", &check_consistency!/0)
+    phase("внешняя запись через #{tag}", fn -> check_tagged_source!(tag) end)
+    phase("остановка OTP-приложения", &stop_application!/0)
+
+    IO.puts("reference-check: #{tag} — ok")
+  end
+
+  defp tag(argv) do
+    case tag_value(argv) do
+      nil -> nil
+      tag when tag in @tags -> tag
+      other -> raise("неизвестный тег #{inspect(other)}: ожидается #{Enum.join(@tags, " или ")}")
+    end
+  end
+
+  defp tag_value(argv) do
+    Enum.find_value(["--tag", "--only"], fn flag ->
+      index = Enum.find_index(argv, &(&1 == flag))
+      index && Enum.at(argv, index + 1)
+    end)
+  end
+
   # ===== фазы =====
 
   defp check_optional_clients! do
@@ -84,6 +125,59 @@ defmodule ReferenceCheck do
         do: raise("optional-клиент собран: #{inspect(module)}")
     end
   end
+
+  defp check_tagged_clients!("rabbit_stream") do
+    require_loaded!([Core.Mq.Stream.Connection, Core.Mq.Stream.Reader, Core.Mq.Stream.Writer])
+    require_absent!([Core.Mq.Kafka.Writer, Core.Mq.Kafka.Reader])
+  end
+
+  defp check_tagged_clients!("kafka") do
+    require_loaded!([Core.Mq.Kafka.Writer, Core.Mq.Kafka.Reader])
+    require_absent!([Core.Mq.Stream.Connection, Core.Mq.Stream.Reader])
+  end
+
+  defp require_loaded!(modules) do
+    for module <- modules do
+      if not Code.ensure_loaded?(module), do: raise("tagged: адаптер не собран: #{inspect(module)}")
+    end
+  end
+
+  defp require_absent!(modules) do
+    for module <- modules do
+      if Code.ensure_loaded?(module), do: raise("tagged: собран адаптер другого брокера: #{inspect(module)}")
+    end
+  end
+
+  # Топик Kafka создаётся до старта приложения: автосоздание в compose выключено, и читатель
+  # неизвестного топика до его появления только повторял бы подписку.
+  defp create_kafka_topic! do
+    {:ok, _apps} = Application.ensure_all_started(:brod)
+
+    config = %{
+      name: ProjectIngest.Source.Subscriber.topic(),
+      num_partitions: 1,
+      replication_factor: 1,
+      assignments: [],
+      configs: []
+    }
+
+    case apply(:brod, :create_topics, [ProjectApp.Application.kafka_endpoints(), [config], %{timeout: 10_000}]) do
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        if existing_topic?(reason),
+          do: :ok,
+          else: raise("tagged kafka: топик не создан: #{inspect(reason)}")
+    end
+  end
+
+  # Повторный прогон идёт на живом брокере с тем же топиком; :brod отдаёт «уже существует»
+  # кодом ошибки или текстом брокера в зависимости от версии.
+  defp existing_topic?(:topic_already_exists), do: true
+  defp existing_topic?(36), do: true
+  defp existing_topic?(reason) when is_binary(reason), do: String.contains?(reason, "already exists")
+  defp existing_topic?(_reason), do: false
 
   defp check_clean_install! do
     reset_database!()
@@ -137,7 +231,7 @@ defmodule ReferenceCheck do
     :ok = ProjectApp.Release.dlq_requeue(:all)
   end
 
-  defp start_application! do
+  defp start_application!(optional_clients? \\ true) do
     {:ok, _apps} = Application.ensure_all_started(:project_app)
 
     if Process.whereis(ProjectApp.Supervisor) == nil, do: raise("ProjectApp.Supervisor не запущен")
@@ -145,7 +239,7 @@ defmodule ReferenceCheck do
     assert_equal!(Application.get_env(:project_app, Project.Authz), Project.Authz.Stub, "выбрана заглушка Authz")
     :ok = Project.Authz.validate!()
 
-    check_optional_clients!()
+    if optional_clients?, do: check_optional_clients!()
   end
 
   # Порядок детей, тумблеры, список наблюдения, провайдеры PromEx и списки подписчиков — одна
@@ -226,6 +320,7 @@ defmodule ReferenceCheck do
 
     check_prom_ex!()
     check_subscribers!()
+    check_tagged_readers!()
   end
 
   defp check_prom_ex! do
@@ -289,6 +384,59 @@ defmodule ReferenceCheck do
   end
 
   defp topic_subscribers(opts), do: Enum.map(opts[:topics], & &1[:subscriber])
+
+  # Tagged-окружение: читатель источника — адаптер выбранного брокера, списки дерева,
+  # подписчика и провайдера PromEx непусты и совпадают. В обычной сборке проверки нет.
+  defp check_tagged_readers! do
+    case ProjectApp.Application.broker() do
+      nil -> :ok
+      broker -> assert_tagged_readers!(broker)
+    end
+  end
+
+  defp assert_tagged_readers!(broker) do
+    [topic] = ProjectIngest.Source.Supervisor.opts()[:topics]
+    {module, _opts} = topic[:reader]
+
+    assert_equal!(module, reader_module(broker), "читатель источника — адаптер #{broker}")
+
+    readers = readers(ProjectIngest.Source.Supervisor, broker)
+    if readers == [], do: raise("tagged #{broker}: читатели дерева пусты")
+
+    assert_equal!(readers, readers(SubscriberSupervisor, broker), "список дерева подписчиков")
+
+    assert_equal!(
+      readers(ProjectIngest.Source.Supervisor, other_broker(broker)),
+      [],
+      "читателей другого брокера нет"
+    )
+
+    expected = Enum.flat_map(ProjectApp.contexts(), &readers(&1, broker)) ++ readers
+
+    assert_equal!(readers(ProjectApp.PromEx.Mq, broker), expected, "провайдер PromEx совпадает с деревом")
+
+    for %{name: name} <- readers do
+      if GenServer.whereis(name) == nil, do: raise("tagged #{broker}: читатель #{inspect(name)} не зарегистрирован")
+    end
+
+    IO.puts("reference-check: tagged #{broker}: readers=#{length(readers)}")
+  end
+
+  defp reader_module(:rabbit_stream), do: Core.Mq.Stream.Reader
+  defp reader_module(:kafka), do: Core.Mq.Kafka.Reader
+
+  defp reader_fun(:rabbit_stream), do: :stream_readers
+  defp reader_fun(:kafka), do: :kafka_readers
+
+  defp other_broker(:rabbit_stream), do: :kafka
+  defp other_broker(:kafka), do: :rabbit_stream
+
+  # У супервизора подписчиков `stream_readers/0` и `kafka_readers/0` принимают опции дерева,
+  # у источника и провайдера PromEx — без аргументов.
+  defp readers(SubscriberSupervisor, broker),
+    do: apply(SubscriberSupervisor, reader_fun(broker), [ProjectIngest.Source.Supervisor.opts()])
+
+  defp readers(module, broker), do: apply(module, reader_fun(broker), [])
 
   defp stop_application! do
     watch = ProjectApp.Application.watch_list()
@@ -461,6 +609,72 @@ defmodule ReferenceCheck do
     topic = Core.Mq.Topic.new!(ProjectIngest.Source.Subscriber.topic())
     {:ok, message} = Core.Mq.Message.new(topic, %{}, body)
     message
+  end
+
+  # ===== tagged-брокеры =====
+
+  # Внешняя запись публикуется публичным адаптером writer'а, а не внутренним API: сценарий
+  # проходит тот же провод, что приложение. Заказ создаёт живой читатель источника, поэтому
+  # проверяется фактическая цепочка «брокер → подписчик → usecase».
+  defp check_tagged_source!(tag) do
+    alias Project.Domain.Orders.Order
+    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
+
+    context = ProjectApp.ContextFactory.system()
+    id = Order.ID.new()
+
+    :ok = publish_external!(tag, id, "Виджет")
+
+    events = await_order_events!(Order.Event.Codec, id, @tagged_timeout_ms)
+
+    [%Order.Event.Placed{payload: %Order.Event.Placed.Payload{item: item}}] = events
+    assert_equal!(Order.Item.value(item), "Виджет", "внешняя запись стала order.placed")
+
+    if new_outbox_count(Order.Outbox.topic()) < 1, do: raise("tagged: внешняя запись не оставила outbox")
+
+    :ok = Order.Projection.await(Order, id, 5_000)
+    {:ok, %Order.View{item: "Виджет", status: "placed"}} = OrderUsecases.get(id, context)
+
+    IO.puts("reference-check: tagged #{tag}: order=#{Core.Prim.unwrap(id)}")
+  end
+
+  defp publish_external!("rabbit_stream", id, item) do
+    {:ok, writer} =
+      Core.Mq.Stream.Writer.start_link(
+        connection: Core.Mq.Stream.Connection,
+        reference_prefix: "reference-check"
+      )
+
+    try do
+      Core.Mq.Stream.Writer.put(writer, ingest_message(id, item))
+    after
+      GenServer.stop(writer)
+    end
+  end
+
+  # `apply/3` — потому что в `:stream`/`:check` модуля Kafka нет: вызов по имени дал бы
+  # предупреждение компилятора о несуществующем модуле.
+  defp publish_external!("kafka", id, item) do
+    apply(Core.Mq.Kafka.Writer, :put, [ProjectApp.Application.kafka_client(), ingest_message(id, item)])
+  end
+
+  defp await_order_events!(event_codec, id, timeout) do
+    deadline = System.monotonic_time(:millisecond) + timeout
+    do_await_order_events!(event_codec, id, deadline)
+  end
+
+  defp do_await_order_events!(event_codec, id, deadline) do
+    case Core.Es.Store.Test.events!(event_codec, id) do
+      [] ->
+        if System.monotonic_time(:millisecond) >= deadline,
+          do: raise("tagged: живой читатель не создал заказ за #{@tagged_timeout_ms} мс")
+
+        Process.sleep(50)
+        do_await_order_events!(event_codec, id, deadline)
+
+      events ->
+        events
+    end
   end
 
   # ===== failover outbox =====
