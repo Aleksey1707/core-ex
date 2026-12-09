@@ -1,6 +1,6 @@
 defmodule ProjectApp do
   @moduledoc """
-  Композиционный корень runnable reference профиля `app-crud`.
+  Композиционный корень runnable reference профилей `app-crud`, `app-es` и `app-integration`.
 
   Контексты перечисляет `contexts/0`; дерево процессов и метрики собирают
   `ProjectApp.Application`, `ProjectApp.PromEx` и `ProjectApp.Release`.
@@ -11,7 +11,8 @@ defmodule ProjectApp do
       Project.Authz,
       Project.Domain.Inventory,
       Project.Domain.Orders,
-      Project.Infra
+      Project.Infra,
+      ProjectIngest
     ]
 
   @doc "Объявления контекстов приложения в порядке зависимостей."

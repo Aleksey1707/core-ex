@@ -27,6 +27,11 @@ config :project_app, Project.Domain.Orders.Order.Process, enabled: true
 # тот же список подписчиков, что гоняет `Core.Outbox.Test.drain/2`.
 config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: false
 
+# Живой RabbitMQ Stream у источника появится в 10; в check/test вместо него fake-читатель.
+config :project_app, ProjectIngest.Source.Supervisor,
+  enabled: false,
+  context_factory: &ProjectApp.ContextFactory.system/0
+
 config :logger, level: :warning
 
 if config_env() in [:test, :check, :stream, :kafka] do

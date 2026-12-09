@@ -1,10 +1,11 @@
-# Runtime-приёмка reference-приложения профилей `app-crud` и `app-es`.
+# Runtime-приёмка reference-приложения профилей `app-crud`, `app-es` и `app-integration`.
 #
 # Запуск из каталога reference (так зовёт `make reference-check`):
 #
 #     MIX_ENV=check mix run --no-start --no-compile check.exs
 #
-# Живой брокер не нужен: optional-клиенты не собираются, доставка не поднимается.
+# Живой брокер не нужен: optional-клиенты не собираются, доставка не поднимается, вход внешней
+# системы читает fake-источник.
 # База — только `project_reference_check`; `core_test*` не трогается.
 
 defmodule ReferenceCheck do
@@ -36,6 +37,7 @@ defmodule ReferenceCheck do
     phase("старт OTP-приложения", &start_application!/0)
     phase("app-crud", &check_crud_scenario!/0)
     phase("app-es", &check_es_scenario!/0)
+    phase("app-integration", &check_integration_scenario!/0)
     phase("остановка OTP-приложения", &stop_application!/0)
 
     IO.puts("reference-check: ok")
@@ -132,13 +134,23 @@ defmodule ReferenceCheck do
       "проекции выключены"
     )
 
-    watch = ProjectApp.Application.watch_list()
+    if ProjectIngest.Source.Supervisor.children() == [], do: raise("источник внешней системы выключен")
+    if ProjectIngest.Source.Supervisor not in children, do: raise("нет ребёнка источника внешней системы")
 
-    assert_equal!(watch, [%{component: "prom_ex", name: ProjectApp.PromEx}], "watch_list выключенного overlay")
+    watch =
+      [%{component: "prom_ex", name: ProjectApp.PromEx}] ++ ProjectIngest.Source.Supervisor.watch_list()
+
+    assert_equal!(ProjectApp.Application.watch_list(), watch, "watch_list overlay")
 
     for %{name: name} <- watch do
       if GenServer.whereis(name) == nil, do: raise("процесс #{inspect(name)} из watch_list не зарегистрирован")
     end
+
+    assert_equal!(
+      ProjectApp.PromEx.Mq.dlq_readers(),
+      ProjectIngest.Source.Supervisor.dlq_readers(),
+      "провайдер dlq_readers совпадает с деревом"
+    )
 
     plugins = ProjectApp.PromEx.plugins()
 
@@ -151,6 +163,10 @@ defmodule ReferenceCheck do
     :ok = Application.stop(:project_app)
 
     if Process.whereis(ProjectApp.Supervisor) != nil, do: raise("ProjectApp.Supervisor жив после остановки приложения")
+
+    for name <- [ProjectIngest.Source.Supervisor.reader_name(), ProjectIngest.Source.Subscriber] do
+      if Process.whereis(name) != nil, do: raise("процесс источника жив после остановки: #{inspect(name)}")
+    end
   end
 
   defp check_crud_scenario! do
@@ -214,6 +230,82 @@ defmodule ReferenceCheck do
       "reference-check: app-es: order=#{Core.Prim.unwrap(id)} shipment=#{Core.Prim.unwrap(id)} " <>
         "elapsed_ms=#{elapsed}"
     )
+  end
+
+  defp check_integration_scenario! do
+    alias Core.Error
+    alias Core.PubSub.MqSubscriberReliable
+    alias Project.Domain.Orders.Order
+    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
+    alias Project.Domain.Orders.Shipment
+    alias Project.Domain.Orders.Shipment.Client.Usecases, as: ShipmentUsecases
+    alias ProjectIngest.Source.Parser
+    alias ProjectIngest.Source.Subscriber
+    alias ProjectIngest.Source.Supervisor, as: IngestSupervisor
+    alias ProjectTest.SourceReader
+
+    context = ProjectApp.ContextFactory.system()
+    reader = IngestSupervisor.reader_name()
+    id = Order.ID.new()
+
+    :ok = SourceReader.push(reader, ingest_message(id, "Виджет"))
+
+    assert_equal!(
+      :processed,
+      MqSubscriberReliable.run_once(Subscriber.opts()[:name]),
+      "валидная внешняя запись обработана"
+    )
+
+    [%Order.Event.Placed{payload: %Order.Event.Placed.Payload{item: item}}] =
+      Core.Es.Store.Test.events!(Order.Event.Codec, id)
+
+    assert_equal!(Order.Item.value(item), "Виджет", "внешняя запись стала событием order.placed")
+    assert_equal!(new_outbox_count(Order.Outbox.topic()), 1, "внешняя запись оставила одну запись outbox")
+
+    :ok =
+      Core.Outbox.Test.drain(Order.Reaction.Supervisor.subscribers(),
+        context_factory: &ProjectApp.ContextFactory.system/0
+      )
+
+    {:ok, %Shipment.View{order_id: order_id, item: "Виджет"}} = ShipmentUsecases.get_by_order(id, context)
+    assert_equal!(order_id, Core.Prim.unwrap(id), "outbox-цепочка завела отгрузку")
+
+    :ok = Order.Projection.await(Order, id, 5_000)
+    {:ok, %Order.View{item: "Виджет", status: "placed"}} = OrderUsecases.get(id, context)
+
+    invalid = ingest_message(~s({"order_id": "not-a-uuid", "item": "Виджет"}))
+
+    {:reject, %Error{kind: :domain, ns: :ingest, code: :invalid_record} = error} =
+      Parser.from_message(invalid)
+
+    outbox_before = outbox_count()
+    :ok = SourceReader.push(reader, invalid)
+
+    assert_equal!(
+      :error,
+      MqSubscriberReliable.run_once(Subscriber.opts()[:name]),
+      "невалидная запись — повтор без DLQ, а не доменная ошибка агрегата"
+    )
+
+    assert_equal!(outbox_count(), outbox_before, "невалидная запись не оставила outbox")
+
+    # Без DLQ (`dlq_writer` появится в 11) сообщение остаётся в источнике; check снимает его,
+    # чтобы остановка приложения не зависела от повторов.
+    :ok = SourceReader.commit(reader)
+
+    IO.puts(
+      "reference-check: app-integration: order=#{Core.Prim.unwrap(id)} " <>
+        "source=#{Subscriber.topic()} reject=#{error.code}"
+    )
+  end
+
+  defp ingest_message(id, item),
+    do: ingest_message(Jason.encode!(%{"order_id" => Core.Prim.unwrap(id), "item" => item}))
+
+  defp ingest_message(body) when is_binary(body) do
+    topic = Core.Mq.Topic.new!(ProjectIngest.Source.Subscriber.topic())
+    {:ok, message} = Core.Mq.Message.new(topic, %{}, body)
+    message
   end
 
   # ===== база =====
@@ -303,6 +395,18 @@ defmodule ReferenceCheck do
 
   defp shipment_count do
     %{rows: [[count]]} = DAO.query!("SELECT count(*) FROM order_shipments")
+    count
+  end
+
+  defp outbox_count do
+    %{rows: [[count]]} = DAO.query!("SELECT count(*) FROM outbox")
+    count
+  end
+
+  defp new_outbox_count(topic) do
+    %{rows: [[count]]} =
+      DAO.query!("SELECT count(*) FROM outbox WHERE topic = $1 AND status = 'new'", [topic])
+
     count
   end
 

@@ -26,7 +26,8 @@ defmodule ProjectApp.Application do
         {ProjectionSupervisor, projection_opts()}
       ] ++
         Enum.map(processes(), &{&1, process_opts(&1)}) ++
-        Enum.flat_map(contexts(), & &1.children())
+        Enum.flat_map(contexts(), & &1.children()) ++
+        ProjectIngest.Source.Supervisor.children()
 
     Supervisor.start_link(children, strategy: :one_for_one, name: ProjectApp.Supervisor)
   end
@@ -73,7 +74,8 @@ defmodule ProjectApp.Application do
     [%{component: "prom_ex", name: ProjectApp.PromEx}] ++
       OutboxSupervisor.watch_list(outbox_opts()) ++
       ProjectionSupervisor.watch_list(projection_opts()) ++
-      Enum.flat_map(contexts(), & &1.watch_list())
+      Enum.flat_map(contexts(), & &1.watch_list()) ++
+      ProjectIngest.Source.Supervisor.watch_list()
   end
 
   # ---

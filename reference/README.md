@@ -15,8 +15,8 @@ PromEx и тестовый overlay.
 | Профиль | Что показывает | Статус |
 |---|---|---|
 | `app-crud` | state-stored `Inventory.Item` без событий, своя read-схема над его таблицей, `Project.Authz.Stub`, выключенные outbox и проекции | реализован |
-| `app-es` | event-sourced `Order`, событие `order.placed` и outbox, реакция `Shipment`, проекция `order_list`, read-after-write, golden-фикстура события | этот тикет |
-| `app-integration` | внешний вход через `ProjectIngest`, разбор формата и Postgres DLQ без живого брокера | расширение 07/10 |
+| `app-es` | event-sourced `Order`, событие `order.placed` и outbox, реакция `Shipment`, проекция `order_list`, read-after-write, golden-фикстура события | реализован |
+| `app-integration` | внешний вход через `ProjectIngest`: fake-источник, разбор формата, отказ входа без живого брокера; Postgres DLQ — расширение 11 | реализован |
 
 Общий каркас (`ProjectApp`, DAO, кодек, миграции, release-задачи, overlay) остаётся тем же.
 
@@ -63,7 +63,12 @@ Reference использует только свои БД:
 - сценарий `app-crud`: `create → get` через read-схему → `rename → get`;
 - сценарий `app-es`: `Order.Process.execute` (inline) → `order.placed` в `es_events` и outbox
   `:new` → `Core.Outbox.Test.drain` → `Shipment` → `Order.Projection.await` → `Order.ReadRepo.get`;
-  повторный `drain` не заводит вторую отгрузку, мёртвых писем нет; сценарий печатает id и время.
+  повторный `drain` не заводит вторую отгрузку, мёртвых писем нет; сценарий печатает id и время;
+- сценарий `app-integration`: fake-читатель `ProjectTest.SourceReader` → `ProjectIngest.Source.Parser`
+  разбирает JSON внешней системы в `Order.ID`/`Order.Item` → usecase `Order.Client.Usecases.place/4`
+  → событие и outbox → `drain` реакции → `Shipment` → проекция и чтение; невалидная запись даёт
+  `{:reject, %Error{ns: :ingest}}` и исход повтора, а не доменную ошибку агрегата; сценарий печатает
+  id и код отказа.
 
 `check.exs` — это исполняемая приёмка контракта, а не тест домена: доменные тесты лежат в
 `test/` и идут обычным `mix test`.

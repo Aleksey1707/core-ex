@@ -39,7 +39,8 @@ defmodule ProjectApp.MixProject do
     [
       {:core, path: ".."},
       {:boundary, "~> 0.10", runtime: false},
-      {:hackney, "~> 4.9", override: true}
+      {:hackney, "~> 4.9", override: true},
+      {:jason, "~> 1.2"}
     ]
   end
 end

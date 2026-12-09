@@ -92,8 +92,8 @@ reference-db:
 		$(DOCKER) compose -f deploy/infra/compose.yml up -d --wait postgres; \
 	fi
 
-# Runnable reference профиля app-crud: сборка без optional-клиентов, линтеры раскладки,
-# тесты приложения и runtime-приёмка `check.exs` на отдельной БД project_reference_*.
+# Runnable reference профилей app-crud, app-es и app-integration: сборка без optional-клиентов,
+# линтеры раскладки, тесты приложения и runtime-приёмка `check.exs` на отдельной БД project_reference_*.
 .PHONY: reference-check
 reference-check: reference-db
 	cd reference && MIX_ENV=check mix deps.get --check-locked
