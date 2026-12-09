@@ -85,7 +85,7 @@ defmodule ProjectIngest.Dlq.SupervisorTest do
     readers = ProjectApp.PromEx.Mq.dlq_readers()
 
     assert readers != []
-    assert readers == IngestSupervisor.dlq_readers()
+    assert readers == DlqSupervisor.dlq_readers()
 
     assert [%{component: "mq_reader:ingest-dlq:" <> _, name: reader}] = readers
     assert reader == DlqSupervisor.reader_name()

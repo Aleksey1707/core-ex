@@ -8,7 +8,7 @@ defmodule Project.Domain.Inventory.Item.Client.UsecasesTest do
   alias Core.Version
   alias Project.Domain.Inventory.Item
   alias Project.Domain.Inventory.Item.Client.Usecases
-  alias ProjectApp.ContextFactory
+  alias Project.ContextFactory
 
   test "create → read → rename → read" do
     context = ContextFactory.system()

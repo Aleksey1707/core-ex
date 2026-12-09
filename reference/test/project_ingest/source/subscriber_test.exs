@@ -28,7 +28,7 @@ defmodule ProjectIngest.Source.SubscriberTest do
   end
 
   test "внешняя запись создаёт заказ через usecase контекста" do
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
     id = Order.ID.new()
 
     :ok = push(message(record(id, "Виджет")))

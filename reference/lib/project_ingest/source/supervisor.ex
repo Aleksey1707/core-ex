@@ -1,7 +1,6 @@
 defmodule ProjectIngest.Source.Supervisor do
   @moduledoc """
-  Компонент источника внешней системы: дерево подписчиков топика `ingest.orders` и дерево
-  перечитывания его Postgres DLQ.
+  Корень компонента источника внешней системы: дерево подписчиков топика `ingest.orders`.
 
   Читатель выбирается конфигурацией `reader:`: в check и тестах — fake-читатель
   `ProjectTest.SourceReader`, в tagged-окружениях (`MIX_ENV=stream`/`kafka`) — живой
@@ -9,21 +8,64 @@ defmodule ProjectIngest.Source.Supervisor do
   подписчиков — одна функция `subscribers/0`: её же зовут check и тесты, поэтому проверяется тот
   обработчик, что работает в проде.
 
-  DLQ-читатели и их подписчик живут в отдельном дереве `ProjectIngest.Dlq.Supervisor`: топик в
-  нём не повторяется, а читатель перечитывания стоит на том же топике источника. Оба дерева
-  идут детьми компонента, и списки наблюдения/метрик склеены здесь же: у границы входа один
-  Postgres DLQ.
+  Дерево перечитывания Postgres DLQ — отдельный корень `ProjectIngest.Dlq.Supervisor`: у него
+  свой тумблер, свои списки наблюдения и метрик. У границы входа один Postgres DLQ.
 
   Репозиторий DLQ (`repo:`) приходит опцией компонента из конфигурации: граница входа не
   ссылается на `Project.Infra` (`docs/rules/app/10-architecture.md`, «Boundary»).
   """
 
+  use Supervisor
+
+  require Logger
+
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
-  alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
   alias ProjectIngest.Source.Subscriber
 
   @component "ingest"
-  @fallback_reader Core.Mq.Stream.Reader
+
+  @config_schema [
+    enabled: [type: :boolean, required: true, doc: "Тумблер компонента."],
+    repo: [
+      type: :atom,
+      required: true,
+      doc: "Репозиторий Postgres DLQ; граница входа получает его опцией, а не литералом."
+    ],
+    reader: [
+      type: :mod_arg,
+      default: {Core.Mq.Stream.Reader, []},
+      doc: "Читатель топика: `{модуль, опции}` (fake-читатель или адаптер брокера)."
+    ],
+    context_factory: [
+      type: {:fun, 0},
+      required: true,
+      doc: "Фабрика `Core.Context` подписчика: usecase получает актора от приложения."
+    ]
+  ]
+  @config NimbleOptions.new!(@config_schema)
+
+  @doc """
+  Старт корня компонента; `:ignore` — компонент отключён.
+
+  ## Конфигурация
+
+  `config :project, ProjectIngest.Source.Supervisor` из `config/runtime.exs`:
+
+  #{Core.Options.docs(@config_schema)}
+  """
+  @spec start_link([]) :: Supervisor.on_start()
+
+  def start_link([]) do
+    config = config()
+
+    if Keyword.fetch!(config, :enabled) do
+      Logger.info("ingest: источник внешней системы запущен")
+      Supervisor.start_link(__MODULE__, config, name: __MODULE__)
+    else
+      Logger.info("ingest: источник внешней системы отключён")
+      :ignore
+    end
+  end
 
   @doc "Подписчики компонента в форме `Core.PubSub.MqSubscriberReliable`."
   @spec subscribers() :: [keyword()]
@@ -33,28 +75,12 @@ defmodule ProjectIngest.Source.Supervisor do
   @doc "Опции дерева подписчиков; их же принимают списки наблюдения и провайдеры метрик."
   @spec opts() :: keyword()
 
-  def opts do
-    [
-      enabled: enabled?(),
-      component: @component,
-      name: __MODULE__,
-      dlq_writer:
-        {Core.Mq.Dlq.Writer, repo: repo(), subscriber_name: Subscriber.subscriber_name(), name: dlq_writer_name()},
-      topics: Enum.map(subscribers(), &[reader: reader(&1), subscriber: subscriber(&1)])
-    ]
-  end
+  def opts, do: tree_opts(config())
 
-  @doc "Дети корня приложения: выключенный компонент не занимает процессов."
-  @spec children() :: [Supervisor.child_spec() | {module(), term()}]
-
-  def children do
-    source_children() ++ DlqSupervisor.children()
-  end
-
-  @doc "Процессы компонента под наблюдением; у выключенных деревьев элементов нет."
+  @doc "Процессы компонента под наблюдением; у выключенного дерева элементов нет."
   @spec watch_list() :: [%{component: String.t(), name: GenServer.name()}]
 
-  def watch_list, do: SubscriberSupervisor.watch_list(opts()) ++ DlqSupervisor.watch_list()
+  def watch_list, do: SubscriberSupervisor.watch_list(opts())
 
   @doc "Читатели RabbitMQ Stream среди дерева источника."
   @spec stream_readers() :: [%{component: String.t(), name: GenServer.name()}]
@@ -66,10 +92,15 @@ defmodule ProjectIngest.Source.Supervisor do
 
   def kafka_readers, do: SubscriberSupervisor.kafka_readers(opts())
 
-  @doc "DLQ-читатели источника и дерева перечитывания."
+  @doc "DLQ-читатели дерева источника."
   @spec dlq_readers() :: [%{component: String.t(), name: GenServer.name()}]
 
-  def dlq_readers, do: SubscriberSupervisor.dlq_readers(opts()) ++ DlqSupervisor.dlq_readers()
+  def dlq_readers, do: SubscriberSupervisor.dlq_readers(opts())
+
+  @doc "Имя процесса дерева подписчиков под корнем."
+  @spec tree_name() :: GenServer.name()
+
+  def tree_name, do: Module.concat(__MODULE__, Tree)
 
   @doc "Handle читателя топика: в check и тестах — очередь fake-читателя."
   @spec reader_name() :: GenServer.name()
@@ -81,14 +112,27 @@ defmodule ProjectIngest.Source.Supervisor do
 
   def dlq_writer_name, do: Module.concat(__MODULE__, DlqWriter)
 
-  # ---
-
-  defp source_children do
-    if enabled?(), do: [{SubscriberSupervisor, opts()}], else: []
+  @impl true
+  def init(config) do
+    Supervisor.init([{SubscriberSupervisor, tree_opts(config)}], strategy: :one_for_one)
   end
 
-  defp reader(subscriber) do
-    {module, extra} = config(:reader, {@fallback_reader, []})
+  # ---
+
+  defp tree_opts(config) do
+    [
+      enabled: Keyword.fetch!(config, :enabled),
+      component: @component,
+      name: tree_name(),
+      dlq_writer:
+        {Core.Mq.Dlq.Writer,
+         repo: Keyword.fetch!(config, :repo), subscriber_name: Subscriber.subscriber_name(), name: dlq_writer_name()},
+      topics: Enum.map(subscribers(), &[reader: reader(&1, config), subscriber: subscriber(&1, config)])
+    ]
+  end
+
+  defp reader(subscriber, config) do
+    {module, extra} = Keyword.fetch!(config, :reader)
 
     required = [
       name: reader_name(),
@@ -100,13 +144,11 @@ defmodule ProjectIngest.Source.Supervisor do
   end
 
   # Usecase контекста получает актора от фабрики приложения, а не собирает контекст на месте.
-  defp subscriber(opts), do: Keyword.put_new(opts, :context_factory, config(:context_factory, &Core.Context.new/0))
+  defp subscriber(opts, config), do: Keyword.put_new(opts, :context_factory, Keyword.fetch!(config, :context_factory))
 
-  defp repo, do: Keyword.fetch!(env(), :repo)
-
-  defp enabled?, do: Keyword.get(env(), :enabled, false)
-
-  defp config(key, default), do: Keyword.get(env(), key, default)
-
-  defp env, do: :project_app |> Application.get_env(__MODULE__, [])
+  defp config do
+    :project
+    |> Application.fetch_env!(__MODULE__)
+    |> Core.Options.validate!(@config, "config :project, #{inspect(__MODULE__)}")
+  end
 end

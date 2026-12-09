@@ -1,14 +1,51 @@
 defmodule Project.Domain.Orders.Order.Reaction.Supervisor do
   @moduledoc """
-  Компонент реакции на `order.placed`: дерево подписчиков топика `orders`.
+  Корень компонента реакции на `order.placed`: дерево подписчиков топика `orders`.
 
   Читатель — `Core.Mq.Stream.Reader` (`reference` без живого брокера его не поднимает). Список
   подписчиков одна функция — `subscribers/0`: её же зовёт `Core.Outbox.Test.drain/2` в check и
   тестах, поэтому тест проверяет тех подписчиков, что работают в проде.
   """
 
+  use Supervisor
+
+  require Logger
+
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
   alias Project.Domain.Orders.Order.Reaction.Subscriber
+
+  @config_schema [
+    enabled: [type: :boolean, required: true, doc: "Тумблер компонента."],
+    context_factory: [
+      type: {:fun, 0},
+      required: true,
+      doc: "Фабрика `Core.Context` подписчика: usecase получает актора от приложения."
+    ]
+  ]
+  @config NimbleOptions.new!(@config_schema)
+
+  @doc """
+  Старт корня компонента; `:ignore` — компонент отключён.
+
+  ## Конфигурация
+
+  `config :project, Project.Domain.Orders.Order.Reaction.Supervisor` из `config/runtime.exs`:
+
+  #{Core.Options.docs(@config_schema)}
+  """
+  @spec start_link([]) :: Supervisor.on_start()
+
+  def start_link([]) do
+    config = config()
+
+    if Keyword.fetch!(config, :enabled) do
+      Logger.info("order-reaction: реакция на order.placed запущена")
+      Supervisor.start_link(__MODULE__, config, name: __MODULE__)
+    else
+      Logger.info("order-reaction: реакция на order.placed отключена")
+      :ignore
+    end
+  end
 
   @doc "Подписчики компонента в форме `Core.PubSub.MqSubscriberReliable`."
   @spec subscribers() :: [keyword()]
@@ -18,16 +55,12 @@ defmodule Project.Domain.Orders.Order.Reaction.Supervisor do
   @doc "Опции дерева подписчиков; их же принимает `Core.PubSub.MqSubscriberReliable.Supervisor.watch_list/1`."
   @spec opts() :: keyword()
 
-  def opts do
-    [enabled: enabled?(), component: "order-reaction", name: __MODULE__, topics: topics()]
-  end
+  def opts, do: tree_opts(config())
 
-  @doc "Элементы дерева приложения: выключенный компонент не занимает место в супервизоре."
-  @spec children() :: [Supervisor.child_spec() | {module(), term()}]
+  @doc "Имя процесса дерева подписчиков под корнем."
+  @spec tree_name() :: GenServer.name()
 
-  def children do
-    if enabled?(), do: [{SubscriberSupervisor, opts()}], else: []
-  end
+  def tree_name, do: Module.concat(__MODULE__, Tree)
 
   @doc "Процессы компонента под наблюдением; у выключенного дерева элементов нет."
   @spec watch_list() :: [%{component: String.t(), name: GenServer.name()}]
@@ -49,14 +82,32 @@ defmodule Project.Domain.Orders.Order.Reaction.Supervisor do
 
   def dlq_readers, do: SubscriberSupervisor.dlq_readers(opts())
 
+  @impl true
+  def init(config) do
+    Supervisor.init([{SubscriberSupervisor, tree_opts(config)}], strategy: :one_for_one)
+  end
+
   # ---
 
-  defp enabled?, do: :project_app |> Application.get_env(__MODULE__, []) |> Keyword.get(:enabled, false)
+  defp tree_opts(config) do
+    [
+      enabled: Keyword.fetch!(config, :enabled),
+      component: "order-reaction",
+      name: tree_name(),
+      topics: Enum.map(subscribers(), &[reader: reader(&1), subscriber: subscriber(&1, config)])
+    ]
+  end
 
-  defp topics, do: Enum.map(subscribers(), &[reader: reader(&1), subscriber: &1])
+  defp subscriber(opts, config), do: Keyword.put_new(opts, :context_factory, Keyword.fetch!(config, :context_factory))
 
   defp reader(subscriber) do
     {Core.Mq.Stream.Reader,
      topic: subscriber[:topic], subscriber_name: "order-reaction", name: Module.concat(__MODULE__, Reader)}
+  end
+
+  defp config do
+    :project
+    |> Application.fetch_env!(__MODULE__)
+    |> Core.Options.validate!(@config, "config :project, #{inspect(__MODULE__)}")
   end
 end

@@ -35,4 +35,9 @@ defmodule Project.Domain.Orders do
       Project.Domain.Orders.Shipment.View.Codec
     ]
   end
+
+  @doc "Пространства разрешений контекста; склеивает их `ProjectApp.authz_namespaces/0`."
+  @spec authz_namespaces() :: [{atom(), {String.t(), [atom()]}}]
+
+  def authz_namespaces, do: []
 end

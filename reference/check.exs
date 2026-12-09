@@ -26,10 +26,11 @@ defmodule ReferenceCheck do
   @additive_fragment "add_inventory_note"
 
   @profiles ~w(app-crud app-es app-integration)
-  @tags ~w(rabbit_stream kafka dlq)
+  @tags ~w(rabbit_stream kafka dlq cluster)
   @tagged_timeout_ms 30_000
   @dlq_pending_event [:prom_ex, :plugin, :mq, :dlq_reader, :pending]
 
+  @cluster_query "reference.internal"
   @failover_topic "reference.failover"
   @failover_published_tag :outbox_published
   @failover_count 6
@@ -85,12 +86,22 @@ defmodule ReferenceCheck do
     assert_equal!(passed, @profiles, "пройдены все профили")
     IO.puts("reference-check: профили #{Enum.join(@profiles, ", ")} — ok")
 
+    phase("release-задачи на непустых таблицах", &check_release_on_data!/0)
     phase("postgres dlq: отклонение, возврат и перечитывание", &check_postgres_dlq!/0)
     phase("failover outbox: перенос активного поллера", &check_outbox_failover!/0)
     phase("согласованность дерева, наблюдения и провайдеров", &check_consistency!/0)
     phase("остановка OTP-приложения", &stop_application!/0)
 
     IO.puts("reference-check: ok")
+  end
+
+  defp tagged("cluster") do
+    phase("чистая установка и таблицы библиотеки", &check_clean_install!/0)
+    phase("старт OTP-приложения", &start_application!/0)
+    phase("cluster-контракт очереди outbox", &check_outbox_cluster!/0)
+    phase("остановка OTP-приложения", &stop_application!/0)
+
+    IO.puts("reference-check: cluster — ok")
   end
 
   defp tagged(tag) do
@@ -243,12 +254,167 @@ defmodule ReferenceCheck do
     :ok = ProjectApp.Release.dlq_requeue(:all)
   end
 
+  # Повторный прогон release-задач на непустых таблицах: `:failed`-запись возвращается
+  # `outbox_requeue/1`, а окно событий `order.placed` переопубликовывается в outbox.
+  defp check_release_on_data! do
+    alias Core.Outbox
+
+    topic = Outbox.Topic.new!("reference.release")
+    _ = DAO.query!("DELETE FROM outbox WHERE topic = $1", ["reference.release"])
+
+    failed = fail_outbox_record!(topic)
+
+    assert_equal!(outbox_row(topic), {"failed", 1}, "синтетическая запись outbox попала в :failed")
+    :ok = ProjectApp.Release.outbox_requeue(:all)
+    assert_equal!(outbox_row(topic), {"new", 0}, "outbox_requeue вернул :failed-запись в :new")
+
+    orders_before = outbox_topic_count("orders")
+
+    :ok = ProjectApp.Release.outbox_republish_since(~U[2000-01-01 00:00:00Z])
+
+    orders_after = outbox_topic_count("orders")
+
+    if orders_after <= orders_before do
+      raise("outbox_republish_since не добавил записей топика orders: было #{orders_before}, стало #{orders_after}")
+    end
+
+    IO.puts(
+      "reference-check: release: failed_id=#{Core.Prim.unwrap(failed.id)} " <>
+        "orders_republished=#{orders_after - orders_before}"
+    )
+  end
+
+  defp fail_outbox_record!(topic) do
+    alias Core.Outbox
+
+    repo = Core.Config.outbox_repo()
+    context = Project.ContextFactory.system()
+
+    {:ok, record} =
+      Outbox.Record.new(topic, Outbox.Key.new!("reference-release"), Outbox.Name.new!("reference-release"), %{
+        "release" => true
+      })
+
+    now = DateTime.utc_now()
+    {:ok, locked_until} = Outbox.LockedUntil.new(DateTime.add(now, 60, :second))
+    {:ok, updated_at} = Outbox.UpdatedAt.new(now)
+    {:ok, reserved} = Outbox.Record.reserve(record, locked_until, Outbox.LeaseID.new(), updated_at)
+    :ok = repo.append([reserved], context)
+    {:ok, max_attempts} = Outbox.Attempts.new(1)
+    {:ok, message} = Outbox.ErrorMessage.create("reference release requeue")
+    {:ok, failed} = Outbox.Record.record_failure(reserved, message, max_attempts, updated_at)
+    :ok = repo.save_results([failed], context)
+    failed
+  end
+
+  defp assert_overlay! do
+    projection = Application.fetch_env!(:project, Core.Es.Projection.Supervisor)
+    outbox = Application.fetch_env!(:project, Core.Outbox.Supervisor)
+    process = ProjectApp.Application.process_opts(Project.Domain.Orders.Order.Process)
+
+    assert_equal!(projection[:await], :inline, "overlay: ожидание проекции inline, а не poll")
+    assert_equal!(outbox[:enabled], false, "overlay: очередь outbox выключена")
+    assert_equal!(process[:enabled], false, "overlay: процесс заказа выключен")
+  end
+
+  # Cluster-контракт очереди без лидер-элекции: включённая очередь вместе с кластеризацией не
+  # стартует, `allow_cluster: true` стартует с warning, второе дерево на ноде не поднимается,
+  # после остановки процессов нет. Проверка не требует живого брокера.
+  defp check_outbox_cluster! do
+    alias Core.Outbox.Supervisor, as: OutboxSupervisor
+
+    rejected =
+      try do
+        OutboxSupervisor.start_link(Keyword.put(cluster_outbox_opts(), :cluster_query, @cluster_query))
+        nil
+      rescue
+        error in ArgumentError -> error
+      end
+
+    cond do
+      rejected == nil ->
+        raise("cluster: включённая очередь стартовала без allow_cluster")
+
+      not String.contains?(Exception.message(rejected), "allow_cluster") ->
+        raise("cluster: отказ без allow_cluster другой формы: #{Exception.message(rejected)}")
+
+      true ->
+        :ok
+    end
+
+    assert_equal!(Process.whereis(OutboxSupervisor), nil, "cluster: дерево без allow_cluster не поднято")
+
+    ExUnit.start(autorun: false)
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        {:ok, _pid} =
+          cluster_outbox_opts()
+          |> Keyword.put(:cluster_query, @cluster_query)
+          |> Keyword.put(:allow_cluster, true)
+          |> OutboxSupervisor.start_link()
+      end)
+
+    if not String.contains?(log, "allow_cluster"),
+      do: raise("cluster: allow_cluster: true стартовал без warning")
+
+    pid = Process.whereis(OutboxSupervisor)
+    if pid == nil, do: raise("cluster: включённое дерево с allow_cluster не зарегистрировалось")
+
+    started =
+      cluster_outbox_opts()
+      |> Keyword.put(:cluster_query, @cluster_query)
+      |> Keyword.put(:allow_cluster, true)
+      |> OutboxSupervisor.start_link()
+
+    assert_equal!(started, {:error, {:already_started, pid}}, "cluster: второе дерево на ноде не стартует")
+
+    :ok = Supervisor.stop(pid)
+
+    for name <- [OutboxSupervisor, ReferenceCheck.ClusterPoller, ReferenceCheck.ClusterWriter, Core.Outbox.Cleaner] do
+      if Process.whereis(name) != nil, do: raise("cluster: процесс #{inspect(name)} жив после остановки")
+    end
+
+    IO.puts(
+      "reference-check: cluster: allow_cluster=warning poller=#{inspect(ReferenceCheck.ClusterPoller)} " <>
+        "restart={:already_started, _} stopped=:ok"
+    )
+  end
+
+  defp cluster_outbox_opts do
+    [
+      enabled: true,
+      pollers: [
+        [
+          name: ReferenceCheck.ClusterPoller,
+          label: "cluster",
+          topics: {:only, ["reference.cluster"]},
+          writer: {ProjectTest.OutboxWriter, name: ReferenceCheck.ClusterWriter, owner: self(), delay_ms: 0}
+        ]
+      ],
+      batch_size: 10,
+      idle_min_ms: 10,
+      poll_interval_ms: 50,
+      lock_duration_seconds: 5,
+      max_attempts: 1,
+      published_ttl_seconds: 3_600,
+      cleaner_interval_ms: 3_600_000,
+      context_factory: &Project.ContextFactory.system/0
+    ]
+  end
+
   defp start_application!(optional_clients? \\ true) do
-    {:ok, _apps} = Application.ensure_all_started(:project_app)
+    {:ok, _apps} = Application.ensure_all_started(:project)
 
     if Process.whereis(ProjectApp.Supervisor) == nil, do: raise("ProjectApp.Supervisor не запущен")
 
-    assert_equal!(Application.get_env(:project_app, Project.Authz), Project.Authz.Stub, "выбрана заглушка Authz")
+    assert_equal!(
+      Application.get_env(:project, Project.Authz)[:impl],
+      Project.Authz.Stub,
+      "выбрана заглушка Authz"
+    )
+
+    assert_equal!(Project.Authz.namespaces(), ProjectApp.authz_namespaces(), "реестр пространств порта")
     :ok = Project.Authz.validate!()
 
     if optional_clients?, do: check_optional_clients!()
@@ -257,6 +423,8 @@ defmodule ReferenceCheck do
   # Порядок детей, тумблеры, список наблюдения, провайдеры PromEx и списки подписчиков — одна
   # проверка: расхождение любого из них означает, что метрика или алерт смотрят не туда.
   defp check_consistency! do
+    assert_overlay!()
+
     children = started_children()
     ids = Enum.map(children, &elem(&1, 0))
 
@@ -275,9 +443,9 @@ defmodule ReferenceCheck do
       {Project.Domain.Orders.Order.Process,
        ProjectApp.Application.process_opts(Project.Domain.Orders.Order.Process)[:enabled]},
       {Project.Domain.Orders.Order.Reaction.Supervisor,
-       Project.Domain.Orders.Order.Reaction.Supervisor.children() != []},
+       Project.Domain.Orders.Order.Reaction.Supervisor.opts()[:enabled]},
       {ProjectIngest.Source.Supervisor, ProjectIngest.Source.Supervisor.opts()[:enabled]},
-      {ProjectIngest.Dlq.Supervisor, ProjectIngest.Dlq.Supervisor.children() != []}
+      {ProjectIngest.Dlq.Supervisor, ProjectIngest.Dlq.Supervisor.opts()[:enabled]}
     ]
 
     for {child, running?} <- expected do
@@ -303,7 +471,8 @@ defmodule ReferenceCheck do
       Core.Outbox.Supervisor.watch_list(ProjectApp.Application.outbox_opts()) ++
         Core.Es.Projection.Supervisor.watch_list(ProjectApp.Application.projection_opts()) ++
         Enum.flat_map(ProjectApp.contexts(), & &1.watch_list()) ++
-        ProjectIngest.Source.Supervisor.watch_list()
+        ProjectIngest.Source.Supervisor.watch_list() ++
+        ProjectIngest.Dlq.Supervisor.watch_list()
 
     for item <- sources do
       if item not in watch, do: raise("элемент #{inspect(item)} не попал в ProjectApp.Application.watch_list/0")
@@ -326,10 +495,18 @@ defmodule ReferenceCheck do
     )
 
     assert_equal!(Project.Domain.Orders.Order.Reaction.Supervisor.watch_list(), [], "реакция выключена")
-    assert_equal!(Project.Domain.Orders.Order.Reaction.Supervisor.children(), [], "реакция не занимает дерево")
+
+    assert_equal!(
+      Project.Domain.Orders.Order.Reaction.Supervisor.start_link([]),
+      :ignore,
+      "корень реакции отдаёт :ignore"
+    )
 
     if ProjectIngest.Source.Supervisor.opts()[:enabled] != true, do: raise("источник внешней системы выключен")
     if ProjectIngest.Source.Supervisor.watch_list() == [], do: raise("источник не наблюдается")
+
+    if ProjectIngest.Dlq.Supervisor.opts()[:enabled] != true, do: raise("перечитывание DLQ выключено")
+    if ProjectIngest.Dlq.Supervisor.watch_list() == [], do: raise("перечитывание DLQ не наблюдается")
 
     check_dlq_tree!()
     check_prom_ex!()
@@ -344,10 +521,8 @@ defmodule ReferenceCheck do
     alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
     alias ProjectIngest.Source.Subscriber
 
-    children = ProjectIngest.Source.Supervisor.children()
-
-    if {Core.PubSub.MqSubscriberReliable.Supervisor, DlqSupervisor.opts()} not in children,
-      do: raise("дерево перечитывания DLQ не входит в детей источника")
+    unless running?(started_children(), DlqSupervisor),
+      do: raise("корень перечитывания DLQ не поднят деревом приложения")
 
     if DlqSupervisor.watch_list() == [], do: raise("дерево перечитывания DLQ не наблюдается")
 
@@ -420,11 +595,15 @@ defmodule ReferenceCheck do
 
       expected =
         contexts ++
-          apply(ProjectIngest.Source.Supervisor, provider, [])
+          apply(ProjectIngest.Source.Supervisor, provider, []) ++
+          dlq_readers(provider)
 
       assert_equal!(list, expected, "#{plugin}.#{provider}/0 совпадает с деревьями")
     end
   end
+
+  defp dlq_readers(:dlq_readers), do: ProjectIngest.Dlq.Supervisor.dlq_readers()
+  defp dlq_readers(_provider), do: []
 
   defp check_subscribers! do
     ingest = ProjectIngest.Source.Supervisor.subscribers()
@@ -440,7 +619,10 @@ defmodule ReferenceCheck do
     assert_equal!(reaction, [Project.Domain.Orders.Order.Reaction.Subscriber.opts()], "подписчики реакции")
 
     assert_equal!(
-      topic_subscribers(Project.Domain.Orders.Order.Reaction.Supervisor.opts()),
+      Enum.map(
+        topic_subscribers(Project.Domain.Orders.Order.Reaction.Supervisor.opts()),
+        &Keyword.delete(&1, :context_factory)
+      ),
       reaction,
       "дерево реакции берёт subscribers/0"
     )
@@ -504,7 +686,7 @@ defmodule ReferenceCheck do
   defp stop_application! do
     watch = ProjectApp.Application.watch_list()
 
-    :ok = Application.stop(:project_app)
+    :ok = Application.stop(:project)
 
     if Process.whereis(ProjectApp.Supervisor) != nil, do: raise("ProjectApp.Supervisor жив после остановки приложения")
 
@@ -513,6 +695,8 @@ defmodule ReferenceCheck do
     end
 
     for name <- [
+          ProjectIngest.Source.Supervisor,
+          ProjectIngest.Dlq.Supervisor,
           ProjectIngest.Source.Supervisor.reader_name(),
           ProjectIngest.Source.Subscriber,
           ProjectIngest.Dlq.Supervisor.reader_name(),
@@ -544,7 +728,7 @@ defmodule ReferenceCheck do
     alias Project.Domain.Inventory.Item
     alias Project.Domain.Inventory.Item.Client.Usecases
 
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
 
     {:ok, %Item{id: id, version: %Core.Version{value: 1}}} = Usecases.create(Item.Name.new!("Виджет"), context)
     {:ok, %Item.View{name: "Виджет", version: 1, status: "active"}} = Usecases.get(id, context)
@@ -559,7 +743,7 @@ defmodule ReferenceCheck do
     alias Project.Domain.Orders.Shipment
     alias Project.Domain.Orders.Shipment.Client.Usecases, as: ShipmentUsecases
 
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
     id = Order.ID.new()
     started = System.monotonic_time(:millisecond)
 
@@ -574,7 +758,7 @@ defmodule ReferenceCheck do
 
     :ok =
       Core.Outbox.Test.drain(Order.Reaction.Supervisor.subscribers(),
-        context_factory: &ProjectApp.ContextFactory.system/0
+        context_factory: &Project.ContextFactory.system/0
       )
 
     {:ok, %Shipment.View{order_id: order_id, item: "Виджет", status: "pending"}} =
@@ -589,7 +773,7 @@ defmodule ReferenceCheck do
 
     :ok =
       Core.Outbox.Test.drain(Order.Reaction.Supervisor.subscribers(),
-        context_factory: &ProjectApp.ContextFactory.system/0
+        context_factory: &Project.ContextFactory.system/0
       )
 
     assert_equal!(Core.Outbox.Test.dead_letters(self()), [], "мёртвых писем нет")
@@ -615,7 +799,7 @@ defmodule ReferenceCheck do
     alias ProjectIngest.Source.Supervisor, as: IngestSupervisor
     alias ProjectTest.SourceReader
 
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
     reader = IngestSupervisor.reader_name()
     id = Order.ID.new()
 
@@ -635,7 +819,7 @@ defmodule ReferenceCheck do
 
     :ok =
       Core.Outbox.Test.drain(Order.Reaction.Supervisor.subscribers(),
-        context_factory: &ProjectApp.ContextFactory.system/0
+        context_factory: &Project.ContextFactory.system/0
       )
 
     {:ok, %Shipment.View{order_id: order_id, item: "Виджет"}} = ShipmentUsecases.get_by_order(id, context)
@@ -746,7 +930,7 @@ defmodule ReferenceCheck do
     :ok = Order.Projection.await(Order, id, 5_000)
 
     {:ok, %Order.View{item: "Возвращённый виджет"}} =
-      OrderUsecases.get(id, ProjectApp.ContextFactory.system())
+      OrderUsecases.get(id, Project.ContextFactory.system())
 
     check_dlq_reader_gauge!()
 
@@ -764,7 +948,11 @@ defmodule ReferenceCheck do
 
     if readers == [], do: raise("dlq_readers провайдера пуст: DLQ-читатель не объявлен деревом")
 
-    assert_equal!(readers, ProjectIngest.Source.Supervisor.dlq_readers(), "провайдер dlq_readers совпадает с деревом")
+    assert_equal!(
+      readers,
+      ProjectIngest.Source.Supervisor.dlq_readers() ++ DlqSupervisor.dlq_readers(),
+      "провайдер dlq_readers совпадает с деревьями"
+    )
 
     [%{name: reader}] = readers
     assert_equal!(reader, DlqSupervisor.reader_name(), "DLQ-читатель дерева перечитывания")
@@ -833,7 +1021,7 @@ defmodule ReferenceCheck do
     alias Project.Domain.Orders.Order
     alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
 
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
     id = Order.ID.new()
 
     :ok = publish_external!(tag, id, "Виджет")
@@ -968,7 +1156,7 @@ defmodule ReferenceCheck do
     alias Core.Outbox
 
     repo = Core.Config.outbox_repo()
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
     topic = Outbox.Topic.new!(@failover_topic)
 
     prepare_failover_outbox!()
@@ -1063,7 +1251,7 @@ defmodule ReferenceCheck do
       max_attempts: 10,
       published_ttl_seconds: 3_600,
       cleaner_interval_ms: 3_600_000,
-      context_factory: &ProjectApp.ContextFactory.system/0
+      context_factory: &Project.ContextFactory.system/0
     ]
   end
 
@@ -1296,6 +1484,22 @@ defmodule ReferenceCheck do
   defp outbox_count do
     %{rows: [[count]]} = DAO.query!("SELECT count(*) FROM outbox")
     count
+  end
+
+  defp outbox_topic_count(%Core.Outbox.Topic{} = topic), do: outbox_topic_count(Core.Outbox.Topic.value(topic))
+
+  defp outbox_topic_count(topic) when is_binary(topic) do
+    %{rows: [[count]]} = DAO.query!("SELECT count(*) FROM outbox WHERE topic = $1", [topic])
+    count
+  end
+
+  defp outbox_row(%Core.Outbox.Topic{} = topic), do: outbox_row(Core.Outbox.Topic.value(topic))
+
+  defp outbox_row(topic) when is_binary(topic) do
+    %{rows: [[status, attempts]]} =
+      DAO.query!("SELECT status, attempts FROM outbox WHERE topic = $1 ORDER BY created_at DESC LIMIT 1", [topic])
+
+    {status, attempts}
   end
 
   # Чистится только dedicated-база приёмки: namespace подписчика — единственный ключ, которым

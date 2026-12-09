@@ -3,8 +3,8 @@ defmodule ProjectIngest.Source.SupervisorTest do
   Дерево источника: fake-читатель и подписчик подняты приложением, их метки совпадают со списками
   наблюдения, а выключенный компонент не занимает процессов.
 
-  Дерево перечитывания Postgres DLQ идёт отдельным ребёнком того же компонента: у него свой
-  `dlq_writer` и свой подписчик, а списки наблюдения и DLQ-читателей склеены.
+  Дерево перечитывания Postgres DLQ — отдельный корень со своим тумблером, `dlq_writer` и
+  подписчиком; его списки наблюдения и DLQ-читателей склеивает корень приложения.
   """
 
   use ExUnit.Case, async: false
@@ -15,10 +15,17 @@ defmodule ProjectIngest.Source.SupervisorTest do
   alias ProjectIngest.Source.Supervisor
 
   test "включённое дерево: fake-читатель, подписчик и watch_list" do
-    assert [{SubscriberSupervisor, opts}, {SubscriberSupervisor, dlq_opts}] = Supervisor.children()
+    tree = Supervisor.tree_name()
+
+    assert [{^tree, pid, :supervisor, [SubscriberSupervisor]}] =
+             Elixir.Supervisor.which_children(Supervisor)
+
+    assert is_pid(pid)
+
+    opts = Supervisor.opts()
     assert opts[:enabled] == true
-    assert opts[:name] == Supervisor
-    assert dlq_opts[:name] == DlqSupervisor
+    assert opts[:name] == Supervisor.tree_name()
+    assert opts[:component] == "ingest"
 
     assert {Core.Mq.Dlq.Writer, dlq_writer} = opts[:dlq_writer]
     assert dlq_writer[:repo] == Project.Infra.DAO
@@ -42,13 +49,21 @@ defmodule ProjectIngest.Source.SupervisorTest do
     assert Enum.any?(watch, &(&1.component == "mq_subscriber:ingest:#{topic}" and &1.name == Subscriber))
     assert Enum.any?(watch, &(&1.component == "mq_dlq_writer:ingest" and &1.name == Supervisor.dlq_writer_name()))
 
-    assert [%{component: "mq_reader:ingest-dlq:" <> ^topic, name: dlq_reader}] = Supervisor.dlq_readers()
+    assert Supervisor.dlq_readers() == []
+
+    dlq_watch = DlqSupervisor.watch_list()
+
+    assert [%{component: "mq_reader:ingest-dlq:" <> ^topic, name: dlq_reader}] = DlqSupervisor.dlq_readers()
     assert dlq_reader == DlqSupervisor.reader_name()
-    assert Enum.member?(watch, %{component: "mq_reader:ingest-dlq:#{topic}", name: dlq_reader})
-    assert Enum.member?(watch, %{component: "mq_subscriber:ingest-dlq:#{topic}", name: DlqSupervisor.subscriber_name()})
+    assert Enum.member?(dlq_watch, %{component: "mq_reader:ingest-dlq:#{topic}", name: dlq_reader})
+
+    assert Enum.member?(dlq_watch, %{
+             component: "mq_subscriber:ingest-dlq:#{topic}",
+             name: DlqSupervisor.subscriber_name()
+           })
   end
 
-  test "enabled: false не даёт детей и элементов наблюдения" do
+  test "enabled: false не даёт процессов и элементов наблюдения" do
     disabled = Keyword.put(Supervisor.opts(), :enabled, false)
 
     assert SubscriberSupervisor.watch_list(disabled) == []
@@ -58,18 +73,19 @@ defmodule ProjectIngest.Source.SupervisorTest do
   end
 
   test "выключенный компонент не входит в дерево приложения" do
-    previous = Application.get_env(:project_app, Supervisor)
-    dlq_previous = Application.get_env(:project_app, DlqSupervisor)
+    previous = Application.get_env(:project, Supervisor)
+    dlq_previous = Application.get_env(:project, DlqSupervisor)
 
-    Application.put_env(:project_app, Supervisor, Keyword.put(previous, :enabled, false))
-    Application.put_env(:project_app, DlqSupervisor, Keyword.put(dlq_previous, :enabled, false))
+    Application.put_env(:project, Supervisor, Keyword.put(previous, :enabled, false))
+    Application.put_env(:project, DlqSupervisor, Keyword.put(dlq_previous, :enabled, false))
 
     on_exit(fn ->
-      Application.put_env(:project_app, Supervisor, previous)
-      Application.put_env(:project_app, DlqSupervisor, dlq_previous)
+      Application.put_env(:project, Supervisor, previous)
+      Application.put_env(:project, DlqSupervisor, dlq_previous)
     end)
 
-    assert Supervisor.children() == []
+    assert Supervisor.opts()[:enabled] == false
+    assert Supervisor.start_link([]) == :ignore
     assert Supervisor.watch_list() == []
     assert Supervisor.dlq_readers() == []
   end

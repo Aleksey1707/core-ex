@@ -8,7 +8,7 @@ defmodule ProjectIngest do
   """
 
   use Boundary,
-    deps: [Project.Domain.Orders],
+    deps: [Project.ContextFactory, Project.Domain.Orders],
     exports: [Dlq.Supervisor, Errors, Source.Supervisor],
     check: [aliases: true]
 end

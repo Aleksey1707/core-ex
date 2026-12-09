@@ -3,7 +3,7 @@ defmodule ProjectApp.MixProject do
 
   def project do
     [
-      app: :project_app,
+      app: :project,
       version: "0.1.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),

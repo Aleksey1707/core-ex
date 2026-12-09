@@ -3,9 +3,11 @@ defmodule ProjectApp.PromEx.Mq do
   Провайдеры списков MQ-читателей: те же списки, что у деревьев подписчиков.
 
   Как `watch_list/0`, список склеен из объявлений контекстов (`stream_readers/0`,
-  `kafka_readers/0`, `dlq_readers/0`) и дерева `ProjectIngest`; своей метки у читателя нет.
+  `kafka_readers/0`, `dlq_readers/0`) и корней `ProjectIngest.Source.Supervisor` и
+  `ProjectIngest.Dlq.Supervisor`; своей метки у читателя нет.
   """
 
+  alias ProjectIngest.Dlq.Supervisor, as: Dlq
   alias ProjectIngest.Source.Supervisor, as: Ingest
 
   @doc "Читатели RabbitMQ Stream."
@@ -21,7 +23,7 @@ defmodule ProjectApp.PromEx.Mq do
   @doc "Читатели DLQ."
   @spec dlq_readers() :: [map()]
 
-  def dlq_readers, do: readers(& &1.dlq_readers()) ++ Ingest.dlq_readers()
+  def dlq_readers, do: readers(& &1.dlq_readers()) ++ Ingest.dlq_readers() ++ Dlq.dlq_readers()
 
   # ---
 

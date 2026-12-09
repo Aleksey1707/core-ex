@@ -59,9 +59,6 @@ defmodule Consumer.Domain.Sales do
       Account.View.Codec
     ]
 
-  @doc "Плагины кодека контекста; склеивает их `Consumer.Codec.plugins/0`."
-  @spec codec_plugins() :: [module()]
-
   def codec_plugins,
     do: [
       Consumer.Domain.Sales.Account.Event.Codec,

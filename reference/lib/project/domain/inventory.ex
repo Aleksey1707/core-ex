@@ -23,4 +23,9 @@ defmodule Project.Domain.Inventory do
   @spec codec_plugins() :: [module()]
 
   def codec_plugins, do: [Project.Domain.Inventory.Item.Codec, Project.Domain.Inventory.Item.View.Codec]
+
+  @doc "Пространства разрешений контекста; склеивает их `ProjectApp.authz_namespaces/0`."
+  @spec authz_namespaces() :: [{atom(), {String.t(), [atom()]}}]
+
+  def authz_namespaces, do: []
 end

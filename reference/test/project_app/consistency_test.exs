@@ -3,8 +3,8 @@ defmodule ProjectApp.ConsistencyTest do
   Согласованность собранного приложения: дерево процессов, списки наблюдения, провайдеры
   метрик и списки тестовых подписчиков — под текущей конфигурацией overlay.
 
-  Деревья ради чистых списков не поднимаются: `watch_list/1` и `children/0` — функции опций,
-  их результат сверяется с тем же тумблером, что и старт.
+  Деревья ради чистых списков не поднимаются: `watch_list/0` корня и опции его дерева — функции
+  конфигурации, их результат сверяется с тем же тумблером, что и старт.
   """
 
   use ProjectTest.DataCase, async: false
@@ -49,7 +49,7 @@ defmodule ProjectApp.ConsistencyTest do
     cleaner_interval_ms: 3_600_000
   ]
 
-  test "дерево: относительный порядок ключевых детей и отсутствие выключенных процессов" do
+  test "дерево: относительный порядок ключевых детей и тумблеры корней" do
     children = started_children()
     ids = Enum.map(children, &elem(&1, 0))
 
@@ -61,17 +61,24 @@ defmodule ProjectApp.ConsistencyTest do
     assert indexes == Enum.sort(indexes), "порядок ключевых детей нарушен: #{inspect(ids)}"
 
     for {child, state} <- expected_children() do
+      assert child in ids, "корень #{inspect(child)} не объявлен ребёнком ProjectApp.Supervisor"
+
       case state do
-        :absent ->
-          refute child in ids, "выключенный компонент объявлен ребёнком: #{inspect(child)}"
-
-        :running ->
-          assert running?(children, child), "процесс #{inspect(child)} не запущен по тумблеру"
-
-        :ignored ->
-          refute running?(children, child), "выключенный компонент оставил процесс: #{inspect(child)}"
+        :running -> assert running?(children, child), "процесс #{inspect(child)} не запущен по тумблеру"
+        :ignored -> refute running?(children, child), "выключенный компонент оставил процесс: #{inspect(child)}"
       end
     end
+  end
+
+  test "overlay: await :inline, выключенные очередь и процесс заказа" do
+    projection = Application.fetch_env!(:project, ProjectionSupervisor)
+    outbox = Application.fetch_env!(:project, OutboxSupervisor)
+
+    assert projection[:await] == :inline, "overlay проекций ожидает :poll, а сценарий — :inline"
+    assert App.projection_opts()[:await] == :inline
+    refute outbox[:enabled], "overlay очереди outbox включён"
+    refute App.outbox_opts()[:enabled]
+    refute App.process_opts(Order.Process)[:enabled], "overlay процесса Order.Process включён"
   end
 
   test "watch_list overlay: только запущенные процессы и уникальные метки" do
@@ -80,10 +87,12 @@ defmodule ProjectApp.ConsistencyTest do
     assert Enum.any?(watch, &(&1.name == ProjectApp.PromEx)) == ProjectApp.PromEx.enabled?(),
            "PromEx в watch_list расходится с тумблером старта"
 
+    ingest = Ingest.watch_list() ++ DlqSupervisor.watch_list()
+
     expected =
       if ProjectApp.PromEx.enabled?(),
-        do: [%{component: "prom_ex", name: ProjectApp.PromEx}] ++ Ingest.watch_list(),
-        else: Ingest.watch_list()
+        do: [%{component: "prom_ex", name: ProjectApp.PromEx}] ++ ingest,
+        else: ingest
 
     assert watch == expected, "watch_list overlay разошёлся с включёнными компонентами"
     assert_names_registered!(watch)
@@ -96,10 +105,10 @@ defmodule ProjectApp.ConsistencyTest do
     assert ProjectionSupervisor.watch_list(App.projection_opts()) == []
     assert Order.Process.watch_list(App.process_opts(Order.Process)) == []
     assert Reaction.Supervisor.watch_list() == []
-    assert Reaction.Supervisor.children() == []
+    assert Reaction.Supervisor.start_link([]) == :ignore
 
     restore_config!(OutboxSupervisor)
-    Application.put_env(:project_app, OutboxSupervisor, @outbox_enabled)
+    Application.put_env(:project, OutboxSupervisor, @outbox_enabled)
 
     outbox = OutboxSupervisor.watch_list(App.outbox_opts())
 
@@ -113,23 +122,28 @@ defmodule ProjectApp.ConsistencyTest do
     assert_unique_components!(outbox)
 
     restore_config!(ProjectionSupervisor)
-    Application.put_env(:project_app, ProjectionSupervisor, enabled: true, await: :poll)
+    Application.put_env(:project, ProjectionSupervisor, enabled: true, await: :poll)
 
     assert ProjectionSupervisor.watch_list(App.projection_opts()) == [
              %{component: "es_projection:order_list", name: Order.Projection}
            ]
 
     restore_config!(Order.Process)
-    Application.put_env(:project_app, Order.Process, enabled: true)
+    Application.put_env(:project, Order.Process, enabled: true)
 
     assert Order.Process.watch_list(App.process_opts(Order.Process)) == [
              %{component: "es_aggregate_process:order", name: Order.Process}
            ]
 
     restore_config!(Reaction.Supervisor)
-    Application.put_env(:project_app, Reaction.Supervisor, enabled: true)
 
-    assert Reaction.Supervisor.children() != []
+    Application.put_env(
+      :project,
+      Reaction.Supervisor,
+      Keyword.put(Application.get_env(:project, Reaction.Supervisor), :enabled, true)
+    )
+
+    assert Reaction.Supervisor.opts()[:enabled] == true
     assert [%{component: "mq_reader:order-reaction:orders"}] = Reaction.Supervisor.stream_readers()
     assert Reaction.Supervisor.kafka_readers() == []
     assert Reaction.Supervisor.dlq_readers() == []
@@ -157,8 +171,7 @@ defmodule ProjectApp.ConsistencyTest do
     assert Ingest.stream_readers() == SubscriberSupervisor.stream_readers(Ingest.opts())
     assert Ingest.kafka_readers() == SubscriberSupervisor.kafka_readers(Ingest.opts())
 
-    assert Ingest.dlq_readers() ==
-             SubscriberSupervisor.dlq_readers(Ingest.opts()) ++ DlqSupervisor.dlq_readers()
+    assert Ingest.dlq_readers() == SubscriberSupervisor.dlq_readers(Ingest.opts())
 
     assert [%{component: "mq_reader:ingest-dlq:ingest.orders", name: reader}] = DlqSupervisor.dlq_readers()
     assert reader == DlqSupervisor.reader_name()
@@ -171,25 +184,31 @@ defmodule ProjectApp.ConsistencyTest do
     assert dlq_topic[:subscriber][:from_message] == subscriber[:from_message]
     assert dlq_topic[:subscriber][:on_message] == subscriber[:on_message]
 
-    ingest_env = Application.get_env(:project_app, Ingest)
-    dlq_env = Application.get_env(:project_app, DlqSupervisor)
+    ingest_env = Application.get_env(:project, Ingest)
+    dlq_env = Application.get_env(:project, DlqSupervisor)
 
     restore_config!(Ingest)
     restore_config!(DlqSupervisor)
-    Application.put_env(:project_app, Ingest, Keyword.put(ingest_env, :enabled, false))
-    Application.put_env(:project_app, DlqSupervisor, Keyword.put(dlq_env, :enabled, false))
+    Application.put_env(:project, Ingest, Keyword.put(ingest_env, :enabled, false))
+    Application.put_env(:project, DlqSupervisor, Keyword.put(dlq_env, :enabled, false))
 
-    assert Ingest.children() == []
+    assert Ingest.opts()[:enabled] == false
+    assert Ingest.start_link([]) == :ignore
     assert Ingest.watch_list() == []
     assert Ingest.stream_readers() == []
     assert Ingest.kafka_readers() == []
     assert Ingest.dlq_readers() == []
 
+    assert DlqSupervisor.opts()[:enabled] == false
+    assert DlqSupervisor.start_link([]) == :ignore
+    assert DlqSupervisor.watch_list() == []
+    assert DlqSupervisor.dlq_readers() == []
+
     for {reader, read} <- [
           {Core.Mq.Stream.Reader, &Ingest.stream_readers/0},
           {Core.Mq.Kafka.Reader, &Ingest.kafka_readers/0}
         ] do
-      Application.put_env(:project_app, Ingest, Keyword.merge(ingest_env, enabled: true, reader: {reader, []}))
+      Application.put_env(:project, Ingest, Keyword.merge(ingest_env, enabled: true, reader: {reader, []}))
 
       assert [%{component: "mq_reader:ingest:ingest.orders", name: name}] = read.()
       assert name == Ingest.reader_name()
@@ -200,7 +219,9 @@ defmodule ProjectApp.ConsistencyTest do
     subscribers = Reaction.Supervisor.subscribers()
 
     assert subscribers == [Reaction.Subscriber.opts()]
-    assert Enum.map(Reaction.Supervisor.opts()[:topics], & &1[:subscriber]) == subscribers
+
+    assert Enum.map(Reaction.Supervisor.opts()[:topics], &Keyword.delete(&1[:subscriber], :context_factory)) ==
+             subscribers
   end
 
   test "провайдеры PromEx — те же списки, что у деревьев" do
@@ -232,12 +253,18 @@ defmodule ProjectApp.ConsistencyTest do
              Enum.flat_map(ProjectApp.contexts(), & &1.kafka_readers()) ++ Ingest.kafka_readers()
 
     assert ProjectApp.PromEx.Mq.dlq_readers() ==
-             Enum.flat_map(ProjectApp.contexts(), & &1.dlq_readers()) ++ Ingest.dlq_readers()
+             Enum.flat_map(ProjectApp.contexts(), & &1.dlq_readers()) ++
+               Ingest.dlq_readers() ++ DlqSupervisor.dlq_readers()
   end
 
   test "провайдеры Mq: включённое дерево контекста попадает в список" do
     restore_config!(Reaction.Supervisor)
-    Application.put_env(:project_app, Reaction.Supervisor, enabled: true)
+
+    Application.put_env(
+      :project,
+      Reaction.Supervisor,
+      Keyword.put(Application.get_env(:project, Reaction.Supervisor), :enabled, true)
+    )
 
     assert Project.Domain.Orders.Supervision.stream_readers() == Reaction.Supervisor.stream_readers()
     assert ProjectApp.PromEx.Mq.stream_readers() == Reaction.Supervisor.stream_readers() ++ Ingest.stream_readers()
@@ -270,17 +297,14 @@ defmodule ProjectApp.ConsistencyTest do
       {OutboxSupervisor, running_state(App.outbox_opts()[:enabled])},
       {ProjectionSupervisor, running_state(App.projection_opts()[:enabled])},
       {Order.Process, running_state(App.process_opts(Order.Process)[:enabled])},
-      {Reaction.Supervisor, child_state(Reaction.Supervisor.children())},
-      {Ingest, child_state(Ingest.children())},
-      {DlqSupervisor, child_state(DlqSupervisor.children())}
+      {Reaction.Supervisor, running_state(Reaction.Supervisor.opts()[:enabled])},
+      {Ingest, running_state(Ingest.opts()[:enabled])},
+      {DlqSupervisor, running_state(DlqSupervisor.opts()[:enabled])}
     ]
   end
 
   defp running_state(true), do: :running
   defp running_state(false), do: :ignored
-
-  defp child_state([]), do: :absent
-  defp child_state([_child | _rest]), do: :running
 
   defp assert_names_registered!(watch) do
     for %{name: name} <- watch do
@@ -303,12 +327,12 @@ defmodule ProjectApp.ConsistencyTest do
   end
 
   defp restore_config!(key) do
-    previous = Application.fetch_env(:project_app, key)
+    previous = Application.fetch_env(:project, key)
 
     on_exit(fn ->
       case previous do
-        {:ok, value} -> Application.put_env(:project_app, key, value)
-        :error -> Application.delete_env(:project_app, key)
+        {:ok, value} -> Application.put_env(:project, key, value)
+        :error -> Application.delete_env(:project, key)
       end
     end)
   end

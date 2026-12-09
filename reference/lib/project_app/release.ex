@@ -6,7 +6,7 @@ defmodule ProjectApp.Release do
   в `Core.*.Migration`, а порядок и транзакции — в `Core.Release` и `Core.*.Release`.
   """
 
-  @app :project_app
+  @app :project
 
   @doc "Накатить все невыполненные миграции репозиториев из `:ecto_repos`."
   @spec migrate() :: :ok

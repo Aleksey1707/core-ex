@@ -21,7 +21,7 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
   alias Project.Infra.DAO
 
   test "place → событие/outbox → drain → отгрузка → проекция → чтение" do
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
     id = Order.ID.new()
 
     assert {:ok, {:projected, ^id, %Version{value: 1}}} =
@@ -48,7 +48,7 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
   end
 
   test "wait: :none не ждёт проекцию; прогон пачки дочитывает read-модель" do
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
     id = Order.ID.new()
 
     assert {:ok, {:accepted, ^id, %Version{value: 1}}} =
@@ -59,7 +59,7 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
   end
 
   test "повторная обработка того же события не создаёт вторую отгрузку" do
-    context = ProjectApp.ContextFactory.system()
+    context = Project.ContextFactory.system()
     id = Order.ID.new()
 
     assert {:ok, {:projected, ^id, _version}} = Usecases.place(id, order_item("Виджет"), context, wait: 5_000)
@@ -76,7 +76,7 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
 
   defp drain do
     OutboxTest.drain(Order.Reaction.Supervisor.subscribers(),
-      context_factory: &ProjectApp.ContextFactory.system/0
+      context_factory: &Project.ContextFactory.system/0
     )
   end
 

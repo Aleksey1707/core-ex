@@ -152,6 +152,15 @@ reference-dlq: reference-db
 	cd reference && MIX_ENV=stream mix ecto.create --quiet
 	cd reference && MIX_ENV=stream mix run --no-start check.exs --tag dlq
 
+# Cluster-контракт очереди outbox без брокера и лидер-элекции: включённая очередь с
+# кластеризацией не стартует, `allow_cluster: true` — старт с warning, второе дерево на ноде
+# не поднимается, после остановки процессов нет. Обычный `make` и `reference-check` его не гоняют.
+.PHONY: reference-cluster
+reference-cluster: reference-db
+	cd reference && MIX_ENV=check mix deps.get --check-locked
+	cd reference && MIX_ENV=check mix compile --no-optional-deps --warnings-as-errors
+	cd reference && MIX_ENV=check mix run --no-start --no-compile check.exs --tag cluster
+
 # Тесты, которым нужен живой RabbitMQ Stream (по умолчанию исключены тегом).
 .PHONY: test-stream
 test-stream: infra-up

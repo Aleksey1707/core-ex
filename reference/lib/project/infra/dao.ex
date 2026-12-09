@@ -7,6 +7,6 @@ defmodule Project.Infra.DAO do
   """
 
   use Core.DAO,
-    otp_app: :project_app,
+    otp_app: :project,
     adapter: Ecto.Adapters.Postgres
 end

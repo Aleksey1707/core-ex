@@ -29,6 +29,7 @@ make reference-check    # из корня библиотеки: сборка, т
 make reference-stream   # tagged-прогон RabbitMQ Stream на живом брокере
 make reference-kafka    # tagged-прогон Kafka на живом брокере
 make reference-dlq      # tagged-прогон Postgres DLQ на живом RabbitMQ Stream
+make reference-cluster  # tagged-прогон cluster-контракта outbox без брокера
 make reference-db       # только Postgres (podman compose); при DOCKER=true — no-op
 ```
 
@@ -67,7 +68,8 @@ make reference-dlq      # MIX_ENV=stream; Postgres DLQ входа поверх �
 
 Сценарии используют те же публичные адаптеры и конфигурацию `ProjectIngest`, что приложение.
 Postgres DLQ проверяется детерминированно в `make reference-check` и повторно на живом
-источнике целью `make reference-dlq`; cluster — отдельный прогон.
+источнике целью `make reference-dlq`; cluster — отдельный прогон `make reference-cluster`
+(раздел «Cluster outbox»).
 
 ## Базы
 
@@ -90,11 +92,16 @@ Reference использует только свои БД:
   `inventory_items` (делегирующие миграции библиотеки накатываются на настоящую БД);
 - установку с ожидающей аддитивной миграцией: базовая версия → `Release.migrate/0` → новая
   колонка; `Release.rollback/1` и повторный `Release.migrate/0`;
-- release-задачи `outbox_requeue/1`, `outbox_republish_since/1`, `dlq_requeue/1`;
-- старт и штатную остановку `ProjectApp.Supervisor`, ключевые дети и порядок;
-- overlay: `Core.Outbox.Supervisor` и `Core.Es.Projection.Supervisor` выключены, процесс
-  `Order.Process` выключен, дерево реакции не поднимается, `watch_list/0` пуст у выключенных
-  деревьев, выбрана `Project.Authz.Stub`, `ProjectApp.PromEx.plugins/0` собирается;
+- release-задачи `outbox_requeue/1`, `outbox_republish_since/1`, `dlq_requeue/1` на пустых
+  таблицах при старте и повторно на непустых: синтетическая `:failed`-запись возвращается в
+  `:new`, а события `order.placed` переопубликовываются в outbox топика `orders`;
+- старт и штатную остановку `ProjectApp.Supervisor`, ключевые дети и порядок; корни
+  `ProjectIngest.Source.Supervisor` и `ProjectIngest.Dlq.Supervisor` — самостоятельные дети
+  дерева, выключенный корень виден в `which_children/1` с `pid: :undefined`;
+- overlay: `Core.Outbox.Supervisor` и `Core.Es.Projection.Supervisor` выключены
+  (`await: :inline`), процесс `Order.Process` выключен, корень реакции отдаёт `:ignore`,
+  `watch_list/0` пуст у выключенных деревьев, выбрана `Project.Authz.Stub` с реестром
+  `ProjectApp.authz_namespaces/0`, `ProjectApp.PromEx.plugins/0` собирается;
 - сценарий `app-crud`: `create → get` через read-схему → `rename → get`;
 - сценарий `app-es`: `Order.Process.execute` (inline) → `order.placed` в `es_events` и outbox
   `:new` → `Core.Outbox.Test.drain` → `Shipment` → `Order.Projection.await` → `Order.ReadRepo.get`;
@@ -125,7 +132,7 @@ Reference использует только свои БД:
   (`{:reject, %Error{ns: :ingest}}`) сразу пишет строку `dead` с причиной `rejected`, текстом
   ошибки, телом исходной записи и позицией источника (`Core.Mq.Position`) и коммитит сообщение
   в источнике.
-- `ProjectIngest.Dlq.Supervisor` — отдельное дерево перечитывания: `Core.Mq.Dlq.Reader` на том
+- `ProjectIngest.Dlq.Supervisor` — отдельный корень перечитывания: `Core.Mq.Dlq.Reader` на том
   же топике и с тем же `subscriber_name:`, те же `from_message`/`on_message`, но свой процесс
   подписчика и свой `dlq_writer` для повторного отказа. Повторный отказ пишет новую строку
   `dead`, а прежняя становится `processed`.
@@ -188,3 +195,18 @@ runbook (`docs/rules/app/14-events-outbox.md`, «Ручной failover полл�
 
 Сценарий падает с явным сообщением, если RTO превысил 5 000 мс или нарушен порядок: тогда
 ручного переноса недостаточно и нужно отдельное решение о lease/leader election с fencing.
+
+## Cluster outbox
+
+`make reference-cluster` (`MIX_ENV=check`, без брокера) гоняет `check.exs --tag cluster` —
+cluster-контракт `Core.Outbox.Supervisor` без leader election
+(`docs/rules/app/14-events-outbox.md`, «Единственность поллера»):
+
+1. включённая очередь с `cluster_query: "reference.internal"` без `allow_cluster` падает
+   `ArgumentError` с текстом про `allow_cluster` — две ноды не поднимут поллеры;
+2. с `allow_cluster: true` дерево стартует, а в лог уходит `warning` о порядке доставки между
+   нодами (сценарий перехватывает его `ExUnit.CaptureLog`);
+3. второй `start_link/1` на ноде возвращает `{:error, {:already_started, pid}}`;
+4. после `Supervisor.stop/1` супервизор, поллер, writer и cleaner не зарегистрированы.
+
+Цель не входит в `default`; обычный `make reference-check` не меняется.

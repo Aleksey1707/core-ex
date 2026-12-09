@@ -1,9 +1,9 @@
 defmodule ProjectIngest.Dlq.Supervisor do
   @moduledoc """
-  Дерево перечитывания Postgres DLQ входа: `Core.Mq.Dlq.Reader` под тем же обработчиком, что у
-  исходного топика.
+  Корень компонента перечитывания Postgres DLQ входа: `Core.Mq.Dlq.Reader` под тем же обработчиком,
+  что у исходного топика.
 
-  Отдельное дерево, а не топик источника: DLQ лежит в таблице `mq_dlq`, и читатель
+  Отдельный корень, а не дерево источника: DLQ лежит в таблице `mq_dlq`, и читатель
   перечитывания стоит на топике источника с тем же `subscriber_name:`, которым писал
   `ProjectIngest.Source.DlqWriter`. Свой `dlq_writer` нужен для повторного отказа: перечитанное
   и снова отклонённое сообщение возвращается в ту же таблицу новой строкой `dead`.
@@ -15,32 +15,63 @@ defmodule ProjectIngest.Dlq.Supervisor do
   на `Project.Infra` (`docs/rules/app/10-architecture.md`, «Boundary»).
   """
 
+  use Supervisor
+
+  require Logger
+
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
   alias ProjectIngest.Dlq.Subscriber
   alias ProjectIngest.Source.Subscriber, as: SourceSubscriber
 
   @component "ingest-dlq"
 
+  @config_schema [
+    enabled: [type: :boolean, required: true, doc: "Тумблер компонента."],
+    repo: [
+      type: :atom,
+      required: true,
+      doc: "Репозиторий Postgres DLQ; граница входа получает его опцией, а не литералом."
+    ],
+    context_factory: [
+      type: {:fun, 0},
+      required: true,
+      doc: "Фабрика `Core.Context` подписчика: usecase получает актора от приложения."
+    ],
+    poll_interval_ms: [
+      type: :pos_integer,
+      default: 1_000,
+      doc: "Период опроса DLQ-читателя, мс: `requeued`-записи появляются командой оператора."
+    ]
+  ]
+  @config NimbleOptions.new!(@config_schema)
+
+  @doc """
+  Старт корня компонента; `:ignore` — компонент отключён.
+
+  ## Конфигурация
+
+  `config :project, ProjectIngest.Dlq.Supervisor` из `config/runtime.exs`:
+
+  #{Core.Options.docs(@config_schema)}
+  """
+  @spec start_link([]) :: Supervisor.on_start()
+
+  def start_link([]) do
+    config = config()
+
+    if Keyword.fetch!(config, :enabled) do
+      Logger.info("ingest-dlq: перечитывание Postgres DLQ запущено")
+      Supervisor.start_link(__MODULE__, config, name: __MODULE__)
+    else
+      Logger.info("ingest-dlq: перечитывание Postgres DLQ отключено")
+      :ignore
+    end
+  end
+
   @doc "Опции дерева перечитывания; их же принимают списки наблюдения и провайдеры метрик."
   @spec opts() :: keyword()
 
-  def opts do
-    [
-      enabled: enabled?(),
-      component: @component,
-      name: __MODULE__,
-      dlq_writer:
-        {Core.Mq.Dlq.Writer, repo: repo(), subscriber_name: SourceSubscriber.subscriber_name(), name: rewriter_name()},
-      topics: [[reader: reader(), subscriber: subscriber()]]
-    ]
-  end
-
-  @doc "Дети корня приложения: выключенное дерево не занимает процессов."
-  @spec children() :: [Supervisor.child_spec() | {module(), term()}]
-
-  def children do
-    if enabled?(), do: [{SubscriberSupervisor, opts()}], else: []
-  end
+  def opts, do: tree_opts(config())
 
   @doc "Процессы дерева под наблюдением; у выключенного дерева элементов нет."
   @spec watch_list() :: [%{component: String.t(), name: GenServer.name()}]
@@ -51,6 +82,11 @@ defmodule ProjectIngest.Dlq.Supervisor do
   @spec dlq_readers() :: [%{component: String.t(), name: GenServer.name()}]
 
   def dlq_readers, do: SubscriberSupervisor.dlq_readers(opts())
+
+  @doc "Имя процесса дерева перечитывания под корнем."
+  @spec tree_name() :: GenServer.name()
+
+  def tree_name, do: Module.concat(__MODULE__, Tree)
 
   @doc "Handle читателя `Core.Mq.Dlq.Reader`."
   @spec reader_name() :: GenServer.name()
@@ -67,33 +103,43 @@ defmodule ProjectIngest.Dlq.Supervisor do
 
   def rewriter_name, do: Module.concat(__MODULE__, Rewriter)
 
+  @impl true
+  def init(config) do
+    Supervisor.init([{SubscriberSupervisor, tree_opts(config)}], strategy: :one_for_one)
+  end
+
   # ---
 
-  defp reader do
+  defp tree_opts(config) do
+    [
+      enabled: Keyword.fetch!(config, :enabled),
+      component: @component,
+      name: tree_name(),
+      dlq_writer:
+        {Core.Mq.Dlq.Writer,
+         repo: Keyword.fetch!(config, :repo), subscriber_name: SourceSubscriber.subscriber_name(), name: rewriter_name()},
+      topics: [[reader: reader(config), subscriber: subscriber(config)]]
+    ]
+  end
+
+  defp reader(config) do
     {Core.Mq.Dlq.Reader,
-     repo: repo(),
+     repo: Keyword.fetch!(config, :repo),
      topic: Core.Mq.Topic.new!(SourceSubscriber.topic()),
      subscriber_name: SourceSubscriber.subscriber_name(),
      name: reader_name()}
   end
 
   # Usecase контекста получает актора от фабрики приложения, а не собирает контекст на месте.
-  # `poll_interval_ms` из конфигурации — тестовый overlay: тест гоняет цикл явным `run_once/1`,
-  # и фоновый опрос не должен забирать возвращённую запись раньше проверки.
-  defp subscriber do
-    opts = Keyword.put_new(Subscriber.opts(), :context_factory, config(:context_factory, &Core.Context.new/0))
-
-    case config(:poll_interval_ms, nil) do
-      nil -> opts
-      interval -> Keyword.put(opts, :poll_interval_ms, interval)
-    end
+  defp subscriber(config) do
+    Subscriber.opts()
+    |> Keyword.put_new(:context_factory, Keyword.fetch!(config, :context_factory))
+    |> Keyword.put(:poll_interval_ms, Keyword.fetch!(config, :poll_interval_ms))
   end
 
-  defp repo, do: Keyword.fetch!(env(), :repo)
-
-  defp enabled?, do: Keyword.get(env(), :enabled, false)
-
-  defp config(key, default), do: Keyword.get(env(), key, default)
-
-  defp env, do: :project_app |> Application.get_env(__MODULE__, [])
+  defp config do
+    :project
+    |> Application.fetch_env!(__MODULE__)
+    |> Core.Options.validate!(@config, "config :project, #{inspect(__MODULE__)}")
+  end
 end

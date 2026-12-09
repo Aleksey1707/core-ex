@@ -32,7 +32,7 @@ defmodule ProjectApp.Application do
         Enum.map(processes(), &{&1, process_opts(&1)}) ++
         Enum.flat_map(contexts(), & &1.children()) ++
         broker_children() ++
-        ProjectIngest.Source.Supervisor.children()
+        [{ProjectIngest.Source.Supervisor, []}, {ProjectIngest.Dlq.Supervisor, []}]
 
     Supervisor.start_link(children, strategy: :one_for_one, name: ProjectApp.Supervisor)
   end
@@ -41,16 +41,16 @@ defmodule ProjectApp.Application do
   @spec outbox_opts() :: keyword()
 
   def outbox_opts do
-    :project_app
+    :project
     |> Application.get_env(OutboxSupervisor, [])
-    |> Keyword.put(:context_factory, &ProjectApp.ContextFactory.system/0)
+    |> Keyword.put(:context_factory, &Project.ContextFactory.system/0)
   end
 
   @doc "Опции дерева проекций; список проекций склеен из объявлений контекстов."
   @spec projection_opts() :: keyword()
 
   def projection_opts do
-    :project_app
+    :project
     |> Application.get_env(ProjectionSupervisor, [])
     |> Keyword.put(:projections, Enum.flat_map(contexts(), & &1.projections()))
   end
@@ -64,7 +64,7 @@ defmodule ProjectApp.Application do
   @spec process_opts(module()) :: keyword()
 
   def process_opts(process) when is_atom(process) do
-    :project_app |> Application.get_env(process, []) |> Keyword.put_new(:enabled, false)
+    :project |> Application.get_env(process, []) |> Keyword.put_new(:enabled, false)
   end
 
   @doc """
@@ -80,23 +80,24 @@ defmodule ProjectApp.Application do
       OutboxSupervisor.watch_list(outbox_opts()) ++
       ProjectionSupervisor.watch_list(projection_opts()) ++
       Enum.flat_map(contexts(), & &1.watch_list()) ++
-      ProjectIngest.Source.Supervisor.watch_list()
+      ProjectIngest.Source.Supervisor.watch_list() ++
+      ProjectIngest.Dlq.Supervisor.watch_list()
   end
 
   @doc "Брокер tagged-прогона из конфигурации; `nil` — соединение и клиент не поднимаются."
   @spec broker() :: :rabbit_stream | :kafka | nil
 
-  def broker, do: Application.get_env(:project_app, :broker)
+  def broker, do: Application.get_env(:project, :broker)
 
   @doc "Endpoints клиента `:brod` tagged-прогона Kafka."
   @spec kafka_endpoints() :: [{charlist(), pos_integer()}]
 
-  def kafka_endpoints, do: Application.fetch_env!(:project_app, :kafka_endpoints)
+  def kafka_endpoints, do: Application.fetch_env!(:project, :kafka_endpoints)
 
   @doc "Id клиента `:brod` tagged-прогона Kafka."
   @spec kafka_client() :: atom()
 
-  def kafka_client, do: Application.fetch_env!(:project_app, :kafka_client)
+  def kafka_client, do: Application.fetch_env!(:project, :kafka_client)
 
   # ---
 

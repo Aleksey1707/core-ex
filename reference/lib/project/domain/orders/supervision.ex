@@ -16,7 +16,7 @@ defmodule Project.Domain.Orders.Supervision do
   @doc "Корни компонентов контекста в порядке старта."
   @spec children() :: [Supervisor.child_spec() | module() | {module(), term()}]
 
-  def children, do: Order.Reaction.Supervisor.children()
+  def children, do: [{Order.Reaction.Supervisor, []}]
 
   @doc "Процессы контекста под наблюдением: процесс агрегата и дерево реакции."
   @spec watch_list() :: [%{component: String.t(), name: GenServer.name()}]
@@ -40,5 +40,5 @@ defmodule Project.Domain.Orders.Supervision do
 
   # ---
 
-  defp process_opts, do: :project_app |> Application.get_env(Order.Process, []) |> Keyword.put_new(:enabled, false)
+  defp process_opts, do: :project |> Application.get_env(Order.Process, []) |> Keyword.put_new(:enabled, false)
 end
