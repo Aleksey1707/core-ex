@@ -171,10 +171,13 @@ defmodule ProjectApp.ConsistencyTest do
     assert dlq_topic[:subscriber][:from_message] == subscriber[:from_message]
     assert dlq_topic[:subscriber][:on_message] == subscriber[:on_message]
 
+    ingest_env = Application.get_env(:project_app, Ingest)
+    dlq_env = Application.get_env(:project_app, DlqSupervisor)
+
     restore_config!(Ingest)
     restore_config!(DlqSupervisor)
-    Application.put_env(:project_app, Ingest, enabled: false)
-    Application.put_env(:project_app, DlqSupervisor, enabled: false)
+    Application.put_env(:project_app, Ingest, Keyword.put(ingest_env, :enabled, false))
+    Application.put_env(:project_app, DlqSupervisor, Keyword.put(dlq_env, :enabled, false))
 
     assert Ingest.children() == []
     assert Ingest.watch_list() == []
@@ -186,7 +189,7 @@ defmodule ProjectApp.ConsistencyTest do
           {Core.Mq.Stream.Reader, &Ingest.stream_readers/0},
           {Core.Mq.Kafka.Reader, &Ingest.kafka_readers/0}
         ] do
-      Application.put_env(:project_app, Ingest, enabled: true, reader: {reader, []})
+      Application.put_env(:project_app, Ingest, Keyword.merge(ingest_env, enabled: true, reader: {reader, []}))
 
       assert [%{component: "mq_reader:ingest:ingest.orders", name: name}] = read.()
       assert name == Ingest.reader_name()

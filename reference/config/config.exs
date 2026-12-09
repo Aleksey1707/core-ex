@@ -32,14 +32,18 @@ config :project_app, Project.Domain.Orders.Order.Process, enabled: true
 config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: false
 
 # В check/test источник читает fake-читатель; живой Stream/Kafka — только в tagged-окружениях.
+# `repo:` деревьев DLQ приходит опцией компонента, а не литералом в `ProjectIngest`
+# (`docs/rules/app/10-architecture.md`, «Boundary»).
 config :project_app, ProjectIngest.Source.Supervisor,
   enabled: false,
+  repo: Project.Infra.DAO,
   context_factory: &ProjectApp.ContextFactory.system/0
 
 # Перечитывание Postgres DLQ входа включается независимо от источника: возвращённые записи
 # разбираются и при остановленном чтении внешней системы.
 config :project_app, ProjectIngest.Dlq.Supervisor,
   enabled: false,
+  repo: Project.Infra.DAO,
   context_factory: &ProjectApp.ContextFactory.system/0
 
 config :logger, level: :warning

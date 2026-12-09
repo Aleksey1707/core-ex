@@ -10,6 +10,9 @@ defmodule ProjectIngest.Dlq.Supervisor do
 
   Дерево включается независимо от источника: возвращённые записи можно разобрать и при
   остановленном чтении внешней системы.
+
+  Репозиторий (`repo:`) приходит опцией компонента из конфигурации: граница входа не ссылается
+  на `Project.Infra` (`docs/rules/app/10-architecture.md`, «Boundary»).
   """
 
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
@@ -27,8 +30,7 @@ defmodule ProjectIngest.Dlq.Supervisor do
       component: @component,
       name: __MODULE__,
       dlq_writer:
-        {Core.Mq.Dlq.Writer,
-         repo: Project.Infra.DAO, subscriber_name: SourceSubscriber.subscriber_name(), name: rewriter_name()},
+        {Core.Mq.Dlq.Writer, repo: repo(), subscriber_name: SourceSubscriber.subscriber_name(), name: rewriter_name()},
       topics: [[reader: reader(), subscriber: subscriber()]]
     ]
   end
@@ -69,7 +71,7 @@ defmodule ProjectIngest.Dlq.Supervisor do
 
   defp reader do
     {Core.Mq.Dlq.Reader,
-     repo: Project.Infra.DAO,
+     repo: repo(),
      topic: Core.Mq.Topic.new!(SourceSubscriber.topic()),
      subscriber_name: SourceSubscriber.subscriber_name(),
      name: reader_name()}
@@ -86,6 +88,8 @@ defmodule ProjectIngest.Dlq.Supervisor do
       interval -> Keyword.put(opts, :poll_interval_ms, interval)
     end
   end
+
+  defp repo, do: Keyword.fetch!(env(), :repo)
 
   defp enabled?, do: Keyword.get(env(), :enabled, false)
 

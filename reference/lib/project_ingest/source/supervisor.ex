@@ -13,6 +13,9 @@ defmodule ProjectIngest.Source.Supervisor do
   нём не повторяется, а читатель перечитывания стоит на том же топике источника. Оба дерева
   идут детьми компонента, и списки наблюдения/метрик склеены здесь же: у границы входа один
   Postgres DLQ.
+
+  Репозиторий DLQ (`repo:`) приходит опцией компонента из конфигурации: граница входа не
+  ссылается на `Project.Infra` (`docs/rules/app/10-architecture.md`, «Boundary»).
   """
 
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
@@ -36,8 +39,7 @@ defmodule ProjectIngest.Source.Supervisor do
       component: @component,
       name: __MODULE__,
       dlq_writer:
-        {Core.Mq.Dlq.Writer,
-         repo: Project.Infra.DAO, subscriber_name: Subscriber.subscriber_name(), name: dlq_writer_name()},
+        {Core.Mq.Dlq.Writer, repo: repo(), subscriber_name: Subscriber.subscriber_name(), name: dlq_writer_name()},
       topics: Enum.map(subscribers(), &[reader: reader(&1), subscriber: subscriber(&1)])
     ]
   end
@@ -99,6 +101,8 @@ defmodule ProjectIngest.Source.Supervisor do
 
   # Usecase контекста получает актора от фабрики приложения, а не собирает контекст на месте.
   defp subscriber(opts), do: Keyword.put_new(opts, :context_factory, config(:context_factory, &Core.Context.new/0))
+
+  defp repo, do: Keyword.fetch!(env(), :repo)
 
   defp enabled?, do: Keyword.get(env(), :enabled, false)
 

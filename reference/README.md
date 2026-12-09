@@ -115,10 +115,12 @@ Reference использует только свои БД:
 (`docs/rules/app/14-events-outbox.md`, «DLQ в Postgres»).
 
 - `ProjectIngest.Source.Supervisor` передаёт дереву источника
-  `dlq_writer: {Core.Mq.Dlq.Writer, repo: Project.Infra.DAO, subscriber_name: ...}`. Отказ
-  `from_message`/`on_message` (`{:reject, %Error{ns: :ingest}}`) сразу пишет строку `dead` с
-  причиной `rejected`, текстом ошибки, телом исходной записи и позицией источника
-  (`Core.Mq.Position`) и коммитит сообщение в источнике.
+  `dlq_writer: {Core.Mq.Dlq.Writer, repo: ..., subscriber_name: ...}`; `repo:` приходит опцией
+  компонента из `config/config.exs`, а не литералом в границе входа
+  (`docs/rules/app/10-architecture.md`, «Boundary»). Отказ `from_message`/`on_message`
+  (`{:reject, %Error{ns: :ingest}}`) сразу пишет строку `dead` с причиной `rejected`, текстом
+  ошибки, телом исходной записи и позицией источника (`Core.Mq.Position`) и коммитит сообщение
+  в источнике.
 - `ProjectIngest.Dlq.Supervisor` — отдельное дерево перечитывания: `Core.Mq.Dlq.Reader` на том
   же топике и с тем же `subscriber_name:`, те же `from_message`/`on_message`, но свой процесс
   подписчика и свой `dlq_writer` для повторного отказа. Повторный отказ пишет новую строку

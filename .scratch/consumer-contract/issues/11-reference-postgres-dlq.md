@@ -40,6 +40,10 @@
 Обычный `make reference-check` детерминирован: в тестовом overlay фоновый опрос дерева DLQ
 выключен, цикл гоняется явным `run_once/1`.
 
+Исправление после ревью: `repo:` деревьев DLQ приходит опцией компонента (`config/config.exs`),
+`ProjectIngest` больше не держит `Project.Infra` в `deps` и не ссылается на `Project.Infra.DAO`
+литералом в `lib/project_ingest/**` (`docs/rules/app/10-architecture.md`, «Boundary»).
+
 ## CHANGELOG
 
 ### Новое
