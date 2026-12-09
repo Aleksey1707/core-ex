@@ -344,8 +344,8 @@ Core.Otel.set_attributes(%{"client.id" => InCodec.dump(client.id)})
 | Алерт | PromQL | Смысл |
 |---|---|---|
 | `OutboxQueueFailedGrowing` | `max(project_prom_ex_outbox_queue_count{status="failed"}) > 0`, `for: <порог>` | записи в `:failed` ждут оператора: `Cleaner` их не удаляет |
-| `OutboxFailedDelivery` | `sum(increase(project_prom_ex_outbox_delivery_total{outcome="failed"}[5m])) > 0 or sum(project_prom_ex_outbox_delivery_total{outcome="failed"} unless last_over_time(project_prom_ex_outbox_delivery_total{outcome="failed"}[5m] offset 5m)) > 0` | запись исчерпала `max_attempts` и ушла в `:failed` |
-| `OutboxOldestNewHigh` | `max(project_prom_ex_outbox_queue_oldest_age_seconds) > <порог>`, `for: <порог>` | очередь не разгребается: поллер не запущен, топик вне фильтров поллеров, брокер недоступен или голова очереди раз за разом уходит в backoff |
+| `OutboxFailedDelivery` | `sum(increase(project_prom_ex_outbox_delivery_total{outcome="failed"}[5m])) > 0 or sum(project_prom_ex_outbox_delivery_total{outcome="failed"} unless last_over_time(project_prom_ex_outbox_delivery_total{outcome="failed"}[5m] offset 5m)) > 0` | запись получила record-отказ (неотправляемая нагрузка/ключ/заголовки) и исчерпала `max_attempts`, ушла в `:failed`; transport-отказы сюда не входят |
+| `OutboxOldestNewHigh` | `max(project_prom_ex_outbox_queue_oldest_age_seconds) > <порог>`, `for: <порог>` | очередь не разгребается: поллер не запущен, топик вне фильтров поллеров, брокер недоступен (затянувшийся transport-отказ, `attempts` при этом не растёт) или голова очереди раз за разом уходит в backoff |
 | `OutboxExpiredLocks` | `max(project_prom_ex_outbox_queue_expired_locks_count) > 0`, `for: <порог>` | аренда `:in_work` истекла: поллер остановлен посреди пачки или цикл дольше `lock_duration` |
 | `MqPublishErrors` | `sum by (topic) (increase(project_prom_ex_mq_publish_total{result!="ok"}[5m])) > 0 or sum by (topic) (project_prom_ex_mq_publish_total{result!="ok"} unless last_over_time(project_prom_ex_mq_publish_total{result!="ok"}[5m] offset 5m)) > 0` | публикация в RabbitMQ Stream отказала или не подтверждена брокером; у Kafka — то же условие по `project_prom_ex_mq_kafka_publish_total{result="error"}` |
 | `MqDecodeDrops` | `sum by (topic) (increase(project_prom_ex_mq_decode_drop_total[5m])) > 0 or sum by (topic) (project_prom_ex_mq_decode_drop_total unless last_over_time(project_prom_ex_mq_decode_drop_total[5m] offset 5m)) > 0` | reader пропустил запись без обработки: конверт не разобран, в конверте чужой топик или чанк с sub-entry batching; у Kafka — то же условие по `project_prom_ex_mq_kafka_decode_drop_total`: запись не принимает `Mq.Message` |
@@ -374,6 +374,11 @@ Core.Otel.set_attributes(%{"client.id" => InCodec.dump(client.id)})
 - Gauge очереди outbox (`queue_count`, `queue_oldest_age_seconds`, `queue_expired_locks_count`)
   и DLQ в Postgres (`mq_dlq_count`) каждая нода считает по одной таблице: агрегировать SHOULD
   через `max`, а не `sum` — сумма умножила бы значение на число нод.
+- Класс отказа доставки outbox виден по `outbox_delivery_failures_total{class, topic}`:
+  счётчик считает сбойную голову пачки, `class` — `transport` / `record`. Имена
+  `outbox_delivery_total{outcome, topic}` и `outbox_poller_failed_total{result}` не менялись,
+  но их смысл сузился: `outcome="failed"` — record-терминал, а затянувшийся transport-отказ
+  ловится `OutboxOldestNewHigh`, не `failed`.
 - `WorkerDown` верен, только пока в `watch:` нет элементов выключенного поддерева
   (`17-otp-concurrency.md`, «Дерево процессов»).
 - `PromExCollectFailing` SHOULD нести `for:`: единичный отказ опроса (таймаут пула на пике)

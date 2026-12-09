@@ -5,6 +5,11 @@ defmodule Core.Outbox.Poller do
   Один sequential publisher: порядок в брокере = `order_by: [created_at, id]` reserve.
   При ошибке в середине батча — fail-stop (хвост `requeue` без attempts).
 
+  Класс отказа решает судьбу сбойной головы: `:transport` (`Delivery.Failure`) —
+  `requeue` без роста `attempts`, цикл уходит в backoff; `:record` — `attempts` +1 и
+  `:new`/`:failed` по `max_attempts`. Legacy-форма `%Error{}` от чужой `Delivery`
+  трактуется как `:record`.
+
   После `:processed` — drain (`schedule(0)`). При `:retry` (хоть одна запись пачки не
   опубликована), idle или ошибке цикла — adaptive backoff от `idle_min_ms` до
   `poll_interval_ms`. `wake/1` будит цикл досрочно (после commit `append`); входящие
@@ -25,6 +30,7 @@ defmodule Core.Outbox.Poller do
   alias Core.Exc
   alias Core.Outbox
   alias Core.Outbox.Delivery
+  alias Core.Outbox.Delivery.Failure
   alias Core.Outbox.Record
   alias Core.Outbox.Supervisor.Mark
   alias Core.Telemetry
@@ -65,7 +71,7 @@ defmodule Core.Outbox.Poller do
     idle_min_ms: [type: :pos_integer, required: true, doc: "Первая пауза backoff, мс."],
     batch_size: Core.Options.Type.prim_option(Core.Outbox.BatchSize, "Сколько записей резервирует цикл."),
     lock_duration: Core.Options.Type.prim_option(Core.Outbox.LockDuration, "Аренда зарезервированной пачки."),
-    max_attempts: Core.Options.Type.prim_option(Core.Outbox.Attempts, "Попытки доставки записи до `:failed`."),
+    max_attempts: Core.Options.Type.prim_option(Core.Outbox.Attempts, "Record-отказы записи до `:failed`."),
     topics: [
       type: {:custom, Core.Outbox, :topics_filter, []},
       type_doc: "`t:Core.Outbox.topics_filter/0`",
@@ -359,14 +365,24 @@ defmodule Core.Outbox.Poller do
       :ok ->
         Enum.map(records, &mark_published_one(&1, published_at, at))
 
-      {:error, index, %Error{} = error}
-      when is_integer(index) and index >= 0 and index < length(records) ->
-        apply_fail_stop(records, index, error, state.max_attempts, published_at, at)
+      {:error, index, %Failure{} = failure} ->
+        fail_stop(records, index, failure, state, published_at, at)
 
+      # Legacy-форма: чужая Delivery ещё не знает класса. Сохраняем прежнюю семантику —
+      # отказ расходует attempts как record; transport-защиту даёт только %Failure{}.
       {:error, index, %Error{} = error} ->
-        log_bad_index(state.delivery_module, index, length(records), error)
-        apply_fail_stop(records, 0, error, state.max_attempts, published_at, at)
+        fail_stop(records, index, %Failure{class: :record, error: error}, state, published_at, at)
     end
+  end
+
+  defp fail_stop(records, index, %Failure{} = failure, %__MODULE__{} = state, published_at, at)
+       when is_integer(index) and index >= 0 and index < length(records) do
+    apply_fail_stop(records, index, failure, state.max_attempts, published_at, at)
+  end
+
+  defp fail_stop(records, index, %Failure{} = failure, %__MODULE__{} = state, published_at, at) do
+    log_bad_index(state.delivery_module, index, length(records), failure.error)
+    apply_fail_stop(records, 0, failure, state.max_attempts, published_at, at)
   end
 
   # `Delivery` и стоящий за ним `Mq.Writer` — точка расширения потребителя (README):
@@ -383,16 +399,23 @@ defmodule Core.Outbox.Poller do
 
   # `index` в границах пачки гарантирует вызывающий, пачка непуста (`run_cycle/2`):
   # промах match'а уйдёт в общий rescue цикла — с backoff и снятием аренды.
-  defp apply_fail_stop(records, index, error, max_attempts, published_at, at) do
+  defp apply_fail_stop(records, index, %Failure{} = failure, max_attempts, published_at, at) do
     {before, [failed | tail]} = Enum.split(records, index)
 
     published = Enum.map(before, &mark_published_one(&1, published_at, at))
-    failed_rec = record_delivery_failure(failed, error, max_attempts, at)
-    log_delivery_failure(failed_rec, error, max_attempts)
+    failed_rec = apply_head_failure(failure.class, failed, failure.error, max_attempts, at)
+    log_delivery_failure(failed_rec, failure, max_attempts)
+    emit_delivery_failure(failure, failed)
     emit_delivery(failed_rec)
     released = Enum.map(tail, &Record.requeue(&1, at))
     published ++ [failed_rec | released]
   end
+
+  # Transport: запись не покинула брокер — попытку не расходуем, голова остаётся первой.
+  defp apply_head_failure(:transport, record, _error, _max_attempts, at), do: Record.requeue(record, at)
+
+  defp apply_head_failure(:record, record, error, max_attempts, at),
+    do: record_delivery_failure(record, error, max_attempts, at)
 
   defp mark_published_one(record, published_at, at) do
     published = Record.mark_published(record, published_at, at)
@@ -425,19 +448,29 @@ defmodule Core.Outbox.Poller do
     end
   end
 
-  defp log_delivery_failure(%Record{status: :failed} = record, error, max_attempts) do
+  defp log_delivery_failure(%Record{status: :failed} = record, %Failure{} = failure, max_attempts) do
     Logger.error(
       "Outbox окончательно провален: id=#{Outbox.ID.format(record.id, :hex)} " <>
+        "class=#{failure.class} " <>
         "attempt=#{Outbox.Attempts.value(record.attempts)}/#{Outbox.Attempts.value(max_attempts)} " <>
-        "ошибка=#{error.message}"
+        "ошибка=#{failure.error.message}"
     )
   end
 
-  defp log_delivery_failure(%Record{} = record, error, max_attempts) do
+  defp log_delivery_failure(%Record{} = record, %Failure{class: :transport} = failure, _max_attempts) do
+    Logger.warning(
+      "Ошибка доставки outbox: отказ транспорта, будет повтор: " <>
+        "id=#{Outbox.ID.format(record.id, :hex)} class=transport " <>
+        "topic=#{Outbox.Topic.value(record.topic)} ошибка=#{failure.error.message}"
+    )
+  end
+
+  defp log_delivery_failure(%Record{} = record, %Failure{class: :record} = failure, max_attempts) do
     Logger.warning(
       "Ошибка доставки outbox, будет повтор: id=#{Outbox.ID.format(record.id, :hex)} " <>
+        "class=record " <>
         "attempt=#{Outbox.Attempts.value(record.attempts)}/#{Outbox.Attempts.value(max_attempts)} " <>
-        "ошибка=#{error.message}"
+        "ошибка=#{failure.error.message}"
     )
   end
 
@@ -475,6 +508,14 @@ defmodule Core.Outbox.Poller do
 
   defp emit_delivery(%Record{status: :new} = record),
     do: do_emit_delivery(:retry, record)
+
+  defp emit_delivery_failure(%Failure{class: class}, %Record{} = record) do
+    :telemetry.execute(
+      Telemetry.event([:outbox, :delivery, :failure]),
+      %{count: 1},
+      %{class: class, topic: Outbox.Topic.value(record.topic)}
+    )
+  end
 
   defp do_emit_delivery(outcome, %Record{} = record) do
     :telemetry.execute(

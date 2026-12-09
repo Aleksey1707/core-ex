@@ -75,7 +75,7 @@ defmodule Core.Outbox do
     | `:new` | ждёт публикации; в этом статусе запись создаётся и в него же возвращается при повторе |
     | `:in_work` | зарезервирована поллером под аренду `lease_id`, публикуется прямо сейчас |
     | `:published` | опубликована в брокер; такие записи удаляет `Cleaner` по TTL |
-    | `:failed` | исчерпаны попытки публикации; разбирает оператор (`mix outbox.requeue`) |
+    | `:failed` | исчерпаны record-отказы публикации; разбирает оператор (`mix outbox.requeue`) |
     """
 
     use Core.Enum,
@@ -143,7 +143,9 @@ defmodule Core.Outbox do
 
   defmodule Attempts do
     @moduledoc """
-    Число попыток публикации.
+    Число record-отказов публикации.
+
+    Transport-отказы счётчик не меняют: их возвращает `Record.requeue/2`.
     """
 
     use Core.Prim.Integer,

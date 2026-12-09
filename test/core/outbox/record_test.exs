@@ -40,7 +40,7 @@ defmodule Core.Outbox.RecordTest do
     assert_in_delta DateTime.to_unix(Outbox.CreatedAt.value(record.created_at)), System.os_time(:second), 5
   end
 
-  test "reserve переводит в :in_work и увеличивает attempts" do
+  test "reserve переводит в :in_work и не меняет attempts" do
     record = sample_record()
     locked_until = Outbox.LockedUntil.now!()
     lease_id = Outbox.LeaseID.new()
@@ -49,9 +49,10 @@ defmodule Core.Outbox.RecordTest do
     assert {:ok, reserved} = Record.reserve(record, locked_until, lease_id, at)
 
     assert reserved.status == :in_work
-    assert Outbox.Attempts.value(reserved.attempts) == 1
+    assert Outbox.Attempts.value(reserved.attempts) == 0
     assert reserved.locked_until == locked_until
     assert reserved.updated_at == at
+    assert reserved.lease_id == lease_id
   end
 
   test "таблица переходов: статус, attempts и токен аренды" do
@@ -64,9 +65,9 @@ defmodule Core.Outbox.RecordTest do
     {:ok, retried} = Record.record_failure(reserved, message, Outbox.Attempts.new!(3), at)
 
     transitions = [
-      {"reserve", reserved, :in_work, 1, lease_id},
-      {"requeue", Record.requeue(reserved, at), :new, 1, lease_id},
-      {"mark_published", Record.mark_published(reserved, Outbox.PublishedAt.now!(), at), :published, 1, lease_id},
+      {"reserve", reserved, :in_work, 0, lease_id},
+      {"requeue", Record.requeue(reserved, at), :new, 0, lease_id},
+      {"mark_published", Record.mark_published(reserved, Outbox.PublishedAt.now!(), at), :published, 0, lease_id},
       {"record_failure/max", failed_at_max, :failed, 1, lease_id},
       {"record_failure/retry", retried, :new, 1, lease_id}
     ]
@@ -79,10 +80,13 @@ defmodule Core.Outbox.RecordTest do
 
     assert reserved.locked_until == locked_until
 
-    # одна резервация — один прирост; следующая попытка добавляет ещё один
+    # резервация попытку не расходует: счётчик двигает только record-отказ
     requeued = Record.requeue(reserved, at)
     assert {:ok, again} = Record.reserve(requeued, locked_until, Outbox.LeaseID.new(), at)
-    assert Outbox.Attempts.value(again.attempts) == 2
+    assert Outbox.Attempts.value(again.attempts) == 0
+
+    assert {:ok, failed_again} = Record.record_failure(again, message, Outbox.Attempts.new!(3), at)
+    assert Outbox.Attempts.value(failed_again.attempts) == 1
   end
 
   test "mark_published очищает lock" do
@@ -154,6 +158,7 @@ defmodule Core.Outbox.RecordTest do
 
     assert failed.status == :new
     assert failed.locked_until == nil
+    assert Outbox.Attempts.value(failed.attempts) == 1
     assert length(failed.errors) == 1
     assert Outbox.Attempt.value(hd(failed.errors).attempt) == 1
   end
@@ -176,6 +181,7 @@ defmodule Core.Outbox.RecordTest do
              )
 
     assert failed.status == :failed
+    assert Outbox.Attempts.value(failed.attempts) == 1
   end
 
   test "ErrorMessage.create обрезает длинный текст" do

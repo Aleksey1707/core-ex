@@ -68,7 +68,8 @@ Postgres 18):
   и так требует одного поллера на топик-группу, поэтому конкуренции за лишние блокировки нет.
 - Реальный `fetch_and_reserve` на 400k строк — 5,3–5,8 мс, включая транзакцию, декодирование
   100 записей кодеком и `UPDATE`. Ранее один только SELECT стоил 128 мс.
-- Резервация меняет только lifecycle-поля (`status`, `attempts`, `locked_until`, `lease_id`,
-  `updated_at`); `payload`, `headers` и `created_at` не переписываются. Инкремент `attempts`
-  в строке (`inc:`) совпадает с инкрементом в структуре (`Record.reserve/4`): обе получены
-  из одной строки под `FOR UPDATE SKIP LOCKED`.
+- Резервация меняет только lifecycle-поля (`status`, `locked_until`, `lease_id`,
+  `updated_at`); `payload`, `headers` и `created_at` не переписываются. `Record.reserve/4`
+  счётчик `attempts` не меняет (его инкрементит только `Record.record_failure/4`), а SQL
+  сохраняет значения структуры без арифметики — в том числе для просроченного `:in_work`,
+  который перехватывается той же пачкой.

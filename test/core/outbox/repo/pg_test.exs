@@ -40,7 +40,7 @@ defmodule Core.Outbox.Repo.PgTest do
 
     assert length(batch) == 2
     assert Enum.all?(batch, &(&1.status == :in_work))
-    assert Enum.all?(batch, &(Outbox.Attempts.value(&1.attempts) == 1))
+    assert Enum.all?(batch, &(Outbox.Attempts.value(&1.attempts) == 0))
     assert Enum.all?(batch, &(&1.locked_until != nil))
   end
 
@@ -81,8 +81,8 @@ defmodule Core.Outbox.Repo.PgTest do
         context
       )
 
-    # попытку посчитала резервация: падение процесса до save_results её не теряет
-    assert row_of(reserved).attempts == 1
+    # резервация попытку не считает: падение процесса до save_results её не расходует
+    assert row_of(reserved).attempts == 0
 
     past =
       DateTime.utc_now()
@@ -100,8 +100,8 @@ defmodule Core.Outbox.Repo.PgTest do
       )
 
     assert Outbox.ID.format(reclaimed.id, :full) == Outbox.ID.format(reserved.id, :full)
-    assert Outbox.Attempts.value(reclaimed.attempts) == 2
-    assert row_of(reclaimed).attempts == 2
+    assert Outbox.Attempts.value(reclaimed.attempts) == 0
+    assert row_of(reclaimed).attempts == 0
   end
 
   test "fetch_and_reserve сливает просроченный in_work и new в общем порядке", %{
@@ -279,8 +279,8 @@ defmodule Core.Outbox.Repo.PgTest do
 
     assert again.id == third.id
 
-    # повтор — следующая попытка: резервация инкрементит счётчик ещё раз
-    assert Outbox.Attempts.value(again.attempts) == 2
+    # повтор не растит счётчик: его двигает только record-отказ
+    assert Outbox.Attempts.value(again.attempts) == 0
     assert Outbox.Attempts.value(failed.attempts) == 1
   end
 
@@ -587,8 +587,9 @@ defmodule Core.Outbox.Repo.PgTest do
         )
 
       assert length(batch) == 2
-      # attempts сброшены: reserve снова выставил 1-ю попытку
-      assert Enum.all?(batch, &(Outbox.Attempts.value(&1.attempts) == 1))
+
+      # attempts сброшены, резервация их не растит: счётчик двигает только record-отказ
+      assert Enum.all?(batch, &(Outbox.Attempts.value(&1.attempts) == 0))
     end
 
     test "список id возвращает только указанные", %{context: context} do
@@ -675,7 +676,7 @@ defmodule Core.Outbox.Repo.PgTest do
     assert after_reserve.errors == before.errors
 
     assert after_reserve.status == :in_work
-    assert after_reserve.attempts == before.attempts + 1
+    assert after_reserve.attempts == before.attempts
     assert after_reserve.lease_id != nil
     assert after_reserve.locked_until != nil
     assert Outbox.Attempts.value(reserved.attempts) == after_reserve.attempts

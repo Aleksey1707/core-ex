@@ -178,7 +178,7 @@ defmodule Core.Outbox.Supervisor do
     max_attempts: [
       type: {:or, [{:custom, __MODULE__, :prim, [Outbox.Attempts]}, nil]},
       type_doc: "`t:pos_integer/0` или `nil`",
-      doc: "При `enabled: true` обязательна; попытки доставки записи."
+      doc: "При `enabled: true` обязательна; record-отказы записи до `:failed`."
     ],
     published_ttl_seconds: [
       type: {:or, [{:custom, __MODULE__, :prim, [Outbox.PublishedTTL]}, nil]},

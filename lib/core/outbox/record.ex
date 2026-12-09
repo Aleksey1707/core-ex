@@ -95,7 +95,11 @@ defmodule Core.Outbox.Record do
   end
 
   @doc """
-  Перевести в `:in_work`, увеличить attempts, выставить аренду.
+  Перевести в `:in_work`, выставить аренду.
+
+  `attempts` не меняет: попытку расходует только record-отказ (`record_failure/4`).
+  Transport-отказ и падение цикла до `save_results` возвращают запись в очередь
+  без потери окна до `:failed`.
 
   `lease_id` — токен аренды: результат доставки принимается репозиторием только
   при совпадении токена в строке. Перехват просроченной аренды другим поллером
@@ -110,17 +114,14 @@ defmodule Core.Outbox.Record do
         %Outbox.LeaseID{} = lease_id,
         %Outbox.UpdatedAt{} = at
       ) do
-    with {:ok, attempts} <- Outbox.Attempts.inc(record.attempts) do
-      {:ok,
-       %{
-         record
-         | status: :in_work,
-           attempts: attempts,
-           locked_until: locked_until,
-           lease_id: lease_id,
-           updated_at: at
-       }}
-    end
+    {:ok,
+     %{
+       record
+       | status: :in_work,
+         locked_until: locked_until,
+         lease_id: lease_id,
+         updated_at: at
+     }}
   end
 
   @doc "Отметить запись опубликованной."
@@ -168,9 +169,10 @@ defmodule Core.Outbox.Record do
   def release(%__MODULE__{} = record, %Outbox.UpdatedAt{} = at), do: requeue(record, at)
 
   @doc """
-  Зафиксировать ошибку публикации.
+  Зафиксировать record-отказ публикации: `attempts` +1.
 
-  При `attempts >= max_attempts` → `:failed`, иначе → `:new` для retry.
+  При `attempts >= max_attempts` → `:failed`, иначе → `:new` для retry. Transport-отказ
+  сюда не попадает: его возвращает `requeue/2` без изменения счётчика.
   """
   @spec record_failure(t(), Outbox.ErrorMessage.t(), Outbox.Attempts.t(), Outbox.UpdatedAt.t()) ::
           Result.t(t())
@@ -181,18 +183,20 @@ defmodule Core.Outbox.Record do
         %Outbox.Attempts{} = max_attempts,
         %Outbox.UpdatedAt{} = at
       ) do
-    with {:ok, attempt} <- Outbox.Attempt.new(Outbox.Attempts.value(record.attempts)) do
+    with {:ok, attempts} <- Outbox.Attempts.inc(record.attempts),
+         {:ok, attempt} <- Outbox.Attempt.new(Outbox.Attempts.value(attempts)) do
       error = Outbox.RecordError.new(attempt, message)
 
       status =
-        if Outbox.Attempts.value(record.attempts) >= Outbox.Attempts.value(max_attempts),
+        if Outbox.Attempts.value(attempts) >= Outbox.Attempts.value(max_attempts),
           do: :failed,
           else: :new
 
       {:ok,
        %{
          record
-         | errors: record.errors ++ [error],
+         | attempts: attempts,
+           errors: record.errors ++ [error],
            locked_until: nil,
            status: status,
            updated_at: at

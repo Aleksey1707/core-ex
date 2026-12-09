@@ -11,6 +11,16 @@ defmodule Core.Outbox.Delivery.Mq do
   всегда первая **неопубликованная** запись: при ошибке encode в середине пачки
   успешно закодированный префикс сначала публикуется, и лишь потом отдаётся ошибка.
 
+  ## Класс отказа
+
+  Ошибка `to_message/1` (Topic/Key/headers) и `Jason.encode` — `:record`: запись
+  неотправляема. Отказ `Writer.put_many/2` — `:transport`, кроме кодов, которыми writer
+  отвергает саму запись: `:invalid_body`, `:invalid_key`, `:invalid_headers`,
+  `:encode_failed` (`Core.Mq.Stream.Codec`) и Kafka `:kafka_publish_failed` с
+  `detail: :empty_body` — это `:record`. Если ошибка encode случилась в середине пачки,
+  а публикация закодированного префикса упала, возвращается ошибка writer'а: префикс
+  важнее. Контракт `Core.Mq.Writer` класс не знает.
+
   ## Трассировка
 
   По semantic conventions (`Core.Otel.Messaging`): на каждое сообщение —
@@ -31,10 +41,14 @@ defmodule Core.Outbox.Delivery.Mq do
   alias Core.Mq.Message
   alias Core.Otel
   alias Core.Outbox
+  alias Core.Outbox.Delivery.Failure
   alias Core.Outbox.Record
   alias Core.Result
 
   require Error
+
+  # Коды writer'а, которыми он отвергает саму запись, а не транспорт.
+  @unsendable_codes [:invalid_body, :invalid_key, :invalid_headers, :encode_failed]
 
   defstruct [:writer_module, :writer]
 
@@ -52,18 +66,18 @@ defmodule Core.Outbox.Delivery.Mq do
 
   @doc "Опубликовать запись outbox через MQ writer."
   @impl true
-  @spec publish(t(), Record.t()) :: Result.unit()
+  @spec publish(t(), Record.t()) :: Result.unit(Failure.t())
 
   def publish(%__MODULE__{} = delivery, %Record{} = record) do
     case publish_many(delivery, [record]) do
       :ok -> :ok
-      {:error, _index, %Error{} = error} -> {:error, error}
+      {:error, _index, %Failure{} = failure} -> {:error, failure}
     end
   end
 
   @doc "Опубликовать записи по порядку; стоп на первой ошибке."
   @impl true
-  @spec publish_many(t(), [Record.t()]) :: :ok | {:error, non_neg_integer(), Error.t()}
+  @spec publish_many(t(), [Record.t()]) :: :ok | {:error, non_neg_integer(), Failure.t()}
 
   def publish_many(%__MODULE__{} = delivery, records) when is_list(records) do
     case encode_messages(records, 0, []) do
@@ -140,8 +154,20 @@ defmodule Core.Outbox.Delivery.Mq do
 
   defp publish_result({:error, index, %Error{} = error}) do
     Otel.record_error(error)
-    {:error, index, error}
+    {:error, index, %Failure{class: classify(error), error: error}}
   end
+
+  # Ошибка encode — отказ записи независимо от кода.
+  defp record_failure(index, %Error{} = error) do
+    Otel.record_error(error)
+    {:error, index, %Failure{class: :record, error: error}}
+  end
+
+  # Writer отвергает неотправляемую запись теми же кодами, что и конверт: для outbox
+  # это record-отказ, а не отказ транспорта.
+  defp classify(%Error{code: code}) when code in @unsendable_codes, do: :record
+  defp classify(%Error{code: :kafka_publish_failed, detail: :empty_body}), do: :record
+  defp classify(%Error{}), do: :transport
 
   # Вызывающий (`Outbox.Poller`) считает всё до индекса опубликованным. Если вернуть
   # индекс ошибки encode, не опубликовав закодированный префикс, эти записи будут
@@ -149,7 +175,7 @@ defmodule Core.Outbox.Delivery.Mq do
   defp publish_prefix(delivery, encoded, index, %Error{} = error) do
     send_batch(delivery, encoded, fn
       :ok ->
-        publish_result({:error, index, error})
+        record_failure(index, error)
 
       {:error, failed, %Error{} = publish_error} ->
         publish_result({:error, failed, publish_error})

@@ -9,6 +9,7 @@ defmodule Core.Outbox.PollerTest do
   alias Core.MqFake
   alias Core.Outbox
   alias Core.Outbox.Delivery
+  alias Core.Outbox.Delivery.Failure
   alias Core.Outbox.Poller
   alias Core.Outbox.Record
   alias Core.Outbox.Repo.Pg.Schema
@@ -51,6 +52,37 @@ defmodule Core.Outbox.PollerTest do
     end
   end
 
+  defmodule FailureDelivery do
+    @moduledoc false
+
+    alias Core.Error
+    alias Core.Outbox.Delivery.Failure
+
+    require Error
+
+    def publish(delivery, record), do: publish_many(delivery, [record])
+
+    def publish_many(%{class: class, index: index, code: code}, _records) do
+      error = Error.app(__MODULE__, code: code, ns: :outbox, message: "delivery failed")
+
+      {:error, index, %Failure{class: class, error: error}}
+    end
+  end
+
+  defmodule LegacyErrorDelivery do
+    @moduledoc false
+
+    alias Core.Error
+
+    require Error
+
+    def publish(delivery, record), do: publish_many(delivery, [record])
+
+    def publish_many(_delivery, _records) do
+      {:error, 0, Error.app(__MODULE__, code: :legacy_failed, ns: :outbox, message: "legacy failed")}
+    end
+  end
+
   setup do
     writer = MqFake.Writer.new()
     handler_id = "outbox-poller-#{inspect(self())}"
@@ -60,7 +92,8 @@ defmodule Core.Outbox.PollerTest do
         handler_id,
         [
           [:core, :outbox, :poller, :cycle],
-          [:core, :outbox, :delivery]
+          [:core, :outbox, :delivery],
+          [:core, :outbox, :delivery, :failure]
         ],
         fn event, measurements, metadata, test_pid ->
           send(test_pid, {:telemetry, event, measurements, metadata})
@@ -73,7 +106,9 @@ defmodule Core.Outbox.PollerTest do
     {:ok, context: Context.new(), writer: writer}
   end
 
-  defp start_poller(%Delivery.Mq{writer_module: module, writer: handle}, opts \\ []) do
+  defp start_poller(delivery, opts \\ [])
+
+  defp start_poller(%Delivery.Mq{writer_module: module, writer: handle}, opts) do
     name = Keyword.get_lazy(opts, :name, fn -> :"outbox-poller-#{System.unique_integer([:positive])}" end)
     on_exit(fn -> :persistent_term.erase(Core.Outbox.Supervisor.Mark) end)
 
@@ -89,6 +124,29 @@ defmodule Core.Outbox.PollerTest do
        max_attempts: Keyword.get(opts, :max_attempts, 3),
        published_ttl_seconds: 60,
        cleaner_interval_ms: 86_400_000}
+    )
+
+    Process.whereis(name)
+  end
+
+  # Чужая реализация Delivery в дерево не подставляется: оно собирает Delivery.Mq над
+  # writer'ом. Класс record/legacy проверяем на прямом поллере с отметкой дерева.
+  defp start_poller({module, delivery}, opts) do
+    name = Keyword.get_lazy(opts, :name, fn -> :"outbox-poller-#{System.unique_integer([:positive])}" end)
+    on_exit(fn -> :persistent_term.erase(Core.Outbox.Supervisor.Mark) end)
+    :ok = Core.Outbox.Supervisor.Mark.put([{name, :all}])
+
+    start_supervised!(
+      {Poller,
+       name: name,
+       repo: @repo,
+       delivery_module: module,
+       delivery: delivery,
+       poll_interval_ms: Keyword.get(opts, :poll_interval_ms, 60_000),
+       idle_min_ms: Keyword.get(opts, :idle_min_ms, 50),
+       batch_size: Outbox.BatchSize.new!(Keyword.get(opts, :batch_size, 10)),
+       lock_duration: Outbox.LockDuration.new!(30),
+       max_attempts: Outbox.Attempts.new!(Keyword.get(opts, :max_attempts, 3))}
     )
 
     Process.whereis(name)
@@ -194,6 +252,11 @@ defmodule Core.Outbox.PollerTest do
     TestRepo.one(from(r in Schema, where: r.id == ^id_str, select: r.status))
   end
 
+  defp attempts_of(id) do
+    id_str = Outbox.ID.format(id, :full)
+    TestRepo.one(from(r in Schema, where: r.id == ^id_str, select: r.attempts))
+  end
+
   defp capture_module_logs(module, level, fun) do
     Logger.put_module_level(module, level)
 
@@ -249,10 +312,12 @@ defmodule Core.Outbox.PollerTest do
     for at <- times, do: assert_in_delta(DateTime.to_unix(at), System.os_time(:second), 5)
   end
 
-  test "сбой delivery → retry (status new)", %{context: context} do
+  test "transport-отказ → retry, attempts не растёт и запись не уходит в failed", %{
+    context: context
+  } do
     record = append_record(context, "retry")
     delivery = Delivery.Mq.new(MqFake.Writer, MqFake.Writer.new(fail_at: 0))
-    poller = start_poller(delivery, max_attempts: 3)
+    poller = start_poller(delivery, max_attempts: 1)
 
     log =
       capture_log(fn ->
@@ -260,10 +325,14 @@ defmodule Core.Outbox.PollerTest do
       end)
 
     assert status_of(record.id) == :new
-    assert log =~ "Ошибка доставки outbox, будет повтор"
+    assert log =~ "class=transport"
     assert log =~ "ошибка=publish failed at 0"
+    refute log =~ "Outbox окончательно провален"
 
     assert_receive {:telemetry, [:core, :outbox, :delivery], %{count: 1}, %{outcome: :retry, topic: "products"}}
+
+    assert_receive {:telemetry, [:core, :outbox, :delivery, :failure], %{count: 1},
+                    %{class: :transport, topic: "products"}}
 
     assert_receive {:telemetry, [:core, :outbox, :poller, :cycle], measurements, %{result: :retry}}
 
@@ -275,12 +344,26 @@ defmodule Core.Outbox.PollerTest do
       end)
 
     assert status_of(record.id) == :new
+    assert attempts_of(record.id) == 0
   end
 
-  test "сбой delivery при max_attempts → failed", %{context: context} do
+  test "record-отказ растит attempts и уходит в failed по max_attempts", %{context: context} do
     record = append_record(context, "fail")
-    delivery = Delivery.Mq.new(MqFake.Writer, MqFake.Writer.new(fail_at: 0))
-    poller = start_poller(delivery, max_attempts: 1)
+    delivery = {FailureDelivery, %{class: :record, index: 0, code: :record_failed}}
+    poller = start_poller(delivery, max_attempts: 2)
+
+    _ =
+      capture_log(fn ->
+        assert :retry = Poller.run_once(poller)
+      end)
+
+    assert status_of(record.id) == :new
+    assert attempts_of(record.id) == 1
+
+    assert_receive {:telemetry, [:core, :outbox, :delivery, :failure], %{count: 1},
+                    %{class: :record, topic: "products"}}
+
+    assert_receive {:telemetry, [:core, :outbox, :poller, :cycle], _, %{result: :retry}}
 
     log =
       capture_module_logs(Poller, :debug, fn ->
@@ -288,7 +371,9 @@ defmodule Core.Outbox.PollerTest do
       end)
 
     assert status_of(record.id) == :failed
+    assert attempts_of(record.id) == 2
     assert log =~ "Outbox окончательно провален"
+    assert log =~ "class=record"
     assert log =~ "Опрос outbox: пакет size=1 опубликовано=0 повтор=0 провалено=1"
 
     assert_receive {:telemetry, [:core, :outbox, :delivery], %{count: 1}, %{outcome: :failed, topic: "products"}}
@@ -296,6 +381,23 @@ defmodule Core.Outbox.PollerTest do
     assert_receive {:telemetry, [:core, :outbox, :poller, :cycle], measurements, %{result: :retry}}
 
     assert measurements.failed == 1
+  end
+
+  test "legacy %Error{} от Delivery трактуется как record-отказ", %{context: context} do
+    record = append_record(context, "legacy")
+    poller = start_poller({LegacyErrorDelivery, :unused}, max_attempts: 1)
+
+    log =
+      capture_module_logs(Poller, :debug, fn ->
+        assert :retry = Poller.run_once(poller)
+      end)
+
+    assert status_of(record.id) == :failed
+    assert attempts_of(record.id) == 1
+    assert log =~ "Outbox окончательно провален"
+    assert log =~ "class=record"
+
+    assert_receive {:telemetry, [:core, :outbox, :delivery, :failure], %{count: 1}, %{class: :record}}
   end
 
   test "delivery вернул индекс вне пачки: ничего не помечено published", %{context: context} do
@@ -314,6 +416,8 @@ defmodule Core.Outbox.PollerTest do
     assert log =~ "index=2 size=2"
     assert status_of(r1.id) == :new
     assert status_of(r2.id) == :new
+    assert attempts_of(r1.id) == 0
+    assert attempts_of(r2.id) == 0
   end
 
   test "провал доставки уводит следующий цикл в backoff", %{context: context} do
@@ -388,12 +492,81 @@ defmodule Core.Outbox.PollerTest do
     assert status_of(record.id) == :published
   end
 
-  test "fail-stop: ошибка в середине батча не публикует хвост", %{context: context} do
+  test "fail-stop transport: ошибка в середине батча не публикует хвост и не растит attempts", %{
+    context: context
+  } do
     r1 = append_record(context, "ok1")
     r2 = append_record(context, "fail")
     r3 = append_record(context, "tail")
 
     delivery = Delivery.Mq.new(MqFake.Writer, MqFake.Writer.new(fail_at: 1))
+    poller = start_poller(delivery, max_attempts: 1)
+
+    _ =
+      capture_log(fn ->
+        assert :retry = Poller.run_once(poller)
+      end)
+
+    assert status_of(r1.id) == :published
+    assert status_of(r2.id) == :new
+    assert status_of(r3.id) == :new
+    assert attempts_of(r2.id) == 0
+    assert attempts_of(r3.id) == 0
+
+    assert [msg1] = MqFake.Writer.published(delivery.writer)
+    assert msg1.body == Jason.encode!(%{"n" => "ok1"})
+
+    assert_receive {:telemetry, [:core, :outbox, :delivery, :failure], %{count: 1},
+                    %{class: :transport, topic: "products"}}
+
+    assert_receive {:telemetry, [:core, :outbox, :poller, :cycle], measurements, %{result: :retry}}
+
+    assert measurements.published == 1
+    assert measurements.retry == 2
+    assert measurements.failed == 0
+  end
+
+  test "fail-stop record: голова уходит в failed, хвост остаётся в очереди", %{
+    context: context
+  } do
+    r1 = append_record(context, "ok1")
+    r2 = append_record(context, "fail")
+    r3 = append_record(context, "tail")
+
+    delivery = {FailureDelivery, %{class: :record, index: 1, code: :record_failed}}
+    poller = start_poller(delivery, max_attempts: 1)
+
+    log =
+      capture_module_logs(Poller, :debug, fn ->
+        assert :retry = Poller.run_once(poller)
+      end)
+
+    assert status_of(r1.id) == :published
+    assert status_of(r2.id) == :failed
+    assert status_of(r3.id) == :new
+    assert attempts_of(r2.id) == 1
+    assert attempts_of(r3.id) == 0
+    assert log =~ "Outbox окончательно провален"
+    assert log =~ "class=record"
+
+    assert_receive {:telemetry, [:core, :outbox, :delivery, :failure], %{count: 1},
+                    %{class: :record, topic: "products"}}
+
+    assert_receive {:telemetry, [:core, :outbox, :poller, :cycle], measurements, %{result: :retry}}
+
+    assert measurements.published == 1
+    assert measurements.retry == 1
+    assert measurements.failed == 1
+  end
+
+  test "fail-stop record ниже max_attempts: голова в retry, хвост не обгоняет", %{
+    context: context
+  } do
+    r1 = append_record(context, "ok1")
+    r2 = append_record(context, "fail")
+    r3 = append_record(context, "tail")
+
+    delivery = {FailureDelivery, %{class: :record, index: 1, code: :record_failed}}
     poller = start_poller(delivery, max_attempts: 3)
 
     _ =
@@ -404,9 +577,8 @@ defmodule Core.Outbox.PollerTest do
     assert status_of(r1.id) == :published
     assert status_of(r2.id) == :new
     assert status_of(r3.id) == :new
-
-    assert [msg1] = MqFake.Writer.published(delivery.writer)
-    assert msg1.body == Jason.encode!(%{"n" => "ok1"})
+    assert attempts_of(r2.id) == 1
+    assert attempts_of(r3.id) == 0
 
     assert_receive {:telemetry, [:core, :outbox, :poller, :cycle], measurements, %{result: :retry}}
 
@@ -471,8 +643,9 @@ defmodule Core.Outbox.PollerTest do
     assert Process.alive?(poller)
 
     # Аренда снята сразу после сбоя: запись доступна следующему циклу, а не висит
-    # `:in_work` до истечения lock_duration.
+    # `:in_work` до истечения lock_duration. Попытку exit не расходует.
     assert status_of(record.id) == :new
+    assert attempts_of(record.id) == 0
 
     assert_receive {:telemetry, [:core, :outbox, :poller, :cycle], _, %{result: :error}}
 

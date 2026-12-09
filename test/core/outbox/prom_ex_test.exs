@@ -26,6 +26,7 @@ defmodule Core.Outbox.PromExTest do
     assert Enum.any?(names, &String.contains?(&1, "outbox.poller.retry"))
     assert Enum.any?(names, &String.contains?(&1, "outbox.poller.failed"))
     assert Enum.any?(names, &String.contains?(&1, "outbox.delivery"))
+    assert Enum.any?(names, &String.contains?(&1, "outbox.delivery.failures"))
     assert Enum.any?(names, &String.contains?(&1, "outbox.cleaner"))
     assert "core.prom_ex.outbox.collect.errors.total" in names
 

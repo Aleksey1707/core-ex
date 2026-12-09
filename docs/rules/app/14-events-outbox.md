@@ -299,7 +299,7 @@ DLQ — `deps/core/docs/rules/14-events-outbox.md`, «Идемпотентнос
 | `OUTBOX_ENABLED` | поднимать ли дерево очереди (`enabled:`) |
 | `OUTBOX_POLL_INTERVAL` | потолок backoff и safety poll: записи других нод поллер видит только опросом |
 | `OUTBOX_IDLE_MIN` | стартовый backoff на пустой выборке и сбое |
-| `OUTBOX_BATCH_SIZE`, `OUTBOX_LOCK_DURATION`, `OUTBOX_MAX_ATTEMPTS` | пачка, аренда `:in_work`, порог `:failed` |
+| `OUTBOX_BATCH_SIZE`, `OUTBOX_LOCK_DURATION`, `OUTBOX_MAX_ATTEMPTS` | пачка, аренда `:in_work`, порог `:failed` по record-отказам |
 | `OUTBOX_PUBLISHED_TTL`, `OUTBOX_CLEANER_INTERVAL` | что и как часто убирает cleaner |
 | `OUTBOX_REFERENCE_PREFIX` | префикс producer reference writer'а очереди — опция `writer:` элемента `pollers:` |
 | `OUTBOX_ALLOW_CLUSTER` | разрешить старт при `DNS_CLUSTER_QUERY` ценой порядка |
@@ -311,6 +311,10 @@ DLQ — `deps/core/docs/rules/14-events-outbox.md`, «Идемпотентнос
   усекаются молча.
 - Окно до `:failed` задаёт тройка `OUTBOX_IDLE_MIN` / `OUTBOX_POLL_INTERVAL` /
   `OUTBOX_MAX_ATTEMPTS` (`deps/core/docs/rules/14-events-outbox.md`, «Poller scheduling»).
+  Считает оно только record-отказы: недоступность брокера `attempts` не расходует, и
+  подгонять окно под время рестарта брокера не нужно. Затянувшийся transport-отказ виден по
+  `OutboxOldestNewHigh`; записи, накопившие попытки до обновления, могут исчерпать порог
+  на первом record-отказе.
 - `cluster_query:` MUST задаваться явно и там, где кластеризации нет: база `cluster_query: nil` в
   общей части блока очереди `config/runtime.exs`, значение `DNS_CLUSTER_QUERY` — в prod-блоке. Без
   дефолта забытый ключ роняет старт включённой очереди, а не снимает проверку единственности молча.
@@ -334,14 +338,21 @@ DLQ — `deps/core/docs/rules/14-events-outbox.md`, «Идемпотентнос
 ## Runbook: записи в `:failed`
 
 Cleaner удаляет только `published`, поэтому `:failed` копятся, пока их не разберёт оператор.
+В `:failed` попадают только record-отказы: запись, которую writer отверг как неотправляемую.
+Причину transport-отказа (`class=transport` в логе и telemetry) оператор ищет в брокере и
+сети, а не в `errors` строки.
 
-Алерты — `OutboxQueueFailedGrowing`, `OutboxFailedDelivery`, `OutboxOldestNewHigh`
+Алерты — `OutboxQueueFailedGrowing`, `OutboxFailedDelivery` (record-терминал),
+`OutboxOldestNewHigh` (в том числе затянувшийся transport-отказ)
 (`deps/core/docs/rules/21-observability.md`, «Рекомендованные алерты»).
 
-1. Причина — колонка `errors` таблицы `outbox` (список `{attempt, message}`) и лог поллера
-   `"Outbox окончательно провален: id=..."`. Читать MUST до шага 3: возврат в очередь историю
-   очищает.
-2. Починить источник отказа: брокер, топик, права, формат нагрузки.
+1. Причина — колонка `errors` таблицы `outbox` (список `{attempt, message}`, только
+   record-отказы) и лог поллера `"Outbox окончательно провален: ... class=record"`.
+   Transport-причина в `errors` не пишется: её даёт лог `class=transport` и событие
+   `[:outbox, :delivery, :failure]` (`class`, `topic`). Читать MUST до шага 3: возврат в
+   очередь историю очищает.
+2. Починить источник отказа: формат нагрузки, ключ или заголовки записи (record); брокер,
+   топик, права (transport — очередь при этом продолжает ждать в backoff, `requeue` не нужен).
 3. Вернуть в очередь: `mix outbox.requeue --all` либо `--id <uuid>` (задача приезжает с
    библиотекой; что она меняет в записи — `deps/core/docs/rules/14-events-outbox.md`,
    «Порядок доставки»), в релизе — `bin/project eval 'ProjectApp.Release.outbox_requeue(:all)'`

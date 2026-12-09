@@ -305,12 +305,13 @@ File.write!("#{dir}/destroyed/account.holder_set.json", Jason.encode!(destroyed,
 
 ## Outbox lifecycle
 
-Статусы: `:new → :in_work → :published | :failed`.
+Статусы: `:new → :in_work → :published | :failed`; `:failed` — исчерпаны record-отказы
+(`max_attempts`).
 
 | Компонент | Назначение |
 |---|---|
 | `Poller` | reserve (под токеном аренды `lease_id`) → `publish_many` → save_results; один sequential publisher; drain после `:processed`; `:retry` / idle / error — adaptive backoff; `wake/1` после commit `append` (`nil` и отсутствующий процесс → `:ok`; coalesce `:wake` в mailbox) |
-| `Delivery.Mq` | JSON body + `Record.headers` как есть; `publish_many` → `Writer.put_many` (stop-on-first-error). Единственный Delivery: брокер подключается адаптером `Mq.Writer` (`Mq.Stream.Writer`, `Mq.Kafka.Writer`), не отдельным `Delivery.*`. Модуль реализации поллер берёт из опции `:delivery_module`; выводить его из `__struct__` handle MUST NOT — `Delivery.t()` структуры не требует |
+| `Delivery.Mq` | JSON body + `Record.headers` как есть; `publish_many` → `Writer.put_many` (stop-on-first-error). Возвращает `%Core.Outbox.Delivery.Failure{class, error}`: ошибка кодирования/неотправляемая запись — `:record`, отказ writer'а — `:transport`. Единственный Delivery: брокер подключается адаптером `Mq.Writer` (`Mq.Stream.Writer`, `Mq.Kafka.Writer`), не отдельным `Delivery.*`. Модуль реализации поллер берёт из опции `:delivery_module`; выводить его из `__struct__` handle MUST NOT — `Delivery.t()` структуры не требует |
 | `Cleaner` | TTL published |
 
 Очередь поднимает только готовое дерево `Core.Outbox.Supervisor`: соединение (если задано) → на
@@ -349,27 +350,44 @@ File.write!("#{dir}/destroyed/account.holder_set.json", Jason.encode!(destroyed,
   (depth / rollback-safe).
 
 `retry` и `failed` в исходе цикла считаются по **записям пачки**, а не по повторам доставки:
-при fail-stop сбойная запись встаёт в `:new` или `:failed` по `max_attempts`, а хвост после
-неё — в `:new`. Читать как «не опубликовано в этом цикле». Те же измерения уходят в метрику
-(README, «Имена метрик»).
+при fail-stop сбойная запись встаёт в `:new` или `:failed` по классу и `max_attempts`
+(`:transport` — всегда `:new` без роста `attempts`; `:record` — `:new`/`:failed`), а хвост
+после неё — в `:new`. Читать как «не опубликовано в этом цикле». Те же измерения уходят
+в метрику (README, «Имена метрик»).
 
-`Delivery.publish_many/2` MUST возвращать индекс **внутри** пачки; индекс за границей поллер
-трактует как провал с нулевого и пишет `error` с `index=` и `size=`. Досчитать такую пачку
-до конца нельзя: записи ушли бы в `published`, не побывав в брокере.
+`Delivery.publish_many/2` MUST возвращать `%Core.Outbox.Delivery.Failure{class, error}` с
+индексом **внутри** пачки. Индекс за границей поллер трактует как провал с нулевого, класс
+берёт из `%Failure{}` (legacy `%Error{}` — `:record`) и пишет `error` с `index=` и `size=`.
+Досчитать такую пачку до конца нельзя: записи ушли бы в `published`, не побывав в брокере.
 
-Окно до `:failed` — это `max_attempts` × backoff; оно MUST превышать время рестарта брокера
-и задаётся тройкой опций `idle_min_ms` / `poll_interval_ms` / `max_attempts`.
+Окно до `:failed` считает только record-отказы: `max_attempts` × backoff. Его задаёт
+тройка `idle_min_ms` / `poll_interval_ms` / `max_attempts`. `:transport`-отказ `attempts`
+не расходует, поэтому окно MUST NOT рассчитываться на время рестарта брокера: очередь
+стоит в backoff и продолжает доставку после восстановления, а затянувшийся отказ виден по
+`OutboxOldestNewHigh`, не по `:failed`. Строки, накопившие `attempts` прежней общей
+политикой (до обновления), могут исчерпать `max_attempts` на первом record-отказе —
+миграции нет, первое окно после обновления короче.
+
+Класс отказа виден в логе (`class=transport` / `class=record`) и в telemetry
+`[:outbox, :delivery, :failure]` (`%{count: 1}`, metadata `%{class, topic}`); метрика —
+`outbox_delivery_failures_total{class, topic}`.
 
 Почему backoff общий для очереди, а не отложенный retry на запись, и таблица окон —
-ADR-0002.
+ADR-0002; разделение transport/record — ADR-0107.
 
 ### Порядок доставки
 
 - Один Poller на топик-группу + один writer; concurrency > 1 запрещён (порядок публикации).
 - Порядок publish = `order_by: [created_at, id]` при `fetch_and_reserve`.
-- Ошибка на index `i` в батче — fail-stop: `0..i-1` published, `i` failure/retry, `i+1..` →
-  `Record.requeue` (`:new`, без инкремента attempts, токен аренды сохраняется).
+- Ошибка на index `i` в батче — fail-stop: `0..i-1` published; `i` — по классу:
+  `:transport` → `Record.requeue` (без роста `attempts`), `:record` → `record_failure`
+  (`attempts` +1, `:new`/`:failed` по `max_attempts`); `i+1..` → `Record.requeue`
+  (`:new`, без инкремента attempts, токен аренды сохраняется). Терминальный `:failed`
+  головы разблокирует хвост следующему циклу.
 - `Mq.Writer.put_many/2` / `Delivery.publish_many/2` — sequential publish в одном call.
+  `Mq.Writer` класса не знает: его отказ становится `:transport`, кроме кодов
+  неотправляемой записи (`:invalid_body`, `:invalid_key`, `:invalid_headers`,
+  `:encode_failed`, Kafka `:kafka_publish_failed` с `detail: :empty_body`).
 
 Генератор v7-id, которым пользуется `Core.Outbox.ID`, MUST возвращать строго возрастающие значения
 в пределах ноды: каждый следующий вызов больше предыдущего, в том числе внутри одной миллисекунды и
@@ -437,8 +455,9 @@ nullable-колонка, новый индекс `concurrently`; переиме�
 **Переходы записи** считает `Core.Outbox.Record` (`reserve` / `mark_published` /
 `record_failure` / `requeue`); `Repo.Pg` сохраняет посчитанные `status`, `attempts`, `errors`,
 `locked_until`, `lease_id`, `published_at`, `updated_at` и не повторяет арифметику в SQL.
-`attempts` растёт в момент резервации, поэтому падение процесса до `save_results` попытку
-учитывает и `max_attempts` остаётся предохранителем. `lease_id` остаётся в строке и после
+`attempts` увеличивает только `record_failure` (record-отказ): резервация, transport-отказ,
+`requeue` и падение процесса до `save_results` счётчик не меняют. `max_attempts` — предохранитель
+неотправляемых записей, а не сбоев брокера или цикла. `lease_id` остаётся в строке и после
 терминального перехода — им фехтуется запись результата; снимают токен только снятие
 резервации (`release`) и `requeue_failed`. Исключение — неразобранная кодеком строка:
 структуры для неё нет, и `:failed` она получает SQL-инкрементом.

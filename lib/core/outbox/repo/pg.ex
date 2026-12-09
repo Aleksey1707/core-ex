@@ -327,7 +327,7 @@ defmodule Core.Outbox.Repo.Pg do
 
   defp log_poisoned(row, error) do
     Logger.error(
-      "Outbox: строка не разобрана, помечена failed: id=#{row.id} " <>
+      "Outbox: строка не разобрана, помечена failed: class=record id=#{row.id} " <>
         "topic=#{inspect(row.topic)} name=#{inspect(row.name)} " <>
         "ошибка=#{Error.format_chain(error)}"
     )
@@ -359,10 +359,10 @@ defmodule Core.Outbox.Repo.Pg do
 
   # Резервация меняет только lifecycle-поля. Upsert строки целиком переписывал бы
   # `payload` и `errors` на каждую попытку публикации — write amplification на самой
-  # горячей таблице очереди. Значения (включая `attempts`) посчитал `Record.reserve/4`;
-  # SQL их только сохраняет, поэтому инкремента здесь нет. Пачка разнородна по
-  # `attempts` (`:new` → 1, просроченный `:in_work` → 2), и записи с одинаковым
-  # набором значений по-прежнему пишутся одним `UPDATE`.
+  # горячей таблице очереди. Значения (включая `attempts`) посчитал `Record.reserve/4`
+  # (он счётчик не меняет) или `Record.record_failure/4`; SQL их только сохраняет,
+  # поэтому инкремента здесь нет. Пачка разнородна по `attempts` (после record-отказов),
+  # и записи с одинаковым набором значений по-прежнему пишутся одним `UPDATE`.
   defp mark_reserved!([]), do: :ok
 
   defp mark_reserved!(records) do

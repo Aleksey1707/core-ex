@@ -8,7 +8,10 @@ defmodule Core.Outbox.Delivery.MqTest do
   alias Core.OtelFixture
   alias Core.Outbox
   alias Core.Outbox.Delivery
+  alias Core.Outbox.Delivery.Failure
   alias Core.Outbox.Record
+
+  require Error
 
   setup do
     :ok = OtelFixture.attach()
@@ -103,6 +106,12 @@ defmodule Core.Outbox.Delivery.MqTest do
     end
   end
 
+  defmodule ErrorWriter do
+    @moduledoc false
+
+    def put_many(%{error: error}, _messages), do: {:error, 0, error}
+  end
+
   test "publish_many: стоп на первой ошибке writer" do
     records =
       for name <- ~w(a b c) do
@@ -118,7 +127,16 @@ defmodule Core.Outbox.Delivery.MqTest do
       end
 
     delivery = Delivery.Mq.new(StopWriter, :unused)
-    assert {:error, 1, %Error{message: "second"}} = Delivery.Mq.publish_many(delivery, records)
+
+    assert {:error, 1, %Failure{class: :transport, error: %Error{message: "second"}}} =
+             Delivery.Mq.publish_many(delivery, records)
+  end
+
+  test "publish/2 возвращает Failure" do
+    delivery = Delivery.Mq.new(FailingWriter, start_agent())
+
+    assert {:error, %Failure{class: :transport, error: %Error{code: :boom}}} =
+             Delivery.Mq.publish(delivery, record("a"))
   end
 
   test "publish_many: ошибка encode в середине — префикс реально опубликован" do
@@ -126,7 +144,7 @@ defmodule Core.Outbox.Delivery.MqTest do
     records = [record("a"), broken_record("b"), record("c")]
     delivery = Delivery.Mq.new(RecordingWriter, agent)
 
-    assert {:error, 1, %Error{code: :encode_payload_failed}} =
+    assert {:error, 1, %Failure{class: :record, error: %Error{code: :encode_payload_failed}}} =
              Delivery.Mq.publish_many(delivery, records)
 
     assert [[body]] = RecordingWriter.calls(agent)
@@ -137,7 +155,7 @@ defmodule Core.Outbox.Delivery.MqTest do
     {:ok, agent} = Agent.start_link(fn -> [] end)
     delivery = Delivery.Mq.new(RecordingWriter, agent)
 
-    assert {:error, 0, %Error{code: :encode_payload_failed}} =
+    assert {:error, 0, %Failure{class: :record, error: %Error{code: :encode_payload_failed}}} =
              Delivery.Mq.publish_many(delivery, [broken_record("a"), record("b")])
 
     assert RecordingWriter.calls(agent) == []
@@ -148,7 +166,46 @@ defmodule Core.Outbox.Delivery.MqTest do
     records = [record("a"), broken_record("b")]
     delivery = Delivery.Mq.new(FailingWriter, agent)
 
-    assert {:error, 0, %Error{code: :boom}} = Delivery.Mq.publish_many(delivery, records)
+    assert {:error, 0, %Failure{class: :transport, error: %Error{code: :boom}}} =
+             Delivery.Mq.publish_many(delivery, records)
+  end
+
+  test "publish_many: неотправляемая запись — record, остальные отказы writer'а — transport" do
+    record_codes = [:invalid_body, :invalid_key, :invalid_headers, :encode_failed]
+
+    for code <- record_codes do
+      assert {:error, 0, %Failure{class: :record, error: %Error{code: ^code}}} =
+               Delivery.Mq.publish_many(
+                 Delivery.Mq.new(ErrorWriter, %{error: mq_error(code)}),
+                 [record("a")]
+               )
+    end
+
+    assert {:error, 0, %Failure{class: :record, error: %Error{code: :kafka_publish_failed}}} =
+             Delivery.Mq.publish_many(
+               Delivery.Mq.new(ErrorWriter, %{error: kafka_error(:empty_body)}),
+               [record("a")]
+             )
+
+    transport_codes = [
+      {:producer_setup_failed, nil},
+      {:publish_unconfirmed, nil},
+      {:kafka_publish_failed, :unknown_topic_or_partition},
+      {:kafka_publish_failed, :client_down},
+      {:kafka_publish_failed, {:error_code, 10}},
+      {:kafka_publish_failed, "broker said no"},
+      {:something_unknown, nil}
+    ]
+
+    for {code, detail} <- transport_codes do
+      error = Error.app(ErrorWriter, code: code, ns: :mq, message: "writer", detail: detail)
+
+      assert {:error, 0, %Failure{class: :transport, error: %Error{code: ^code}}} =
+               Delivery.Mq.publish_many(
+                 Delivery.Mq.new(ErrorWriter, %{error: error}),
+                 [record("a")]
+               )
+    end
   end
 
   describe "трассировка" do
@@ -212,7 +269,7 @@ defmodule Core.Outbox.Delivery.MqTest do
     test "провал публикации отмечается на send-span'е" do
       delivery = Delivery.Mq.new(StopWriter, :unused)
 
-      assert {:error, 1, %Error{}} =
+      assert {:error, 1, %Failure{}} =
                Delivery.Mq.publish_many(delivery, [record("a"), record("b")])
 
       send_span = OtelFixture.drain() |> OtelFixture.find("send products")
@@ -223,6 +280,17 @@ defmodule Core.Outbox.Delivery.MqTest do
   end
 
   # ---
+
+  defp start_agent do
+    {:ok, agent} = Agent.start_link(fn -> [] end)
+    agent
+  end
+
+  defp mq_error(code), do: Error.app(ErrorWriter, code: code, ns: :mq, message: "writer")
+
+  defp kafka_error(detail) do
+    Error.app(ErrorWriter, code: :kafka_publish_failed, ns: :mq, message: "writer", detail: detail)
+  end
 
   defp hex_span_id(span_id) do
     span_id

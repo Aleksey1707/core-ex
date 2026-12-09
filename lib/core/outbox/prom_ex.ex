@@ -84,6 +84,13 @@ defmodule Core.Outbox.PromEx do
             tag_values: &delivery_tag_values/1
           ),
           counter(
+            metric_prefix ++ [:delivery, :failures, :total],
+            event_name: delivery_failure_event(),
+            description: "Число отказов доставки головы пачки outbox по классу",
+            tags: [:class, :topic],
+            tag_values: &delivery_failure_tag_values/1
+          ),
+          counter(
             metric_prefix ++ [:cleaner, :cycles, :total],
             event_name: cleaner_cycle_event(),
             description: "Число циклов outbox cleaner",
@@ -198,12 +205,18 @@ defmodule Core.Outbox.PromEx do
     %{outcome: to_string(outcome), topic: topic}
   end
 
+  defp delivery_failure_tag_values(%{class: class, topic: topic}) do
+    %{class: to_string(class), topic: topic}
+  end
+
   # Имена событий резолвятся в рантайме: префикс задаёт потребитель
   # (`Core.Config.telemetry_prefix/0`), а библиотека компилируется один раз на все приложения.
 
   defp poller_cycle_event, do: Telemetry.event([:outbox, :poller, :cycle])
 
   defp delivery_event, do: Telemetry.event([:outbox, :delivery])
+
+  defp delivery_failure_event, do: Telemetry.event([:outbox, :delivery, :failure])
 
   defp cleaner_cycle_event, do: Telemetry.event([:outbox, :cleaner, :cycle])
 end

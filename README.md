@@ -402,7 +402,8 @@ end
 
    Очередь outbox поднимает только её дерево: оно стартует соединение, writer'ы, поллеры и
    cleaner, проверяет единственность на кластере и разбиение топиков и само будит поллеры после
-   вставки. Опции и их смысл — moduledoc `Core.Outbox.Supervisor`:
+   вставки. Опции и их смысл — moduledoc `Core.Outbox.Supervisor`; `max_attempts` считает
+   record-отказы записи до `:failed` — отказы брокера попыток не расходуют:
 
    ```elixir
    {Core.Outbox.Supervisor,
@@ -581,6 +582,14 @@ Gauge `outbox_queue_count{status}` выставляется для `:new`, `:in_
 при fail-stop весь хвост после сбойной записи возвращается в очередь и попадает в `retry`
 (батч из 100 с ошибкой на первой записи даёт `retry = 100`). Это «не опубликовано в этом
 цикле», а не «столько раз повторяли».
+
+Класс отказа outbox — отдельная метрика `outbox_delivery_failures_total{class, topic}`:
+сбойная голова пачки, `class` — `transport` (брокер, соединение, timeout) или `record`
+(кодирование, невалидная нагрузка/ключ/заголовки). `outbox_delivery_total{outcome}`
+сохраняет прежние исходы `published` / `retry` / `failed`; `failed` — только record-терминал.
+Окно до `:failed` — `max_attempts` × backoff и считает record-отказы: рестарт брокера в него
+не входит, затянувшийся transport-отказ виден по `outbox_queue_oldest_age_seconds`
+(алерт `OutboxOldestNewHigh`).
 
 Метрики `Core.Es.PromEx` — `es_*` под префиксом PromEx (`project_prom_ex_es_projection_lag_seconds`):
 
