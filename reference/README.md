@@ -19,11 +19,15 @@ PromEx и тестовый overlay.
 | `app-integration` | внешний вход через `ProjectIngest`: fake-источник, разбор формата, Postgres DLQ входа, возврат записи release-задачей и перечитывание тем же обработчиком | реализован |
 
 Общий каркас (`ProjectApp`, DAO, кодек, миграции, release-задачи, overlay) остаётся тем же.
+Норма состава каждого профиля — `deps/core/docs/rules/app/24-profiles.md`; каждый профиль
+исполняется своей фазой `check.exs` — `app-crud`, `app-es`, `app-integration` плюс `postgres dlq`.
 
 ## Запуск
 
 ```bash
 make reference-check    # из корня библиотеки: сборка, тесты и runtime-приёмка
+make reference-stream   # tagged-прогон RabbitMQ Stream на живом брокере
+make reference-kafka    # tagged-прогон Kafka на живом брокере
 make reference-dlq      # tagged-прогон Postgres DLQ на живом RabbitMQ Stream
 make reference-db       # только Postgres (podman compose); при DOCKER=true — no-op
 ```

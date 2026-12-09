@@ -340,6 +340,29 @@
   такого ReadRepo либо не отдавать его View после `await`; синхронная инвалидация после commit
   нормой не становится.
 
+- **Доставка outbox различает transport- и record-отказ.**
+  `Core.Outbox.Delivery.publish/2` и `publish_many/2` возвращают
+  `%Core.Outbox.Delivery.Failure{class: :transport | :record, error: %Core.Error{}}`. Было:
+  `{:error, index, %Error{}}` → стало: `{:error, index, %Failure{class: ..., error: %Error{}}}`
+  (у `publish/2` — `{:error, %Failure{}}`). `Poller` принимает и старую форму `%Error{}` как
+  `:record`: прежняя семантика сохраняется, transport-защиты у такой реализации нет.
+  Потребителю с собственным `Delivery` вернуть `%Failure{}` из `publish`/`publish_many`;
+  `Delivery.Mq` классифицирует из коробки. Решение — ADR-0107.
+
+- **`Record.reserve/4` больше не инкрементит `attempts`, `record_failure/4` инкрементит.**
+  Было: одна резервация — одна попытка, любой отказ расходовал `max_attempts`. Стало:
+  `attempts` считает record-отказы (кодирование, невалидная нагрузка/ключ/заголовки);
+  transport-отказ, `requeue`/`release` и падение цикла до `save_results` счётчик не меняют.
+  Окно до `:failed` — `max_attempts` × backoff record-отказов, рестарт брокера в него больше
+  не входит. Старые строки с `attempts`, накопленными transport-отказами, не мигрируются:
+  первое окно после обновления может быть короче.
+
+- **Смысл `outbox_delivery_total{outcome="failed"}` и `outbox_poller_failed_total` сужен до
+  record-терминала; `errors` строки содержит только record-отказы.** Имена событий, метрик и
+  алертов не менялись; transport-причина — лог `class=transport` и telemetry.
+  `OutboxFailedDelivery` — record-терминал, затянувшийся transport-отказ ловит
+  `OutboxOldestNewHigh`.
+
 ### Новое
 
 - **Плейсхолдеры потребительского свода: `Project` и `ProjectApp`.** Активные примеры
@@ -651,6 +674,101 @@
   (`@tag_by_mod` в примерах); та же формулировка — в `14-events-outbox.md` и `11-domain.md`.
   Причина — SSOT в коде — опция `tags:` кодека, а `@tag_by_mod` — имя атрибута в примерах.
   Правка кода потребителя не требуется.
+
+- **Пример дерева outbox передаёт системную фабрику контекста, а декларации контекста —
+  `dlq_readers/0`.** Пример `Core.Outbox.Supervisor` в `README.md` содержит
+  `context_factory: &Project.ContextFactory.system/0`: доставка и cleaner собирают контекст от
+  системной учётной записи, а не `&Context.new/0` (было: пример без опции → стало: с опцией).
+  `<BC>.Supervision` MAY объявлять `dlq_readers/0` — провайдер `dlq_readers:` плагина
+  `Core.Mq.PromEx` для DLQ-читателей дерева подписчиков; пример `plugins/0` в `README.md`
+  получает `dlq_readers: {ProjectApp.PromEx.Mq, :dlq_readers, []}`, и gauge
+  `mq_dlq_reader_pending` строится без собственной склейки списка у приложения. Нормы —
+  `docs/rules/app/17-otp-concurrency.md`, «Объявления контекста»,
+  `docs/rules/app/21-observability.md`, «Метрики».
+
+- **Проверка `Core.Security.Secret.ensure_configured!/0` описана как условная.** `README.md` и
+  `docs/rules/app/10-architecture.md` одинаково говорят: ключ и проверка — только приложению,
+  использующему `Core.Security.Secret`; приложение без него секрет не настраивает и проверку не
+  зовёт (было: вызов безусловной строкой в примере `start/2` → стало: под комментарием условия).
+  Правка кода потребителя не требуется.
+
+- **Runnable reference `reference/` — отдельное OTP-приложение `ProjectApp` профиля
+  `app-crud`.** DAO, делегирующие миграции библиотечных таблиц, release-задачи, state-stored
+  агрегат без событий с read-схемой над своей таблицей, тестовый overlay и `Project.Authz.Stub`.
+  Обязательный `make reference-check` (входит в полный `make`) собирает приложение без
+  optional-клиентов брокеров, гоняет линтеры раскладки и тесты, а `check.exs` проверяет
+  чистую установку, ожидающую аддитивную миграцию, release rollback/requeue/republish,
+  старт и остановку дерева процессов и сквозной сценарий `create → read → rename → read`
+  на отдельной БД `project_reference_*`. Живой брокер для обычного прогона не нужен.
+
+- **Runnable reference: профиль `app-es`.** `reference/` получил второй сценарий:
+  event-sourced `Project.Domain.Orders.Order` с командой `Place`, событием `order.placed`,
+  кодеком и outbox, реакцию `Project.Domain.Orders.Order.Reaction.*` на `orders` (state-stored
+  `Shipment`), проекцию `Order.Projection` в `order_list` и read-after-write через `wait:` в
+  `Order.Client.Usecases`. Цепочка «команда → событие/outbox → подписчик → проекция → чтение»
+  проходит без живого брокера: доставку гонит `Core.Outbox.Test.drain/2` тем же списком
+  подписчиков, что у компонента. Golden-фикстура `order.placed.json` и тесты
+  `Core.Es.EventCompatCase` / `Core.Es.ProjectionCase` подключены; `check.exs` печатает id и
+  время сценария. Правка кода потребителя не требуется.
+
+- **Runnable reference: профиль `app-integration`.** Граница входа `ProjectIngest` с разбором
+  JSON-формата внешней системы в доменные значения и вызовом usecases заказов, fake-читатель
+  `ProjectTest.SourceReader`, исход отказа `{:reject, %Error{ns: :ingest}}` без маскировки под
+  доменную ошибку агрегата; outbox и реакция — только в цепочке надёжной доставки, без живого
+  брокера и публичного REST. DLQ-читатели заложены местом (`dlq_readers/0`).
+
+- **`make reference-check` проверяет согласованность собранного приложения.** Относительный
+  порядок ключевых детей `ProjectApp.Supervisor`, `Application.watch_list/0` только для
+  запущенных процессов (PromEx — по тому же тумблеру, что старт), провайдеры `Core.*.PromEx` и
+  списки тестовых подписчиков. `check.exs` печатает явный итог по профилям `app-crud`, `app-es`
+  и `app-integration`.
+
+- **Провайдеры `Core.Mq.PromEx` (`stream_readers:`, `kafka_readers:`, `dlq_readers:`)
+  склеиваются из объявлений контекстов и деревьев `ProjectIngest`.** Читатели дерева реакции
+  больше не выпадают из метрик: пример `plugins/0` и MFA-провайдеры `ProjectApp.PromEx.Mq`
+  получают те же списки, что `watch_list/0` и деревья.
+
+- **`make reference-check` проверяет ручной failover активного outbox-поллера.** Старый
+  владелец остановлен, новый продолжил доставку без `requeue`, порядок сохранён, второй
+  активный поллер не поднимается, RTO измерен и напечатан вместе с условиями. Fake writer
+  `ProjectTest.OutboxWriter` в reference принимает пачку без живого брокера.
+
+- **Runbook «Ручной failover поллера» в `app/14-events-outbox.md`.** Остановка старого
+  владельца, запуск нового с `OUTBOX_ENABLED=true`, проверки `queue_counts/0`, порядка по
+  `created_at, id` и RTO; условие перехода к lease/leader election при неприемлемом RTO или
+  нарушении порядка. Reference измерил RTO 14–15 мс на локальной `project_reference_check`
+  (6 записей, `batch_size: 2`, `idle_min_ms: 10`, `poll_interval_ms: 50`,
+  `lock_duration_seconds: 1`); условия сценария — `reference/README.md`, «Failover outbox».
+
+- **Runnable reference проверяет RabbitMQ Stream и Kafka под тегами `make reference-stream` и
+  `make reference-kafka`.** Внешняя запись публикуется публичным адаптером, её читает живой
+  читатель `ProjectIngest`, заказ проходит inline-проекцию и чтение. Обычный
+  `make reference-check` по-прежнему не требует брокера и проверяет сборку без optional-клиентов.
+
+- **Reference получил сценарий Postgres DLQ внешнего входа.** Отклонённая запись сохраняется в
+  `mq_dlq` с причиной и позицией источника, возвращается release-задачей
+  `ProjectApp.Release.dlq_requeue/1` и перечитывается тем же обработчиком в отдельном дереве
+  `ProjectIngest.Dlq.Supervisor`; `ProjectIngest.Source.Supervisor` объявляет `dlq_readers/0`, и
+  gauge `mq_dlq_reader_pending` публикуется через `dlq_readers:` плагина `Core.Mq.PromEx`.
+  Тег `dlq` (`make reference-dlq`) повторяет сценарий на живом RabbitMQ Stream, обычный
+  `make reference-check` остаётся детерминированным.
+
+- **Профили приложения: `app-crud` по умолчанию, `app-es` не универсален.** Новый файл
+  `docs/rules/app/24-profiles.md` публикует `app-crud`, `app-integration` и `app-es`, их
+  обязательные и опциональные возможности и исполняемые сценарии; `app-crud` рекомендуется для
+  нового небольшого приложения, event sourcing выбирается на агрегат. Было: полный профиль
+  выглядел единственным поддерживаемым путём → стало: три профиля, `ProjectIngest` остаётся
+  границей внешнего входа, а manifest, `core-kernel`, saga и leader election явно вне объёма.
+  Решение — ADR-0108. `reference/README.md` дополнен ссылкой на норму, фазами `check.exs` и
+  командами `make reference-check`, `reference-stream`, `reference-kafka`, `reference-dlq`.
+  Правка кода потребителя не требуется; обязательных codemods нет.
+
+- **Проверка выпуска и миграций сверены с reference.** `docs/agents/release-check.md` требует
+  `make reference-check` до релиза (живой брокер — tagged-целями `reference-stream`,
+  `reference-kafka`, `reference-dlq`), а `docs/rules/app/18-migrations.md` ссылается на его фазы
+  чистой установки и ожидающей аддитивной миграции как на исполняемую проверку делегирующих и
+  аддитивных миграций. Было: DDL-проверка только ручная → стало: обязательный прогон reference
+  плюс ручная сверка по `CHANGELOG.md`. Правка кода потребителя не требуется.
 
 ### Изменения контракта макросов
 

@@ -14,6 +14,14 @@
 - Сборка ловит не каждую прежнюю форму: после `mix compile --force --warnings-as-errors` код
   проходится по «было → стало» раздела «Не выпущено» `CHANGELOG.md` и по карте устаревших форм
   `docs/rules/app/00-index.md`.
+- **Runnable reference.** `make reference-check` — обязательный шаг до релиза: он собирает
+  `reference/` без optional-клиентов брокеров, гоняет линтеры раскладки и тесты приложения, а
+  `reference/check.exs` на отдельной БД проверяет чистую установку, установку с ожидающей
+  аддитивной миграцией, release-задачи, overlay, дерево процессов, провайдеры метрик и
+  сценарии профилей `app-crud`, `app-es` и `app-integration` (`reference/README.md`). Живой
+  брокер обычному прогону не нужен. Правку адаптера брокера, внешнего входа или DLQ
+  дополнительно проверяют tagged-цели `make reference-stream`, `make reference-kafka` и
+  `make reference-dlq` — они требуют живой инфраструктуры и в полный `make` не входят.
 - **DDL библиотеки.** Каждый пункт «Не выпущено» о новой таблице, колонке, индексе или миграции
   (`Core.Outbox.Migration`, `Core.Es.Migration`, `Core.Es.KeyReservation.Migration`,
   `Core.Es.Personal.KeyStore.Migration`, `Core.Mq.Dlq.Migration`, `Core.Mq.Kafka.Migration`)
@@ -31,9 +39,9 @@
   MIX_ENV=test mix ecto.migrate
   ```
 
-  Обе установки проверяет `make reference-check`; вручную база предыдущего выпуска
-  восстанавливается из дампа, новая миграция кладётся в ветку потребителя и накатывается
-  `mix ecto.migrate`.
+  Обе установки исполняет `make reference-check` (шаг «Runnable reference»); вручную база
+  предыдущего выпуска восстанавливается из дампа, новая миграция кладётся в ветку потребителя и
+  накатывается `mix ecto.migrate`.
 
 Выводы проверки, записанные в репозиторий (`.scratch/`, ADR, `CHANGELOG.md`), подчиняются
 правилу обезличивания (`AGENTS.md`, «Потребители — обезличенно»).
