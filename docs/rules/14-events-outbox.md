@@ -311,7 +311,7 @@ File.write!("#{dir}/destroyed/account.holder_set.json", Jason.encode!(destroyed,
 | Компонент | Назначение |
 |---|---|
 | `Poller` | reserve (под токеном аренды `lease_id`) → `publish_many` → save_results; один sequential publisher; drain после `:processed`; `:retry` / idle / error — adaptive backoff; `wake/1` после commit `append` (`nil` и отсутствующий процесс → `:ok`; coalesce `:wake` в mailbox) |
-| `Delivery.Mq` | JSON body + `Record.headers` как есть; `publish_many` → `Writer.put_many` (stop-on-first-error). Возвращает `%Core.Outbox.Delivery.Failure{class, error}`: ошибка кодирования/неотправляемая запись — `:record`, отказ writer'а — `:transport`. Единственный Delivery: брокер подключается адаптером `Mq.Writer` (`Mq.Stream.Writer`, `Mq.Kafka.Writer`), не отдельным `Delivery.*`. Модуль реализации поллер берёт из опции `:delivery_module`; выводить его из `__struct__` handle MUST NOT — `Delivery.t()` структуры не требует |
+| `Delivery.Mq` | JSON body + `Record.headers` как есть; `publish_many` → `Writer.put_many` (stop-on-first-error). Возвращает `%Core.Outbox.Delivery.Failure{class, error}`: ошибка кодирования/неотправляемая запись (включая коды брокера `{:error_code, 2 \| 10}` — `CORRUPT_MESSAGE`, `MESSAGE_TOO_LARGE`) — `:record`, прочие отказы writer'а — `:transport`. Единственный Delivery: брокер подключается адаптером `Mq.Writer` (`Mq.Stream.Writer`, `Mq.Kafka.Writer`), не отдельным `Delivery.*`. Модуль реализации поллер берёт из опции `:delivery_module`; выводить его из `__struct__` handle MUST NOT — `Delivery.t()` структуры не требует |
 | `Cleaner` | TTL published |
 
 Очередь поднимает только готовое дерево `Core.Outbox.Supervisor`: соединение (если задано) → на
@@ -387,7 +387,9 @@ ADR-0002; разделение transport/record — ADR-0107.
 - `Mq.Writer.put_many/2` / `Delivery.publish_many/2` — sequential publish в одном call.
   `Mq.Writer` класса не знает: его отказ становится `:transport`, кроме кодов
   неотправляемой записи (`:invalid_body`, `:invalid_key`, `:invalid_headers`,
-  `:encode_failed`, Kafka `:kafka_publish_failed` с `detail: :empty_body`).
+  `:encode_failed`, Kafka `:kafka_publish_failed` с `detail: :empty_body` или
+  `detail: {:error_code, code}` при `code in [2, 10]` — `CORRUPT_MESSAGE`,
+  `MESSAGE_TOO_LARGE`; `:brod` отдаёт их атомами — брокер отвергает саму запись).
 
 Генератор v7-id, которым пользуется `Core.Outbox.ID`, MUST возвращать строго возрастающие значения
 в пределах ноды: каждый следующий вызов больше предыдущего, в том числе внутри одной миллисекунды и

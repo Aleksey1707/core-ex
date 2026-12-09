@@ -346,8 +346,13 @@
   `{:error, index, %Error{}}` → стало: `{:error, index, %Failure{class: ..., error: %Error{}}}`
   (у `publish/2` — `{:error, %Failure{}}`). `Poller` принимает и старую форму `%Error{}` как
   `:record`: прежняя семантика сохраняется, transport-защиты у такой реализации нет.
-  Потребителю с собственным `Delivery` вернуть `%Failure{}` из `publish`/`publish_many`;
-  `Delivery.Mq` классифицирует из коробки. Решение — ADR-0107.
+  `Delivery.Mq` относит к `:record` и отказ брокера Kafka `{:error_code, 2 | 10}`
+  (`CORRUPT_MESSAGE`, `MESSAGE_TOO_LARGE`): повтор такой записи бесполезен, теперь она
+  доходит до `:failed` по `max_attempts`, а не повторяется бесконечно; прочие отказы
+  брокера и соединения — `:transport` и `attempts` не расходуют. Было: любой отказ writer'а
+  — одна общая политика повторов; стало: `:failed` только для poison-записи, ретраи — для
+  transport. Потребителю с собственным `Delivery` вернуть `%Failure{}` из
+  `publish`/`publish_many`; `Delivery.Mq` классифицирует из коробки. Решение — ADR-0107.
 
 - **`Record.reserve/4` больше не инкрементит `attempts`, `record_failure/4` инкрементит.**
   Было: одна резервация — одна попытка, любой отказ расходовал `max_attempts`. Стало:

@@ -42,8 +42,11 @@
 - Классификация в `Delivery.Mq`: `to_message/1` (Topic/Key/headers) и `Jason.encode` —
   `:record`; отказ `Writer.put_many/2` — `:transport`, кроме кодов неотправляемой записи:
   `:invalid_body`, `:invalid_key`, `:invalid_headers`, `:encode_failed`
-  (`Core.Mq.Stream.Codec`) и Kafka `:kafka_publish_failed` с `detail: :empty_body` — это
-  `:record`. `:unknown_topic_or_partition`, `:client_down`, `{:error_code, _}`,
+  (`Core.Mq.Stream.Codec`), Kafka `:kafka_publish_failed` с `detail: :empty_body` и кодов
+  брокера, которыми отвергается сама запись: `CORRUPT_MESSAGE` (2) и `MESSAGE_TOO_LARGE` (10)
+  — это `:record`. `:brod` отдаёт эти коды атомами (`:corrupt_message`, `:message_too_large`),
+  поэтому `Delivery.Mq` понимает обе формы `detail: {:error_code, code}`.
+  `:unknown_topic_or_partition`, `:client_down`, прочие `{:error_code, _}`,
   `:producer_setup_failed`, `:publish_unconfirmed` и неизвестные коды — `:transport`.
   При ошибке encode в середине пачки и провале публикации префикса возвращается ошибка
   writer'а: префикс важнее.

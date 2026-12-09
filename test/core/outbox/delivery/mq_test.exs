@@ -187,12 +187,24 @@ defmodule Core.Outbox.Delivery.MqTest do
                [record("a")]
              )
 
+    # CORRUPT_MESSAGE (2) и MESSAGE_TOO_LARGE (10): брокер отвергает саму запись,
+    # повтор её бесполезен — record-отказ доходит до `:failed` по `max_attempts`.
+    for code <- [2, 10, :corrupt_message, :message_too_large] do
+      error = kafka_error({:error_code, code})
+
+      assert {:error, 0, %Failure{class: :record, error: %Error{code: :kafka_publish_failed}}} =
+               Delivery.Mq.publish_many(
+                 Delivery.Mq.new(ErrorWriter, %{error: error}),
+                 [record("a")]
+               )
+    end
+
     transport_codes = [
       {:producer_setup_failed, nil},
       {:publish_unconfirmed, nil},
       {:kafka_publish_failed, :unknown_topic_or_partition},
       {:kafka_publish_failed, :client_down},
-      {:kafka_publish_failed, {:error_code, 10}},
+      {:kafka_publish_failed, {:error_code, 3}},
       {:kafka_publish_failed, "broker said no"},
       {:something_unknown, nil}
     ]
@@ -206,6 +218,13 @@ defmodule Core.Outbox.Delivery.MqTest do
                  [record("a")]
                )
     end
+  end
+
+  test "publish/2 отдаёт Failure и для record-отказа брокера" do
+    delivery = Delivery.Mq.new(ErrorWriter, %{error: kafka_error({:error_code, 10})})
+
+    assert {:error, %Failure{class: :record, error: %Error{code: :kafka_publish_failed}}} =
+             Delivery.Mq.publish(delivery, record("a"))
   end
 
   describe "трассировка" do

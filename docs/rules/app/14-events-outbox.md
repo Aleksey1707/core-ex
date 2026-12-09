@@ -369,7 +369,8 @@ DLQ — `deps/core/docs/rules/14-events-outbox.md`, «Идемпотентнос
 ## Runbook: записи в `:failed`
 
 Cleaner удаляет только `published`, поэтому `:failed` копятся, пока их не разберёт оператор.
-В `:failed` попадают только record-отказы: запись, которую writer отверг как неотправляемую.
+В `:failed` попадают только record-отказы: запись, которую writer отверг как неотправляемую,
+включая коды брокера `{:error_code, 2 | 10}` (`CORRUPT_MESSAGE`, `MESSAGE_TOO_LARGE`).
 Причину transport-отказа (`class=transport` в логе и telemetry) оператор ищет в брокере и
 сети, а не в `errors` строки.
 

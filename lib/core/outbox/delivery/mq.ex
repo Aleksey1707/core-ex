@@ -16,8 +16,9 @@ defmodule Core.Outbox.Delivery.Mq do
   Ошибка `to_message/1` (Topic/Key/headers) и `Jason.encode` — `:record`: запись
   неотправляема. Отказ `Writer.put_many/2` — `:transport`, кроме кодов, которыми writer
   отвергает саму запись: `:invalid_body`, `:invalid_key`, `:invalid_headers`,
-  `:encode_failed` (`Core.Mq.Stream.Codec`) и Kafka `:kafka_publish_failed` с
-  `detail: :empty_body` — это `:record`. Если ошибка encode случилась в середине пачки,
+  `:encode_failed` (`Core.Mq.Stream.Codec`), Kafka `:kafka_publish_failed` с
+  `detail: :empty_body` и коды брокера, которыми отвергается запись (`CORRUPT_MESSAGE`,
+  `MESSAGE_TOO_LARGE`) — это `:record`. Если ошибка encode случилась в середине пачки,
   а публикация закодированного префикса упала, возвращается ошибка writer'а: префикс
   важнее. Контракт `Core.Mq.Writer` класс не знает.
 
@@ -49,6 +50,12 @@ defmodule Core.Outbox.Delivery.Mq do
 
   # Коды writer'а, которыми он отвергает саму запись, а не транспорт.
   @unsendable_codes [:invalid_body, :invalid_key, :invalid_headers, :encode_failed]
+
+  # Коды Kafka, которыми брокер отвергает саму запись как неотправляемую:
+  # CORRUPT_MESSAGE = 2, MESSAGE_TOO_LARGE = 10. Повтор такой записи бесполезен —
+  # очередь обязана довести её до `:failed` по `max_attempts`. `:brod` отдаёт коды
+  # атомами (`kpro_schema:ec/1`), другие адаптеры — числами.
+  @record_kafka_error_codes [2, 10, :corrupt_message, :message_too_large]
 
   defstruct [:writer_module, :writer]
 
@@ -167,6 +174,11 @@ defmodule Core.Outbox.Delivery.Mq do
   # это record-отказ, а не отказ транспорта.
   defp classify(%Error{code: code}) when code in @unsendable_codes, do: :record
   defp classify(%Error{code: :kafka_publish_failed, detail: :empty_body}), do: :record
+
+  defp classify(%Error{code: :kafka_publish_failed, detail: {:error_code, code}})
+       when code in @record_kafka_error_codes,
+       do: :record
+
   defp classify(%Error{}), do: :transport
 
   # Вызывающий (`Outbox.Poller`) считает всё до индекса опубликованным. Если вернуть
