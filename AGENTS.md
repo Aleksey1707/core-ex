@@ -133,13 +133,14 @@ CHANGELOG остаётся «Не выпущено»; вне выпуска — 
 ## Команды
 
 ```bash
-make                     # boundary-check → rules-check → layout-check → spec-check → format-check → compile → compile-no-optional → consumer-check → deps-clean → xref → dialyzer → test → credo → audit
+make                     # boundary-check → rules-check → layout-check → spec-check → format-check → compile → compile-no-optional → consumer-check → deps-clean → xref → dialyzer → test → reference-check → credo → audit
 make boundary-check      # главный инвариант: библиотека не знает потребителя
 make rules-check         # оба яруса docs/rules против стандартов 00-index.md
 make layout-check        # разделители внутри модуля: # --- и # ===== <имя> =====
 make spec-check          # форма результата в типах — через Core.Result
 make compile-no-optional # сборка без optional-клиентов брокеров (как у потребителя без них)
 make consumer-check      # фикстура-потребитель: раскладка под boundary_lint --consumer, spec_lint и храповик вывода типов
+make reference-check     # runnable reference app-crud: сборка без optional-клиентов, тесты и runtime-приёмка
 make release-check       # версия сведена в mix.exs и README.md (+ CHANGELOG у финала), как и тег на коммите
 make release VERSION=X.Y.Z # свести версию: у финала — три файла («Не выпущено» → ## X.Y.Z), у X.Y.Z-rc.N — два
 make infra-up            # Postgres + RabbitMQ + Kafka (podman compose, deploy/infra)
@@ -169,6 +170,7 @@ mix docs
 | `xref` | `mix xref graph --format cycles` — храповик на циклы компиляции |
 | `dialyzer` | `mix dialyzer` |
 | `test` | `mix test` после `make infra-up` |
+| `reference-check` | runnable reference `reference/`: сборка без optional-клиентов, линтеры раскладки, тесты и runtime-приёмка `check.exs` на отдельной БД |
 | `credo` | `mix credo --strict`; конфиг `consumer` — проверки сводов над `fixtures/consumer/lib` |
 | `audit` | `mix deps.audit` и `mix hex.audit` — известные CVE в зависимостях, advisories и retired-пакеты Hex |
 

@@ -699,7 +699,8 @@ make infra-up            # Postgres + RabbitMQ + Kafka (podman compose, deploy/i
 mix test                 # тесты; :rabbit_stream и :kafka исключены по умолчанию
 make test-stream         # включая тесты живого RabbitMQ Stream
 make test-kafka          # включая тесты живого Kafka; образ брокера — KAFKA_IMAGE
-make                     # rules-check → format-check → compile → compile-no-optional → deps-clean → xref → dialyzer → test → credo → audit
+make reference-check     # runnable reference app-crud: отдельная БД project_reference_*, без брокера
+make                     # rules-check → format-check → compile → compile-no-optional → deps-clean → xref → dialyzer → test → reference-check → credo → audit
 make compile-no-optional # сборка без optional-клиентов брокеров — так библиотеку видит потребитель без них
 make infra-down
 ```

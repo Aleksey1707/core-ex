@@ -15,7 +15,7 @@ repos:
   # Порядок как у `make` (Makefile default), затем `changelog-lint` после `rules-check`:
   #   boundary-check → rules-check → changelog-lint → layout-check → spec-check → format-check →
   #   compile → compile-no-optional → consumer-check → deps-clean → xref → dialyzer → test →
-  #   credo → audit
+  #   reference-check → credo → audit
   - repo: local
     hooks:
       - id: boundary-lint
@@ -70,7 +70,7 @@ repos:
         # Сборка и тесты — только когда в коммите код: правка одних docs/ их не меняет.
         files: &code |
           (?x)^(
-            (lib|test|config|scripts|fixtures|priv|deploy)/.*|
+            (lib|test|config|scripts|fixtures|reference|priv|deploy)/.*|
             mix\.exs|mix\.lock|Makefile|\.credo\.exs|\.formatter\.exs|dialyzer\.ignore\.exs
           )$
 
@@ -117,6 +117,14 @@ repos:
       - id: mix-test
         name: "Elixir: mix test"
         entry: make test
+        language: system
+        require_serial: true
+        pass_filenames: false
+        files: *code
+
+      - id: reference-check
+        name: "Reference: runnable consumer"
+        entry: make reference-check
         language: system
         require_serial: true
         pass_filenames: false

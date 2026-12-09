@@ -1,0 +1,45 @@
+defmodule ProjectApp.MixProject do
+  use Mix.Project
+
+  def project do
+    [
+      app: :project_app,
+      version: "0.1.0",
+      elixir: "~> 1.20",
+      elixirc_paths: elixirc_paths(Mix.env()),
+      start_permanent: Mix.env() == :prod,
+      compilers: [:boundary] ++ Mix.compilers(),
+      # Версии — из lock библиотеки: свой lock не дрейфует.
+      lockfile: "../mix.lock",
+      aliases: aliases(),
+      deps: deps()
+    ]
+  end
+
+  def application do
+    [
+      extra_applications: [:logger],
+      mod: {ProjectApp.Application, []}
+    ]
+  end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(:check), do: ["lib", "test/support"]
+  defp elixirc_paths(:stream), do: ["lib", "test/support"]
+  defp elixirc_paths(:kafka), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
+
+  defp aliases do
+    [
+      test: ["ecto.create --quiet", "ecto.migrate --quiet", "test --no-start"]
+    ]
+  end
+
+  defp deps do
+    [
+      {:core, path: ".."},
+      {:boundary, "~> 0.10", runtime: false},
+      {:hackney, "~> 4.9", override: true}
+    ]
+  end
+end

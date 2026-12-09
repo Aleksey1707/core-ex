@@ -3,7 +3,7 @@ DOCKER ?= podman
 # Порядок совпадает с .pre-commit-config.yaml.
 .PHONY: default
 default: boundary-check rules-check layout-check spec-check format-check compile compile-no-optional \
-         consumer-check deps-clean xref dialyzer test credo audit
+         consumer-check deps-clean xref dialyzer test reference-check credo audit
 
 # Главный инвариант: библиотека не знает приложения-потребителя (`10-architecture.md`).
 .PHONY: boundary-check
@@ -81,6 +81,32 @@ consumer-check:
 .PHONY: test
 test: infra-up
 	mix test
+
+# Только Postgres для reference-check: живой брокер ей не нужен. При DOCKER=true
+# инфраструктуру поднимает внешний прогон, цель — no-op.
+.PHONY: reference-db
+reference-db:
+	@if [ "$(DOCKER)" = "true" ]; then \
+		echo "reference-db: DOCKER=true — шаг пропущен"; \
+	else \
+		$(DOCKER) compose -f deploy/infra/compose.yml up -d --wait postgres; \
+	fi
+
+# Runnable reference профиля app-crud: сборка без optional-клиентов, линтеры раскладки,
+# тесты приложения и runtime-приёмка `check.exs` на отдельной БД project_reference_*.
+.PHONY: reference-check
+reference-check: reference-db
+	cd reference && MIX_ENV=check mix deps.get --check-locked
+	cd reference && MIX_ENV=check mix format --check-formatted
+	cd reference && MIX_ENV=check mix compile --no-optional-deps --warnings-as-errors
+	cd reference && elixir ../scripts/boundary_lint.exs --consumer lib
+	cd reference && elixir ../scripts/spec_lint.exs
+	cd reference && MIX_ENV=test mix deps.get --check-locked
+	cd reference && MIX_ENV=test mix ecto.drop --quiet || true
+	cd reference && MIX_ENV=test mix ecto.create --quiet
+	cd reference && MIX_ENV=test mix ecto.migrate --quiet
+	cd reference && MIX_ENV=test mix test
+	cd reference && MIX_ENV=check mix run --no-start --no-compile check.exs
 
 # Тесты, которым нужен живой RabbitMQ Stream (по умолчанию исключены тегом).
 .PHONY: test-stream

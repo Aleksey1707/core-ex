@@ -1,0 +1,9 @@
+import Config
+
+config :project_app, Project.Infra.DAO,
+  database: "project_reference_check",
+  pool_size: 5,
+  log: false
+
+config :project_app, Core.Outbox.Supervisor, enabled: false
+config :project_app, Core.Es.Projection.Supervisor, enabled: false, await: :inline
