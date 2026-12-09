@@ -22,6 +22,18 @@ defmodule ReferenceCheck do
 
   @profiles ~w(app-crud app-es app-integration)
 
+  @failover_topic "reference.failover"
+  @failover_published_tag :outbox_published
+  @failover_count 6
+  @failover_batch_size 2
+  @failover_lock_duration_seconds 1
+  @failover_idle_min_ms 10
+  @failover_poll_interval_ms 50
+  @failover_rto_limit_ms 5_000
+  @failover_timeout_ms 10_000
+  @failover_poller ProjectTest.OutboxPoller
+  @failover_writer ProjectTest.OutboxWriter
+
   @key_children [
     ProjectApp.PromEx,
     Project.Infra.DAO,
@@ -57,6 +69,7 @@ defmodule ReferenceCheck do
     assert_equal!(passed, @profiles, "пройдены все профили")
     IO.puts("reference-check: профили #{Enum.join(@profiles, ", ")} — ok")
 
+    phase("failover outbox: перенос активного поллера", &check_outbox_failover!/0)
     phase("согласованность дерева, наблюдения и провайдеров", &check_consistency!/0)
     phase("остановка OTP-приложения", &stop_application!/0)
 
@@ -448,6 +461,251 @@ defmodule ReferenceCheck do
     topic = Core.Mq.Topic.new!(ProjectIngest.Source.Subscriber.topic())
     {:ok, message} = Core.Mq.Message.new(topic, %{}, body)
     message
+  end
+
+  # ===== failover outbox =====
+
+  # Ручной перенос активного поллера по runbook (`docs/rules/app/14-events-outbox.md`,
+  # «Ручной failover поллера»): старый владелец остановлен, новый продолжил доставку без
+  # `requeue`, порядок сохранён, второй поллер не поднялся. RTO — факт сценария, а не
+  # универсальный порог: reference его печатает, порог остаётся решением приложения.
+  defp check_outbox_failover! do
+    alias Core.Outbox
+
+    repo = Core.Config.outbox_repo()
+    context = ProjectApp.ContextFactory.system()
+    topic = Outbox.Topic.new!(@failover_topic)
+
+    prepare_failover_outbox!()
+    :ok = repo.append(failover_records!(topic), context)
+
+    oldest_before = repo.oldest_age_seconds(:new)
+
+    {:ok, _old_supervisor} = Core.Outbox.Supervisor.start_link(failover_opts(100))
+    old_pids = failover_pids!()
+
+    old_seqs =
+      receive_failover_batch!(5_000, "старый владелец не начал публикацию")
+      |> Enum.map(&failover_seq/1)
+
+    :ok = Supervisor.stop(Core.Outbox.Supervisor)
+    old_seqs = old_seqs ++ drain_failover_seqs()
+    assert_processes_stopped!(old_pids, "старый владелец")
+
+    t0 = System.monotonic_time(:millisecond)
+    {:ok, new_supervisor} = Core.Outbox.Supervisor.start_link(failover_opts(0))
+    new_pids = failover_pids!()
+    {new_seqs, rto} = await_failover_seqs!(t0, old_seqs)
+
+    seqs = old_seqs ++ new_seqs
+    assert_failover_order!(seqs)
+    assert_single_poller!(new_supervisor)
+
+    rows = await_failover_published!(System.monotonic_time(:millisecond) + 2_000)
+    assert_failover_rows!(rows)
+
+    queue = repo.queue_counts()
+    assert_equal!(Map.get(queue, :failed, 0), 0, "в очереди нет :failed: requeue_failed не нужен")
+
+    if rto > @failover_rto_limit_ms do
+      raise "failover outbox: RTO=#{rto} мс превышает предел сценария #{@failover_rto_limit_ms} мс — " <>
+              "нужен отдельный ADR о lease/leader election с fencing"
+    end
+
+    IO.puts(
+      "reference-check: failover outbox: rto_ms=#{rto} records=#{@failover_count} " <>
+        "old_published=#{length(old_seqs)} new_published=#{length(new_seqs)} " <>
+        "batch_size=#{@failover_batch_size} lock_duration_seconds=#{@failover_lock_duration_seconds} " <>
+        "idle_min_ms=#{@failover_idle_min_ms} poll_interval_ms=#{@failover_poll_interval_ms} " <>
+        "oldest_age_seconds_new=#{inspect(oldest_before)}"
+    )
+
+    :ok = Supervisor.stop(Core.Outbox.Supervisor)
+    assert_processes_stopped!(new_pids, "новый владелец")
+  end
+
+  defp prepare_failover_outbox! do
+    _ = DAO.query!("DELETE FROM outbox WHERE topic = $1", [@failover_topic])
+    :ok
+  end
+
+  defp failover_records!(topic) do
+    base = DateTime.utc_now()
+    key = Core.Outbox.Key.new!("reference-failover")
+    name = Core.Outbox.Name.new!("reference-failover")
+
+    for seq <- 1..@failover_count do
+      {:ok, record} =
+        Core.Outbox.Record.new(
+          topic,
+          key,
+          name,
+          %{"seq" => seq},
+          %{"seq" => Integer.to_string(seq)},
+          Core.Outbox.CreatedAt.new!(DateTime.add(base, seq, :millisecond))
+        )
+
+      record
+    end
+  end
+
+  defp failover_opts(writer_delay_ms) do
+    [
+      enabled: true,
+      cluster_query: nil,
+      pollers: [
+        [
+          name: @failover_poller,
+          label: "reference",
+          topics: {:only, [@failover_topic]},
+          writer: {@failover_writer, name: @failover_writer, owner: self(), delay_ms: writer_delay_ms}
+        ]
+      ],
+      batch_size: @failover_batch_size,
+      idle_min_ms: @failover_idle_min_ms,
+      poll_interval_ms: @failover_poll_interval_ms,
+      lock_duration_seconds: @failover_lock_duration_seconds,
+      max_attempts: 10,
+      published_ttl_seconds: 3_600,
+      cleaner_interval_ms: 3_600_000,
+      context_factory: &ProjectApp.ContextFactory.system/0
+    ]
+  end
+
+  defp failover_pids! do
+    for name <- [Core.Outbox.Supervisor, @failover_writer, @failover_poller, Core.Outbox.Cleaner] do
+      case Process.whereis(name) do
+        nil -> raise "failover outbox: процесс #{inspect(name)} не запущен"
+        pid -> {name, pid}
+      end
+    end
+  end
+
+  defp receive_failover_batch!(timeout, label) do
+    receive do
+      {@failover_published_tag, @failover_writer, messages} -> messages
+    after
+      timeout -> raise "failover outbox: #{label}"
+    end
+  end
+
+  defp drain_failover_seqs do
+    receive do
+      {@failover_published_tag, @failover_writer, messages} ->
+        Enum.map(messages, &failover_seq/1) ++ drain_failover_seqs()
+    after
+      0 -> []
+    end
+  end
+
+  defp await_failover_seqs!(t0, delivered) do
+    do_await_failover_seqs!(t0, t0 + @failover_timeout_ms, nil, delivered, [])
+  end
+
+  defp do_await_failover_seqs!(t0, deadline, first_at, delivered, acc) do
+    timeout = max(deadline - System.monotonic_time(:millisecond), 0)
+
+    receive do
+      {@failover_published_tag, @failover_writer, messages} ->
+        now = System.monotonic_time(:millisecond)
+        first_at = first_at || now
+        acc = acc ++ Enum.map(messages, &failover_seq/1)
+
+        if length(delivered) + length(acc) >= @failover_count do
+          {acc, first_at - t0}
+        else
+          do_await_failover_seqs!(t0, deadline, first_at, delivered, acc)
+        end
+    after
+      timeout ->
+        published = length(delivered) + length(acc)
+
+        raise "failover outbox: за #{@failover_timeout_ms} мс новый владелец опубликовал " <>
+                "#{published} из #{@failover_count} записей (seq=#{inspect(acc)}) — " <>
+                "ручной перенос не уложился в предел сценария, нужен отдельный ADR о lease/leader election"
+    end
+  end
+
+  defp failover_seq(%Core.Mq.Message{body: body}) do
+    %{"seq" => seq} = Jason.decode!(body)
+    seq
+  end
+
+  defp assert_failover_order!(seqs) do
+    expected = Enum.to_list(1..@failover_count)
+
+    if seqs != expected do
+      raise "failover outbox: порядок нарушен: #{inspect(seqs)}, ожидалась непрерывная " <>
+              "возрастающая последовательность #{inspect(expected)} — нужен отдельный ADR о lease/leader " <>
+              "election с fencing"
+    end
+  end
+
+  defp assert_single_poller!(supervisor) do
+    assert_equal!(Process.whereis(Core.Outbox.Supervisor), supervisor, "дерево очереди на ноде одно")
+
+    case Core.Outbox.Supervisor.start_link(failover_opts(0)) do
+      {:error, {:already_started, ^supervisor}} -> :ok
+      other -> raise "failover outbox: второй поллер поднялся или отказ другой формы: #{inspect(other)}"
+    end
+
+    children = Supervisor.which_children(supervisor)
+
+    for id <- [@failover_writer, @failover_poller, Core.Outbox.Cleaner] do
+      count = Enum.count(children, fn {child_id, _pid, _type, _modules} -> child_id == id end)
+      assert_equal!(count, 1, "ребёнок #{inspect(id)} — один")
+    end
+  end
+
+  defp await_failover_published!(deadline) do
+    rows = failover_rows()
+
+    if length(rows) == @failover_count and Enum.all?(rows, fn [status, _attempts, _errors] -> status == "published" end) do
+      rows
+    else
+      if System.monotonic_time(:millisecond) >= deadline,
+        do: raise("failover outbox: записи не опубликованы: #{inspect(rows)}")
+
+      Process.sleep(10)
+      await_failover_published!(deadline)
+    end
+  end
+
+  defp failover_rows do
+    %{rows: rows} =
+      DAO.query!(
+        "SELECT status, attempts, errors::text FROM outbox WHERE topic = $1 ORDER BY created_at, id",
+        [@failover_topic]
+      )
+
+    rows
+  end
+
+  defp assert_failover_rows!(rows) do
+    assert_equal!(
+      Enum.map(rows, fn [status, _attempts, _errors] -> status end),
+      List.duplicate("published", @failover_count),
+      "все записи после failover опубликованы"
+    )
+
+    assert_equal!(
+      Enum.uniq(Enum.map(rows, fn [_status, attempts, _errors] -> attempts end)),
+      [0],
+      "attempts записей не росли: record-отказов и requeue не было"
+    )
+
+    assert_equal!(
+      Enum.uniq(Enum.map(rows, fn [_status, _attempts, errors] -> errors end)),
+      ["[]"],
+      "errors пусты: requeue_failed не вызывался"
+    )
+  end
+
+  defp assert_processes_stopped!(pids, label) do
+    for {name, pid} <- pids do
+      if Process.whereis(name) != nil, do: raise("failover outbox: #{label}: имя #{inspect(name)} занято")
+      if Process.alive?(pid), do: raise("failover outbox: #{label}: процесс #{inspect(name)} жив")
+    end
   end
 
   # ===== база =====

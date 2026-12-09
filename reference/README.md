@@ -68,7 +68,40 @@ Reference использует только свои БД:
   разбирает JSON внешней системы в `Order.ID`/`Order.Item` → usecase `Order.Client.Usecases.place/4`
   → событие и outbox → `drain` реакции → `Shipment` → проекция и чтение; невалидная запись даёт
   `{:reject, %Error{ns: :ingest}}` и исход повтора, а не доменную ошибку агрегата; сценарий печатает
-  id и код отказа.
+  id и код отказа;
+- failover outbox: остановка старого владельца, продолжение новым без `requeue`, порядок,
+  единственность поллера и измеренный RTO — раздел «Failover outbox».
 
 `check.exs` — это исполняемая приёмка контракта, а не тест домена: доменные тесты лежат в
 `test/` и идут обычным `mix test`.
+
+## Failover outbox
+
+Фаза `check.exs` «failover outbox: перенос активного поллера» исполняет ручной перенос по
+runbook (`docs/rules/app/14-events-outbox.md`, «Ручной failover поллера») без лидер-элекции:
+
+1. из `outbox` удаляются прежние записи топика `reference.failover` и вставляются 6 новых с
+   `seq` 1…6 и возрастающим `created_at`;
+2. поднимается «старый владелец» `Core.Outbox.Supervisor` (`enabled: true`,
+   `cluster_query: nil`, `batch_size: 2`, `idle_min_ms: 10`, `poll_interval_ms: 50`,
+   `lock_duration_seconds: 1`, `max_attempts: 10`, `published_ttl_seconds: 3600`,
+   `cleaner_interval_ms: 3_600_000`) с writer'ом `ProjectTest.OutboxWriter`: брокера нет,
+   опубликованные сообщения приходят владельцу;
+3. после первой публикации дерево останавливается (`Supervisor.stop/1`), `t0` — момент
+   остановки; writer старого владельца задерживает ответ на пачку, чтобы старый поллер не
+   забрал очередь целиком;
+4. поднимается «новый владелец» с тем же именем и новым writer-процессом; время до его первой
+   публикации — RTO;
+5. проверяются непрерывный порядок `seq` 1…6 без пропусков и повторов, `:failed == 0`,
+   `attempts == 0` и пустые `errors` (значит, `requeue` не вызывался), второй
+   `Core.Outbox.Supervisor.start_link/1` → `{:error, {:already_started, _}}` (активный поллер
+   один), а после остановки дерева writer, poller и cleaner завершены.
+
+Измерено 2026-12-09, три прогона подряд: **RTO = 14–15 мс** (15, 15, 14) при 6 записях,
+`old_published=2`, `new_published=4`, `batch_size: 2`, `idle_min_ms: 10`,
+`poll_interval_ms: 50`, `lock_duration_seconds: 1`, на локальной
+`project_reference_check` (Postgres из `deploy/infra`). Значение — факт этого сценария, а не
+универсальный порог: порог RTO принадлежит приложению.
+
+Сценарий падает с явным сообщением, если RTO превысил 5 000 мс или нарушен порядок: тогда
+ручного переноса недостаточно и нужно отдельное решение о lease/leader election с fencing.
