@@ -7,11 +7,9 @@ defmodule Consumer.Domain.Sales.Itinerary.Client.Usecases do
   alias Consumer.Domain.Sales.Itinerary
   alias Consumer.Domain.Sales.Itinerary.Step
   alias Consumer.Domain.Sales.Values.UserID
-  alias Consumer.Infra.DAO
   alias Core.Context
   alias Core.Es
   alias Core.Es.Personal.Destroyed
-  alias Core.Helper.Transact
   alias Core.Result
 
   require Core.Config
@@ -23,9 +21,9 @@ defmodule Consumer.Domain.Sales.Itinerary.Client.Usecases do
   def plan(%Itinerary.ID{} = id, steps, %UserID{} = by, %Context{} = context) when is_list(steps) do
     command = %Itinerary.Cmd.Plan{steps: steps, by: by, at: Es.Event.At.now!()}
 
-    Transact.run(DAO, fn ->
-      with {:ok, itinerary} <- @repo.get(id, :current, context),
-           {:ok, {events, planned}} <- Itinerary.execute(itinerary, command),
+    Es.Transact.run(fn ->
+      with {:ok, {events, planned}} <-
+             @repo.get_decision(id, :current, context, &Itinerary.execute(&1, command)),
            :ok <- @repo.append(events, context),
            do: {:ok, attempts(planned.steps)}
     end)

@@ -58,4 +58,23 @@ defmodule Consumer.Domain.Sales do
       Account.Profile.Badge.Codec,
       Account.View.Codec
     ]
+
+  @doc "Плагины кодека контекста; склеивает их `Consumer.Codec.plugins/0`."
+  @spec codec_plugins() :: [module()]
+
+  def codec_plugins,
+    do: [
+      Consumer.Domain.Sales.Account.Event.Codec,
+      Consumer.Domain.Sales.Account.Codec,
+      Consumer.Domain.Sales.Order.Event.Codec,
+      Consumer.Domain.Sales.Ping.Event.Codec,
+      Consumer.Domain.Sales.Grants.Event.Codec,
+      Consumer.Domain.Sales.Itinerary.Event.Codec,
+      Consumer.Domain.Sales.Itinerary.Step.Codec,
+      Consumer.Domain.Sales.Account.Card.Codec,
+      Consumer.Domain.Sales.Account.Profile.Codec,
+      Consumer.Domain.Sales.Account.Profile.Channel.Codec,
+      Consumer.Domain.Sales.Account.Profile.Badge.Codec,
+      Consumer.Domain.Sales.Account.View.Codec
+    ]
 end

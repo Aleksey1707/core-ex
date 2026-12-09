@@ -24,7 +24,7 @@
 
   ```text
   lib/consumer/infra.ex, infra/{dao,stream_id}.ex    # граница-сток: DAO и namespace UUIDv5
-  lib/consumer/codec.ex, codec/{internal,external}.ex  # граница кодека: реестр плагинов с Prim-профилями, фасады
+  lib/consumer/codec.ex, codec/{internal,external}.ex  # граница кодека: реестр плагинов из `codec_plugins/0` контекста, Prim-профили, фасады
   lib/consumer/domain/sales.ex                       # оглавление — корень границы контекста
   lib/consumer/domain/sales/<aggregate>{.ex,/**}     # каталог агрегата: cmd/, event/, репозитории, кодеки
   lib/consumer/domain/sales/<aggregate>/client/usecases.ex  # usecases актора Client
@@ -35,7 +35,8 @@
   ```
 
   Контекст `Consumer.Domain.Sales` — граница верхнего уровня: `deps` — кодек и сток, `exports` — модули
-  usecases, типы ID, семейства событий, модули outbox и плагин кодека. Агрегаты `Account` (состояние и
+  usecases, типы ID, семейства событий, модули outbox и плагины кодека; оглавление объявляет
+  `codec_plugins/0`, а `Consumer.Codec.plugins/0` склеивает их и добавляет `Core.Outbox.Codec`. Агрегаты `Account` (состояние и
   команда `Account.Cmd.Rename` — структуры по полям `use Core.Struct`, кодек с
   `upcasts:`, модули ключа `Account.NameKey` и ключа из ПДн `Account.HolderKey` с `personal: true` в
   `key_reservations:` у репозитория счёта, процесс), `Order` (enum `Order.Status` отдельным файлом в
@@ -67,7 +68,8 @@
   по типам и раскладке: `@doc` и `@spec` не пишутся, на вывод типов они не влияют, а Credo и прочие
   линтеры библиотеки фикстуру не проверяют.
   Образец — раскладка, а не содержимое модулей: тела usecases — типовые вызовы для храповика (голое
-  состояние без `%Context{}`, `Core.Helper.Transact` вокруг команды event-sourced агрегата), read-модель
+  состояние без `%Context{}`, `Core.Es.Transact.run` вокруг команды event-sourced агрегата либо процесс
+  агрегата), read-модель
   `Activity` — одна проекция без таблиц, View и ReadRepo, `NeverFails` и `AlwaysFails` живут на
   командах и событиях `Order`. Тело usecase и состав read-модели берутся из свода, а не отсюда.
 - `scenarios/` — сценарии: функция или модуль на одну ошибку, над ошибочной строкой маркер. Сценарии

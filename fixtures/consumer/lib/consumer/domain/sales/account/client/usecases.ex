@@ -8,11 +8,9 @@ defmodule Consumer.Domain.Sales.Account.Client.Usecases do
   alias Consumer.Domain.Sales.Account
   alias Consumer.Domain.Sales.Activity
   alias Consumer.Domain.Sales.Order
-  alias Consumer.Infra.DAO
   alias Core.Context
   alias Core.Error
   alias Core.Es
-  alias Core.Helper.Transact
   alias Core.Pagination
   alias Core.Result
   alias Core.Version
@@ -26,7 +24,7 @@ defmodule Consumer.Domain.Sales.Account.Client.Usecases do
   @spec freeze(Account.ID.t(), Version.t(), Account.Cmd.Freeze.t(), Context.t()) :: Result.unit()
 
   def freeze(%Account.ID{} = id, %Version{} = version, %Account.Cmd.Freeze{} = command, %Context{} = context) do
-    Transact.run(DAO, fn ->
+    Es.Transact.run(fn ->
       with {:ok, {events, _account}} <- @repo.get_decision(id, version, context, &Account.execute(&1, command)) do
         @repo.append(events, context)
       end
@@ -188,7 +186,7 @@ defmodule Consumer.Domain.Sales.Account.Client.Usecases do
   """
   def open(%Account.ID{} = id, %Account.Cmd.Open{} = command, %Context{} = context, opts \\ []) do
     written =
-      Transact.run(DAO, fn ->
+      Es.Transact.run(fn ->
         with {:ok, account} <- @repo.get(id, :current, context),
              {:ok, {events, opened}} <- Account.execute(account, command),
              :ok <- @repo.append(events, context),
