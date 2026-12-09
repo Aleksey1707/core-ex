@@ -16,7 +16,7 @@ PromEx и тестовый overlay.
 |---|---|---|
 | `app-crud` | state-stored `Inventory.Item` без событий, своя read-схема над его таблицей, `Project.Authz.Stub`, выключенные outbox и проекции | реализован |
 | `app-es` | event-sourced `Order`, событие `order.placed` и outbox, реакция `Shipment`, проекция `order_list`, read-after-write, golden-фикстура события | реализован |
-| `app-integration` | внешний вход через `ProjectIngest`: fake-источник, разбор формата, отказ входа без живого брокера; Postgres DLQ — расширение 11 | реализован |
+| `app-integration` | внешний вход через `ProjectIngest`: fake-источник, разбор формата, Postgres DLQ входа, возврат записи release-задачей и перечитывание тем же обработчиком | реализован |
 
 Общий каркас (`ProjectApp`, DAO, кодек, миграции, release-задачи, overlay) остаётся тем же.
 
@@ -24,6 +24,7 @@ PromEx и тестовый overlay.
 
 ```bash
 make reference-check    # из корня библиотеки: сборка, тесты и runtime-приёмка
+make reference-dlq      # tagged-прогон Postgres DLQ на живом RabbitMQ Stream
 make reference-db       # только Postgres (podman compose); при DOCKER=true — no-op
 ```
 
@@ -43,6 +44,7 @@ make reference-db       # только Postgres (podman compose); при DOCKER=
 ```bash
 make reference-stream   # MIX_ENV=stream; RabbitMQ Stream, RABBIT_STREAM_PORT (по умолчанию 5553)
 make reference-kafka    # MIX_ENV=kafka; Kafka, KAFKA_PORT (по умолчанию 9093)
+make reference-dlq      # MIX_ENV=stream; Postgres DLQ входа поверх живого RabbitMQ Stream
 ```
 
 Цель поднимает нужный сервис из `deploy/infra/compose.yml` (при `DOCKER=true` — no-op: инфраструктуру
@@ -59,8 +61,9 @@ make reference-kafka    # MIX_ENV=kafka; Kafka, KAFKA_PORT (по умолчан�
 - списки `ProjectApp.PromEx.Mq.stream_readers/0`/`kafka_readers/0` непусты и совпадают с деревом
   источника, читателей другого брокера в сборке нет.
 
-Сценарии используют те же публичные адаптеры и конфигурацию `ProjectIngest`, что приложение;
-Postgres DLQ и cluster — расширения 11 и отдельные прогоны.
+Сценарии используют те же публичные адаптеры и конфигурацию `ProjectIngest`, что приложение.
+Postgres DLQ проверяется детерминированно в `make reference-check` и повторно на живом
+источнике целью `make reference-dlq`; cluster — отдельный прогон.
 
 ## Базы
 
@@ -95,13 +98,59 @@ Reference использует только свои БД:
 - сценарий `app-integration`: fake-читатель `ProjectTest.SourceReader` → `ProjectIngest.Source.Parser`
   разбирает JSON внешней системы в `Order.ID`/`Order.Item` → usecase `Order.Client.Usecases.place/4`
   → событие и outbox → `drain` реакции → `Shipment` → проекция и чтение; невалидная запись даёт
-  `{:reject, %Error{ns: :ingest}}` и исход повтора, а не доменную ошибку агрегата; сценарий печатает
-  id и код отказа;
+  `{:reject, %Error{ns: :ingest}}`, уходит в Postgres DLQ и не становится доменной ошибкой
+  агрегата; сценарий печатает id и код отказа;
+- Postgres DLQ: отклонение с причиной и позицией источника, возврат release-задачей, повторный
+  отказ и успешное перечитывание, gauge `mq_dlq_reader_pending` — раздел «Postgres DLQ»;
 - failover outbox: остановка старого владельца, продолжение новым без `requeue`, порядок,
   единственность поллера и измеренный RTO — раздел «Failover outbox».
 
 `check.exs` — это исполняемая приёмка контракта, а не тест домена: доменные тесты лежат в
 `test/` и идут обычным `mix test`.
+
+## Postgres DLQ
+
+Вход внешней системы не владеет её топиком, поэтому отклонённая запись не может уйти в
+`<topic>.dlq` брокера: она становится строкой `mq_dlq` в базе приложения
+(`docs/rules/app/14-events-outbox.md`, «DLQ в Postgres»).
+
+- `ProjectIngest.Source.Supervisor` передаёт дереву источника
+  `dlq_writer: {Core.Mq.Dlq.Writer, repo: Project.Infra.DAO, subscriber_name: ...}`. Отказ
+  `from_message`/`on_message` (`{:reject, %Error{ns: :ingest}}`) сразу пишет строку `dead` с
+  причиной `rejected`, текстом ошибки, телом исходной записи и позицией источника
+  (`Core.Mq.Position`) и коммитит сообщение в источнике.
+- `ProjectIngest.Dlq.Supervisor` — отдельное дерево перечитывания: `Core.Mq.Dlq.Reader` на том
+  же топике и с тем же `subscriber_name:`, те же `from_message`/`on_message`, но свой процесс
+  подписчика и свой `dlq_writer` для повторного отказа. Повторный отказ пишет новую строку
+  `dead`, а прежняя становится `processed`.
+- Возврат выполняет только release-задача `ProjectApp.Release.dlq_requeue/1`
+  (`Core.Mq.Dlq.Release.requeue/2`) — не ручной `UPDATE`; из корня приложения то же делает
+  `mix mq.dlq.requeue --topic ingest.orders`.
+- `ProjectApp.PromEx.Mq.dlq_readers/0` отдаёт читателей дерева перечитывания в
+  `dlq_readers:` плагина `Core.Mq.PromEx`: gauge `mq_dlq_reader_pending` публикуется для
+  живого `Core.Mq.Dlq.Reader`.
+
+Фаза `check.exs` «postgres dlq: отклонение, возврат и перечитывание»:
+
+1. чистит `mq_dlq` по namespace подписчика входа (только `project_reference_check`);
+2. кладёт в fake-источник невалидную запись с позицией `{partition: 2, offset: 41}` и гоняет
+   `run_once` источника: результат `:dlq`, строка `dead`, `reason = "rejected"`, `error` —
+   цепочка ошибки `:ingest` (не каталога агрегата), позиция и тело сохранены;
+3. возвращает запись `ProjectApp.Release.dlq_requeue({:topic, "ingest.orders"})` → `requeued`;
+4. прогоняет `run_once` подписчика DLQ: тот же обработчик снова отклоняет запись, прежняя строка
+   становится `processed`, новая — `dead` (позиция переживает перечитывание);
+5. кладёт в `mq_dlq` валидную запись через `Core.Mq.Dlq.Writer.put/2` с `x-dlq-reason: rejected`,
+   возвращает её release-задачей по `id` и перечитывает подписчиком DLQ: заказ создан, строка
+   `processed`, проекция и чтение сходятся;
+6. прикладывает telemetry-обработчик к `[:prom_ex, :plugin, :mq, :dlq_reader, :pending]` и зовёт
+   `Core.Mq.PromEx.execute_dlq_reader_metrics/1`: список `dlq_readers` непуст и совпадает с
+   деревом, событие `pending` опубликовано.
+
+Живой повтор — `make reference-dlq`: `MIX_ENV=stream`, `check.exs --tag dlq`. Невалидная запись
+публикуется `Core.Mq.Stream.Writer`, живой `Core.Mq.Stream.Reader` источника пишет `dead` с
+позицией брокера, release-задача возвращает её, а дерево перечитывания в фоне снова отклоняет и
+пишет новую строку. Обычный `make reference-check` остаётся детерминированным на fake-читателе:
+фоновый опрос дерева DLQ в тестовом overlay выключен, цикл гоняется явным `run_once/1`.
 
 ## Failover outbox
 

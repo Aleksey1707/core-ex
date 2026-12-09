@@ -21,3 +21,5 @@ config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: f
 config :project_app, ProjectIngest.Source.Supervisor,
   enabled: true,
   reader: {Core.Mq.Kafka.Reader, client: :project_reference_kafka, repo: Project.Infra.DAO, initial_offset: :earliest}
+
+config :project_app, ProjectIngest.Dlq.Supervisor, enabled: true

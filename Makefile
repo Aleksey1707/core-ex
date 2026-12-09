@@ -137,6 +137,21 @@ reference-kafka: reference-db
 	cd reference && MIX_ENV=kafka mix ecto.create --quiet
 	cd reference && MIX_ENV=kafka mix run --no-start check.exs --tag kafka
 
+# Tagged-прогон reference Postgres DLQ на живом RabbitMQ Stream: отдельная БД
+# project_reference_stream, невалидная внешняя запись публикуется `Core.Mq.Stream.Writer`,
+# отказ источника возвращается release-задачей и перечитывается живым DLQ-деревом.
+.PHONY: reference-dlq
+reference-dlq: reference-db
+	@if [ "$(DOCKER)" = "true" ]; then \
+		echo "reference-dlq: DOCKER=true — шаг пропущен"; \
+	else \
+		$(DOCKER) compose -f deploy/infra/compose.yml up -d --wait rabbitmq; \
+	fi
+	cd reference && MIX_ENV=stream mix deps.get --check-locked
+	cd reference && MIX_ENV=stream mix ecto.drop --quiet || true
+	cd reference && MIX_ENV=stream mix ecto.create --quiet
+	cd reference && MIX_ENV=stream mix run --no-start check.exs --tag dlq
+
 # Тесты, которым нужен живой RabbitMQ Stream (по умолчанию исключены тегом).
 .PHONY: test-stream
 test-stream: infra-up

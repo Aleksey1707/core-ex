@@ -26,3 +26,5 @@ config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: f
 config :project_app, ProjectIngest.Source.Supervisor,
   enabled: true,
   reader: {Core.Mq.Stream.Reader, connection: Core.Mq.Stream.Connection}
+
+config :project_app, ProjectIngest.Dlq.Supervisor, enabled: true

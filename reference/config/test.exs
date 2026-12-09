@@ -19,3 +19,7 @@ config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: f
 config :project_app, ProjectIngest.Source.Supervisor,
   enabled: true,
   reader: {ProjectTest.SourceReader, []}
+
+# Дерево перечитывания поднято, но фоновый опрос выключен на время теста: цикл гоняется явным
+# `run_once/1`, и возвращённая запись не должна уйти раньше проверки.
+config :project_app, ProjectIngest.Dlq.Supervisor, enabled: true, poll_interval_ms: 600_000

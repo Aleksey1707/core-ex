@@ -15,6 +15,7 @@ defmodule ProjectApp.ConsistencyTest do
   alias Project.Domain.Orders.Order
   alias Project.Domain.Orders.Order.Reaction
   alias ProjectApp.Application, as: App
+  alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
   alias ProjectIngest.Source.Supervisor, as: Ingest
 
   @key_children [
@@ -24,7 +25,8 @@ defmodule ProjectApp.ConsistencyTest do
     ProjectionSupervisor,
     Order.Process,
     Reaction.Supervisor,
-    Ingest
+    Ingest,
+    DlqSupervisor
   ]
 
   @outbox_enabled [
@@ -138,7 +140,7 @@ defmodule ProjectApp.ConsistencyTest do
     assert_unique_components!(watch)
   end
 
-  test "дерево источника: подписчики и читатели — списки дерева" do
+  test "дерево источника: подписчики, читатели и перечитывание DLQ — списки дерева" do
     assert Ingest.subscribers() == [ProjectIngest.Source.Subscriber.opts()]
 
     assert [subscriber] = Ingest.subscribers()
@@ -146,12 +148,33 @@ defmodule ProjectApp.ConsistencyTest do
     tree_subscriber = topic[:subscriber]
 
     assert Keyword.delete(tree_subscriber, :context_factory) == subscriber
+
+    assert {Core.Mq.Dlq.Writer, writer} = Ingest.opts()[:dlq_writer]
+    assert writer[:repo] == Project.Infra.DAO
+    assert writer[:subscriber_name] == ProjectIngest.Source.Subscriber.subscriber_name()
+    assert writer[:name] == Ingest.dlq_writer_name()
+
     assert Ingest.stream_readers() == SubscriberSupervisor.stream_readers(Ingest.opts())
     assert Ingest.kafka_readers() == SubscriberSupervisor.kafka_readers(Ingest.opts())
-    assert Ingest.dlq_readers() == SubscriberSupervisor.dlq_readers(Ingest.opts())
+
+    assert Ingest.dlq_readers() ==
+             SubscriberSupervisor.dlq_readers(Ingest.opts()) ++ DlqSupervisor.dlq_readers()
+
+    assert [%{component: "mq_reader:ingest-dlq:ingest.orders", name: reader}] = DlqSupervisor.dlq_readers()
+    assert reader == DlqSupervisor.reader_name()
+
+    assert [dlq_topic] = DlqSupervisor.opts()[:topics]
+    assert {Core.Mq.Dlq.Reader, dlq_reader} = dlq_topic[:reader]
+    assert dlq_reader[:subscriber_name] == ProjectIngest.Source.Subscriber.subscriber_name()
+    assert dlq_topic[:subscriber][:name] == DlqSupervisor.subscriber_name()
+    assert dlq_topic[:subscriber][:name] != subscriber[:name]
+    assert dlq_topic[:subscriber][:from_message] == subscriber[:from_message]
+    assert dlq_topic[:subscriber][:on_message] == subscriber[:on_message]
 
     restore_config!(Ingest)
+    restore_config!(DlqSupervisor)
     Application.put_env(:project_app, Ingest, enabled: false)
+    Application.put_env(:project_app, DlqSupervisor, enabled: false)
 
     assert Ingest.children() == []
     assert Ingest.watch_list() == []
@@ -161,8 +184,7 @@ defmodule ProjectApp.ConsistencyTest do
 
     for {reader, read} <- [
           {Core.Mq.Stream.Reader, &Ingest.stream_readers/0},
-          {Core.Mq.Kafka.Reader, &Ingest.kafka_readers/0},
-          {Core.Mq.Dlq.Reader, &Ingest.dlq_readers/0}
+          {Core.Mq.Kafka.Reader, &Ingest.kafka_readers/0}
         ] do
       Application.put_env(:project_app, Ingest, enabled: true, reader: {reader, []})
 
@@ -246,7 +268,8 @@ defmodule ProjectApp.ConsistencyTest do
       {ProjectionSupervisor, running_state(App.projection_opts()[:enabled])},
       {Order.Process, running_state(App.process_opts(Order.Process)[:enabled])},
       {Reaction.Supervisor, child_state(Reaction.Supervisor.children())},
-      {Ingest, child_state(Ingest.children())}
+      {Ingest, child_state(Ingest.children())},
+      {DlqSupervisor, child_state(DlqSupervisor.children())}
     ]
   end
 
@@ -254,7 +277,7 @@ defmodule ProjectApp.ConsistencyTest do
   defp running_state(false), do: :ignored
 
   defp child_state([]), do: :absent
-  defp child_state([_child]), do: :running
+  defp child_state([_child | _rest]), do: :running
 
   defp assert_names_registered!(watch) do
     for %{name: name} <- watch do

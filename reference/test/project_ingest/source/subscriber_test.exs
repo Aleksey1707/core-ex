@@ -53,20 +53,22 @@ defmodule ProjectIngest.Source.SubscriberTest do
     assert length(Core.Es.Store.Test.events!(Order.Event.Codec, id)) == 1
   end
 
-  test "невалидная запись — отказ :ingest, а не доменная ошибка агрегата" do
+  test "невалидная запись — отказ :ingest уходит в DLQ, а не становится ошибкой агрегата" do
     body = Jason.encode!(%{"order_id" => "not-a-uuid", "item" => "Виджет"})
     message = message(body)
 
-    assert {:reject, %Error{kind: :domain, ns: :ingest, code: :invalid_record}} = Parser.from_message(message)
+    assert {:reject, %Error{kind: :domain, ns: :ingest, code: :invalid_record} = error} =
+             Parser.from_message(message)
 
     :ok = push(message)
-    assert :error = run_once()
+    assert :dlq = run_once()
     assert es_event_count() == 0
     assert outbox_statuses() == []
 
-    # Без DLQ (`dlq_writer` появится в 11) отказ остаётся в источнике и повторяется; тест снимает
-    # сообщение напрямую, чтобы следующий цикл не читал его снова.
-    :ok = SourceReader.commit(Supervisor.reader_name())
+    assert [dead] = dlq_rows()
+    assert dead.status == "dead"
+    assert dead.reason == "rejected"
+    assert dead.error == Error.format_chain(error)
     assert :idle = run_once()
   end
 
@@ -94,5 +96,15 @@ defmodule ProjectIngest.Source.SubscriberTest do
   defp outbox_statuses do
     %{rows: rows} = DAO.query!("SELECT status FROM outbox ORDER BY created_at")
     Enum.map(rows, &hd/1)
+  end
+
+  defp dlq_rows do
+    %{rows: rows} =
+      DAO.query!(
+        "SELECT status, reason, error FROM mq_dlq WHERE subscriber_name = $1 ORDER BY id",
+        [Core.Mq.SubscriberName.value(Subscriber.subscriber_name())]
+      )
+
+    Enum.map(rows, fn [status, reason, error] -> %{status: status, reason: reason, error: error} end)
   end
 end

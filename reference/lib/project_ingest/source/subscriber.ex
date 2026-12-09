@@ -16,11 +16,22 @@ defmodule ProjectIngest.Source.Subscriber do
   alias ProjectIngest.Source.Parser
 
   @topic "ingest.orders"
+  @subscriber_name "ingest"
 
   @doc "Топик внешнего источника."
   @spec topic() :: String.t()
 
   def topic, do: @topic
+
+  @doc """
+  Имя подписчика компонента: курсор источника и `subscriber_name:` DLQ-writer'а.
+
+  Перечитывание DLQ идёт под тем же именем — оно отличает записи компонента от чужих, — но
+  отдельным процессом-подписчиком.
+  """
+  @spec subscriber_name() :: Core.Mq.SubscriberName.t()
+
+  def subscriber_name, do: Core.Mq.SubscriberName.new!(@subscriber_name)
 
   @doc """
   Опции подписчика — одна функция для дерева, `check.exs` и тестов.

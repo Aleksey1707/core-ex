@@ -36,6 +36,12 @@ config :project_app, ProjectIngest.Source.Supervisor,
   enabled: false,
   context_factory: &ProjectApp.ContextFactory.system/0
 
+# Перечитывание Postgres DLQ входа включается независимо от источника: возвращённые записи
+# разбираются и при остановленном чтении внешней системы.
+config :project_app, ProjectIngest.Dlq.Supervisor,
+  enabled: false,
+  context_factory: &ProjectApp.ContextFactory.system/0
+
 config :logger, level: :warning
 
 if config_env() in [:test, :check, :stream, :kafka] do

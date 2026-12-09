@@ -26,8 +26,9 @@ defmodule ReferenceCheck do
   @additive_fragment "add_inventory_note"
 
   @profiles ~w(app-crud app-es app-integration)
-  @tags ~w(rabbit_stream kafka)
+  @tags ~w(rabbit_stream kafka dlq)
   @tagged_timeout_ms 30_000
+  @dlq_pending_event [:prom_ex, :plugin, :mq, :dlq_reader, :pending]
 
   @failover_topic "reference.failover"
   @failover_published_tag :outbox_published
@@ -48,7 +49,8 @@ defmodule ReferenceCheck do
     Core.Es.Projection.Supervisor,
     Project.Domain.Orders.Order.Process,
     Project.Domain.Orders.Order.Reaction.Supervisor,
-    ProjectIngest.Source.Supervisor
+    ProjectIngest.Source.Supervisor,
+    ProjectIngest.Dlq.Supervisor
   ]
 
   @spec main() :: :ok
@@ -83,6 +85,7 @@ defmodule ReferenceCheck do
     assert_equal!(passed, @profiles, "пройдены все профили")
     IO.puts("reference-check: профили #{Enum.join(@profiles, ", ")} — ok")
 
+    phase("postgres dlq: отклонение, возврат и перечитывание", &check_postgres_dlq!/0)
     phase("failover outbox: перенос активного поллера", &check_outbox_failover!/0)
     phase("согласованность дерева, наблюдения и провайдеров", &check_consistency!/0)
     phase("остановка OTP-приложения", &stop_application!/0)
@@ -96,7 +99,13 @@ defmodule ReferenceCheck do
     if tag == "kafka", do: create_kafka_topic!()
     phase("старт OTP-приложения", fn -> start_application!(false) end)
     phase("согласованность дерева, наблюдения и провайдеров", &check_consistency!/0)
-    phase("внешняя запись через #{tag}", fn -> check_tagged_source!(tag) end)
+
+    if tag == "dlq" do
+      phase("внешняя запись через stream и Postgres DLQ", &check_tagged_dlq!/0)
+    else
+      phase("внешняя запись через #{tag}", fn -> check_tagged_source!(tag) end)
+    end
+
     phase("остановка OTP-приложения", &stop_application!/0)
 
     IO.puts("reference-check: #{tag} — ok")
@@ -135,6 +144,9 @@ defmodule ReferenceCheck do
     require_loaded!([Core.Mq.Kafka.Writer, Core.Mq.Kafka.Reader])
     require_absent!([Core.Mq.Stream.Connection, Core.Mq.Stream.Reader])
   end
+
+  # Postgres DLQ проверяется поверх живого RabbitMQ Stream: источник и его отказ — настоящие.
+  defp check_tagged_clients!("dlq"), do: check_tagged_clients!("rabbit_stream")
 
   defp require_loaded!(modules) do
     for module <- modules do
@@ -264,7 +276,8 @@ defmodule ReferenceCheck do
        ProjectApp.Application.process_opts(Project.Domain.Orders.Order.Process)[:enabled]},
       {Project.Domain.Orders.Order.Reaction.Supervisor,
        Project.Domain.Orders.Order.Reaction.Supervisor.children() != []},
-      {ProjectIngest.Source.Supervisor, ProjectIngest.Source.Supervisor.children() != []}
+      {ProjectIngest.Source.Supervisor, ProjectIngest.Source.Supervisor.opts()[:enabled]},
+      {ProjectIngest.Dlq.Supervisor, ProjectIngest.Dlq.Supervisor.children() != []}
     ]
 
     for {child, running?} <- expected do
@@ -315,12 +328,62 @@ defmodule ReferenceCheck do
     assert_equal!(Project.Domain.Orders.Order.Reaction.Supervisor.watch_list(), [], "реакция выключена")
     assert_equal!(Project.Domain.Orders.Order.Reaction.Supervisor.children(), [], "реакция не занимает дерево")
 
-    if ProjectIngest.Source.Supervisor.children() == [], do: raise("источник внешней системы выключен")
+    if ProjectIngest.Source.Supervisor.opts()[:enabled] != true, do: raise("источник внешней системы выключен")
     if ProjectIngest.Source.Supervisor.watch_list() == [], do: raise("источник не наблюдается")
 
+    check_dlq_tree!()
     check_prom_ex!()
     check_subscribers!()
     check_tagged_readers!()
+  end
+
+  # Дерево перечитывания DLQ: тот же обработчик входа, отдельный подписчик, свой DLQ-writer и
+  # читатель на топике источника. Расхождение любого из них означает, что возврат записи
+  # читает не тот код или пишет не в тот namespace.
+  defp check_dlq_tree! do
+    alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
+    alias ProjectIngest.Source.Subscriber
+
+    children = ProjectIngest.Source.Supervisor.children()
+
+    if {Core.PubSub.MqSubscriberReliable.Supervisor, DlqSupervisor.opts()} not in children,
+      do: raise("дерево перечитывания DLQ не входит в детей источника")
+
+    if DlqSupervisor.watch_list() == [], do: raise("дерево перечитывания DLQ не наблюдается")
+
+    [source_topic] = ProjectIngest.Source.Supervisor.opts()[:topics]
+    [dlq_topic] = DlqSupervisor.opts()[:topics]
+    source = source_topic[:subscriber]
+    dlq = dlq_topic[:subscriber]
+
+    assert_equal!(dlq[:topic], Subscriber.topic(), "перечитывание стоит на топике источника")
+    assert_equal!(dlq[:from_message], source[:from_message], "from_message перечитывания — тот же")
+    assert_equal!(dlq[:on_message], source[:on_message], "on_message перечитывания — тот же")
+
+    if dlq[:name] == source[:name], do: raise("подписчик перечитывания делит имя с источником")
+
+    {Core.Mq.Dlq.Reader, reader} = dlq_topic[:reader]
+
+    assert_equal!(reader[:subscriber_name], Subscriber.subscriber_name(), "namespace DLQ один у компонента")
+    assert_equal!(reader[:topic], Core.Mq.Topic.new!(Subscriber.topic()), "читатель DLQ на топике источника")
+    assert_equal!(reader[:name], DlqSupervisor.reader_name(), "читатель DLQ — процесс дерева")
+
+    {Core.Mq.Dlq.Writer, rewriter} = DlqSupervisor.opts()[:dlq_writer]
+    {Core.Mq.Dlq.Writer, source_writer} = ProjectIngest.Source.Supervisor.opts()[:dlq_writer]
+
+    assert_equal!(
+      rewriter[:subscriber_name],
+      source_writer[:subscriber_name],
+      "DLQ-writer перечитывания пишет в тот же namespace"
+    )
+
+    if rewriter[:name] == source_writer[:name], do: raise("DLQ-writer перечитывания делит имя с источником")
+
+    assert_equal!(
+      DlqSupervisor.dlq_readers(),
+      [%{component: "mq_reader:ingest-dlq:#{Subscriber.topic()}", name: DlqSupervisor.reader_name()}],
+      "DLQ-читатели дерева перечитывания"
+    )
   end
 
   defp check_prom_ex! do
@@ -449,7 +512,12 @@ defmodule ReferenceCheck do
       if GenServer.whereis(name) != nil, do: raise("процесс из watch_list жив после остановки: #{inspect(name)}")
     end
 
-    for name <- [ProjectIngest.Source.Supervisor.reader_name(), ProjectIngest.Source.Subscriber] do
+    for name <- [
+          ProjectIngest.Source.Supervisor.reader_name(),
+          ProjectIngest.Source.Subscriber,
+          ProjectIngest.Dlq.Supervisor.reader_name(),
+          ProjectIngest.Dlq.Supervisor.subscriber_name()
+        ] do
       if Process.whereis(name) != nil, do: raise("процесс источника жив после остановки: #{inspect(name)}")
     end
   end
@@ -585,16 +653,14 @@ defmodule ReferenceCheck do
     :ok = SourceReader.push(reader, invalid)
 
     assert_equal!(
-      :error,
+      :dlq,
       MqSubscriberReliable.run_once(Subscriber.opts()[:name]),
-      "невалидная запись — повтор без DLQ, а не доменная ошибка агрегата"
+      "невалидная запись — отказ входа в DLQ, а не доменная ошибка агрегата"
     )
 
     assert_equal!(outbox_count(), outbox_before, "невалидная запись не оставила outbox")
 
-    # Без DLQ (`dlq_writer` появится в 11) сообщение остаётся в источнике; check снимает его,
-    # чтобы остановка приложения не зависела от повторов.
-    :ok = SourceReader.commit(reader)
+    [%{status: "dead", reason: "rejected"}] = dlq_rows(Subscriber.subscriber_name())
 
     IO.puts(
       "reference-check: app-integration: order=#{Core.Prim.unwrap(id)} " <>
@@ -602,12 +668,159 @@ defmodule ReferenceCheck do
     )
   end
 
-  defp ingest_message(id, item),
-    do: ingest_message(Jason.encode!(%{"order_id" => Core.Prim.unwrap(id), "item" => item}))
+  # Отклонённая запись внешнего входа: причина и позиция источника сохранены, возврат идёт
+  # release-задачей, перечитывание — тем же обработчиком в отдельном подписчике, а gauge
+  # `dlq_reader_pending` публикуется для живого DLQ-читателя дерева.
+  defp check_postgres_dlq! do
+    alias Core.Error
+    alias Core.PubSub.MqSubscriberReliable
+    alias Project.Domain.Orders.Order
+    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
+    alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
+    alias ProjectIngest.Source.Parser
+    alias ProjectIngest.Source.Subscriber
+    alias ProjectIngest.Source.Supervisor, as: IngestSupervisor
+    alias ProjectTest.SourceReader
 
-  defp ingest_message(body) when is_binary(body) do
+    namespace = Subscriber.subscriber_name()
+    topic = Core.Mq.Topic.new!(Subscriber.topic())
+
+    clear_dlq!(namespace)
+    assert_equal!(dlq_rows(namespace), [], "mq_dlq namespace пуст перед сценарием")
+
+    body = ~s({"order_id": "not-a-uuid", "item": "Виджет"})
+    message = dlq_message(body, 2, 41)
+    {:reject, %Error{kind: :domain, ns: :ingest} = error} = Parser.from_message(message)
+
+    :ok = SourceReader.push(IngestSupervisor.reader_name(), message)
+
+    assert_equal!(
+      :dlq,
+      MqSubscriberReliable.run_once(Subscriber.opts()[:name]),
+      "отклонённая запись ушла в DLQ, а не осталась в источнике"
+    )
+
+    [dead] = dlq_rows(namespace)
+    assert_equal!(dead.status, "dead", "строка DLQ ждёт оператора")
+    assert_equal!(dead.reason, "rejected", "причина выброса — отказ, а не исчерпание попыток")
+    assert_equal!(dead.error, Error.format_chain(error), "ошибка входа сохранена строкой DLQ")
+    assert_equal!({dead.source_partition, dead.source_offset}, {2, 41}, "позиция источника сохранена")
+    assert_equal!(dead.body, body, "тело исходной записи сохранено")
+    assert_equal!(dead.attempts, 1, "отказ не расходует max_attempts")
+    assert_equal!(dead.subscriber, Core.Prim.unwrap(namespace), "DLQ пишется под namespace входа")
+
+    :ok = ProjectApp.Release.dlq_requeue({:topic, topic})
+    assert_equal!(dlq_statuses(namespace), ["requeued"], "release-задача вернула запись в обработку")
+
+    assert_equal!(
+      :dlq,
+      MqSubscriberReliable.run_once(DlqSupervisor.subscriber_name()),
+      "перечитывание идёт тем же обработчиком и снова отклоняет запись"
+    )
+
+    [processed, rejected] = dlq_rows(namespace)
+    assert_equal!(processed.status, "processed", "прежняя строка закоммичена перечитыванием")
+    assert_equal!(rejected.status, "dead", "повторный отказ — новая строка dead")
+    assert_equal!(rejected.reason, "rejected", "повторный отказ сохранил причину")
+    assert_equal!({rejected.source_partition, rejected.source_offset}, {2, 41}, "позиция пережила перечитывание")
+
+    # Успешный возврат: запись кладётся в DLQ тем же writer'ом, что пишет выбросы, возвращается
+    # release-задачей по id и перечитывается — заказ создаётся.
+    id = Order.ID.new()
+    valid = dlq_message(record(id, "Возвращённый виджет"), 3, 99, %{"x-dlq-reason" => "rejected"})
+    :ok = Core.Mq.Dlq.Writer.put(IngestSupervisor.dlq_writer_name(), valid)
+
+    %{status: "dead", reason: "rejected", id: valid_id} = List.last(dlq_rows(namespace))
+
+    :ok = ProjectApp.Release.dlq_requeue([valid_id])
+
+    assert_equal!(
+      :processed,
+      MqSubscriberReliable.run_once(DlqSupervisor.subscriber_name()),
+      "валидная запись перечитана тем же обработчиком"
+    )
+
+    [%Order.Event.Placed{}] = Core.Es.Store.Test.events!(Order.Event.Codec, id)
+    assert_equal!(List.last(dlq_rows(namespace)).status, "processed", "успешный возврат закоммичен")
+
+    :ok = Order.Projection.await(Order, id, 5_000)
+
+    {:ok, %Order.View{item: "Возвращённый виджет"}} =
+      OrderUsecases.get(id, ProjectApp.ContextFactory.system())
+
+    check_dlq_reader_gauge!()
+
+    IO.puts(
+      "reference-check: postgres dlq: subscriber=#{Core.Prim.unwrap(namespace)} topic=#{Subscriber.topic()} " <>
+        "reason=#{dead.reason} offset=#{inspect({dead.source_partition, dead.source_offset})} " <>
+        "statuses=#{inspect(dlq_statuses(namespace))}"
+    )
+  end
+
+  defp check_dlq_reader_gauge! do
+    alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
+
+    readers = ProjectApp.PromEx.Mq.dlq_readers()
+
+    if readers == [], do: raise("dlq_readers провайдера пуст: DLQ-читатель не объявлен деревом")
+
+    assert_equal!(readers, ProjectIngest.Source.Supervisor.dlq_readers(), "провайдер dlq_readers совпадает с деревом")
+
+    [%{name: reader}] = readers
+    assert_equal!(reader, DlqSupervisor.reader_name(), "DLQ-читатель дерева перечитывания")
+
+    handler = "reference-check-dlq-reader"
+    owner = self()
+
+    :ok =
+      :telemetry.attach(
+        handler,
+        @dlq_pending_event,
+        &__MODULE__.handle_dlq_pending/4,
+        owner
+      )
+
+    try do
+      :ok = Core.Mq.PromEx.execute_dlq_reader_metrics({ProjectApp.PromEx.Mq, :dlq_readers, []})
+      assert_dlq_pending_event!()
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
+  defp assert_dlq_pending_event! do
+    receive do
+      {:dlq_pending, %{value: value}, %{component: "mq_reader:ingest-dlq:ingest.orders"}} when value in 0..1 ->
+        :ok
+    after
+      1_000 -> raise("gauge dlq_reader_pending не опубликован для DLQ-читателя")
+    end
+  end
+
+  @doc false
+  @spec handle_dlq_pending([atom()], map(), map(), pid()) :: :ok
+
+  def handle_dlq_pending(_event, measurements, metadata, pid) do
+    send(pid, {:dlq_pending, measurements, metadata})
+  end
+
+  defp ingest_message(id, item), do: ingest_message(record(id, item))
+
+  defp record(id, item), do: Jason.encode!(%{"order_id" => Core.Prim.unwrap(id), "item" => item})
+
+  defp ingest_message(body) when is_binary(body), do: dlq_message(body, nil, nil)
+
+  defp dlq_message(body, partition, offset), do: dlq_message(body, partition, offset, %{})
+
+  defp dlq_message(body, partition, offset, headers) do
     topic = Core.Mq.Topic.new!(ProjectIngest.Source.Subscriber.topic())
-    {:ok, message} = Core.Mq.Message.new(topic, %{}, body)
+
+    position =
+      if is_nil(partition) and is_nil(offset),
+        do: nil,
+        else: %Core.Mq.Position{partition: partition, offset: offset}
+
+    {:ok, message} = Core.Mq.Message.new(topic, headers, body, nil, position)
     message
   end
 
@@ -638,7 +851,75 @@ defmodule ReferenceCheck do
     IO.puts("reference-check: tagged #{tag}: order=#{Core.Prim.unwrap(id)}")
   end
 
-  defp publish_external!("rabbit_stream", id, item) do
+  # Живой вариант Postgres DLQ: невалидная запись идёт через `Core.Mq.Stream.Writer`, отказ
+  # источника пишет строку `dead` с позицией брокера, release-задача возвращает её, а дерево
+  # перечитывания в фоне снова отклоняет запись и пишет новую строку.
+  defp check_tagged_dlq! do
+    alias ProjectIngest.Source.Subscriber
+    alias ProjectIngest.Source.Supervisor, as: IngestSupervisor
+
+    namespace = Subscriber.subscriber_name()
+    topic = Core.Mq.Topic.new!(Subscriber.topic())
+    body = ~s({"order_id": "not-a-uuid", "item": "Виджет"})
+
+    :ok = publish_message!("dlq", ingest_message(body))
+
+    dead = await_dlq_dead!(namespace, System.monotonic_time(:millisecond) + @tagged_timeout_ms)
+
+    assert_equal!(dead.reason, "rejected", "живой источник сохранил причину выброса")
+
+    if not String.contains?(dead.error, "Запись источника не разобрана"),
+      do: raise("живой отказ входа не сохранён в DLQ: #{inspect(dead.error)}")
+
+    assert_equal!(dead.body, body, "тело исходной записи сохранено")
+    if not is_integer(dead.source_offset), do: raise("позиция живой записи не сохранена: #{inspect(dead)}")
+
+    :ok = ProjectApp.Release.dlq_requeue({:topic, topic})
+
+    rejected = await_dlq_rewrite!(namespace, System.monotonic_time(:millisecond) + @tagged_timeout_ms)
+
+    assert_equal!(rejected.reason, "rejected", "живое перечитывание снова отклонило запись")
+
+    IO.puts(
+      "reference-check: tagged dlq: subscriber=#{Core.Prim.unwrap(namespace)} topic=#{Subscriber.topic()} " <>
+        "offset=#{inspect({dead.source_partition, dead.source_offset})} " <>
+        "statuses=#{inspect(dlq_statuses(namespace))} reader=#{inspect(IngestSupervisor.dlq_readers())}"
+    )
+  end
+
+  defp await_dlq_dead!(namespace, deadline) do
+    case dlq_rows(namespace) do
+      [%{status: "dead"} = dead | _rest] ->
+        dead
+
+      rows ->
+        if System.monotonic_time(:millisecond) >= deadline,
+          do: raise("tagged dlq: живой источник не записал строку dead: #{inspect(rows)}")
+
+        Process.sleep(50)
+        await_dlq_dead!(namespace, deadline)
+    end
+  end
+
+  defp await_dlq_rewrite!(namespace, deadline) do
+    case dlq_rows(namespace) do
+      [%{status: "processed"}, %{status: "dead"} = rejected | _rest] ->
+        rejected
+
+      rows ->
+        if System.monotonic_time(:millisecond) >= deadline,
+          do: raise("tagged dlq: дерево перечитывания не вернуло запись в обработку: #{inspect(rows)}")
+
+        Process.sleep(100)
+        await_dlq_rewrite!(namespace, deadline)
+    end
+  end
+
+  defp publish_external!(tag, id, item), do: publish_message!(tag, ingest_message(id, item))
+
+  defp publish_message!("dlq", message), do: publish_message!("rabbit_stream", message)
+
+  defp publish_message!("rabbit_stream", message) do
     {:ok, writer} =
       Core.Mq.Stream.Writer.start_link(
         connection: Core.Mq.Stream.Connection,
@@ -646,7 +927,7 @@ defmodule ReferenceCheck do
       )
 
     try do
-      Core.Mq.Stream.Writer.put(writer, ingest_message(id, item))
+      Core.Mq.Stream.Writer.put(writer, message)
     after
       GenServer.stop(writer)
     end
@@ -654,8 +935,8 @@ defmodule ReferenceCheck do
 
   # `apply/3` — потому что в `:stream`/`:check` модуля Kafka нет: вызов по имени дал бы
   # предупреждение компилятора о несуществующем модуле.
-  defp publish_external!("kafka", id, item) do
-    apply(Core.Mq.Kafka.Writer, :put, [ProjectApp.Application.kafka_client(), ingest_message(id, item)])
+  defp publish_message!("kafka", message) do
+    apply(Core.Mq.Kafka.Writer, :put, [ProjectApp.Application.kafka_client(), message])
   end
 
   defp await_order_events!(event_codec, id, timeout) do
@@ -1016,6 +1297,45 @@ defmodule ReferenceCheck do
     %{rows: [[count]]} = DAO.query!("SELECT count(*) FROM outbox")
     count
   end
+
+  # Чистится только dedicated-база приёмки: namespace подписчика — единственный ключ, которым
+  # check трогает DLQ; `core_test*` и чужие строки не затрагиваются.
+  defp clear_dlq!(namespace) do
+    database = DAO.config()[:database]
+
+    if database != "project_reference_check",
+      do: raise("mq_dlq чистится только в project_reference_check, текущая база: #{database}")
+
+    %{num_rows: rows} =
+      DAO.query!("DELETE FROM mq_dlq WHERE subscriber_name = $1", [Core.Prim.unwrap(namespace)])
+
+    rows
+  end
+
+  defp dlq_rows(namespace) do
+    %{rows: rows} =
+      DAO.query!(
+        "SELECT id, subscriber_name, status, reason, error, source_partition, source_offset, " <>
+          "convert_from(body, 'UTF8'), attempts FROM mq_dlq WHERE subscriber_name = $1 ORDER BY id",
+        [Core.Prim.unwrap(namespace)]
+      )
+
+    Enum.map(rows, fn [id, subscriber, status, reason, error, partition, offset, body, attempts] ->
+      %{
+        id: id,
+        subscriber: subscriber,
+        status: status,
+        reason: reason,
+        error: error,
+        source_partition: partition,
+        source_offset: offset,
+        body: body,
+        attempts: attempts
+      }
+    end)
+  end
+
+  defp dlq_statuses(namespace), do: Enum.map(dlq_rows(namespace), & &1.status)
 
   defp new_outbox_count(topic) do
     %{rows: [[count]]} =
