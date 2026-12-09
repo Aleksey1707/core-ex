@@ -20,6 +20,18 @@ defmodule ReferenceCheck do
 
   @additive_fragment "add_inventory_note"
 
+  @profiles ~w(app-crud app-es app-integration)
+
+  @key_children [
+    ProjectApp.PromEx,
+    Project.Infra.DAO,
+    Core.Outbox.Supervisor,
+    Core.Es.Projection.Supervisor,
+    Project.Domain.Orders.Order.Process,
+    Project.Domain.Orders.Order.Reaction.Supervisor,
+    ProjectIngest.Source.Supervisor
+  ]
+
   @spec main() :: :ok
 
   def main do
@@ -35,9 +47,17 @@ defmodule ReferenceCheck do
     phase("ожидающая аддитивная миграция", &check_pending_migration!/0)
     phase("release-задачи migrate / rollback / requeue / republish", &check_release_tasks!/0)
     phase("старт OTP-приложения", &start_application!/0)
-    phase("app-crud", &check_crud_scenario!/0)
-    phase("app-es", &check_es_scenario!/0)
-    phase("app-integration", &check_integration_scenario!/0)
+
+    passed =
+      for profile <- @profiles do
+        phase(profile, profile_fun(profile))
+        profile
+      end
+
+    assert_equal!(passed, @profiles, "пройдены все профили")
+    IO.puts("reference-check: профили #{Enum.join(@profiles, ", ")} — ok")
+
+    phase("согласованность дерева, наблюдения и провайдеров", &check_consistency!/0)
     phase("остановка OTP-приложения", &stop_application!/0)
 
     IO.puts("reference-check: ok")
@@ -109,22 +129,65 @@ defmodule ReferenceCheck do
 
     if Process.whereis(ProjectApp.Supervisor) == nil, do: raise("ProjectApp.Supervisor не запущен")
 
-    children =
-      ProjectApp.Supervisor
-      |> Supervisor.which_children()
-      |> Enum.map(&elem(&1, 0))
-      |> Enum.reverse()
-
-    for child <- [ProjectApp.PromEx, Project.Infra.DAO] do
-      if child not in children, do: raise("нет ребёнка #{inspect(child)}: #{inspect(children)}")
-    end
-
-    if Enum.find_index(children, &(&1 == ProjectApp.PromEx)) >
-         Enum.find_index(children, &(&1 == Project.Infra.DAO)),
-       do: raise("PromEx должен стартовать раньше DAO: #{inspect(children)}")
-
     assert_equal!(Application.get_env(:project_app, Project.Authz), Project.Authz.Stub, "выбрана заглушка Authz")
     :ok = Project.Authz.validate!()
+
+    check_optional_clients!()
+  end
+
+  # Порядок детей, тумблеры, список наблюдения, провайдеры PromEx и списки подписчиков — одна
+  # проверка: расхождение любого из них означает, что метрика или алерт смотрят не туда.
+  defp check_consistency! do
+    children = started_children()
+    ids = Enum.map(children, &elem(&1, 0))
+
+    indexes =
+      @key_children
+      |> Enum.filter(&(&1 in ids))
+      |> Enum.map(&Enum.find_index(ids, fn child -> child == &1 end))
+
+    assert_equal!(indexes, Enum.sort(indexes), "порядок ключевых детей: #{inspect(ids)}")
+
+    expected = [
+      {ProjectApp.PromEx, ProjectApp.PromEx.enabled?()},
+      {Project.Infra.DAO, true},
+      {Core.Outbox.Supervisor, ProjectApp.Application.outbox_opts()[:enabled]},
+      {Core.Es.Projection.Supervisor, ProjectApp.Application.projection_opts()[:enabled]},
+      {Project.Domain.Orders.Order.Process,
+       ProjectApp.Application.process_opts(Project.Domain.Orders.Order.Process)[:enabled]},
+      {Project.Domain.Orders.Order.Reaction.Supervisor,
+       Project.Domain.Orders.Order.Reaction.Supervisor.children() != []},
+      {ProjectIngest.Source.Supervisor, ProjectIngest.Source.Supervisor.children() != []}
+    ]
+
+    for {child, running?} <- expected do
+      if running?(children, child) != running?,
+        do: raise("процесс #{inspect(child)} расходится с тумблером старта")
+    end
+
+    watch = ProjectApp.Application.watch_list()
+
+    if Enum.any?(watch, &(&1.name == ProjectApp.PromEx)) != ProjectApp.PromEx.enabled?(),
+      do: raise("PromEx в watch_list расходится с тумблером старта")
+
+    for %{name: name} <- watch do
+      if GenServer.whereis(name) == nil, do: raise("процесс #{inspect(name)} из watch_list не зарегистрирован")
+    end
+
+    components = Enum.map(watch, & &1.component)
+
+    if components != Enum.uniq(components),
+      do: raise("метки watch_list повторяются: #{inspect(components -- Enum.uniq(components))}")
+
+    sources =
+      Core.Outbox.Supervisor.watch_list(ProjectApp.Application.outbox_opts()) ++
+        Core.Es.Projection.Supervisor.watch_list(ProjectApp.Application.projection_opts()) ++
+        Enum.flat_map(ProjectApp.contexts(), & &1.watch_list()) ++
+        ProjectIngest.Source.Supervisor.watch_list()
+
+    for item <- sources do
+      if item not in watch, do: raise("элемент #{inspect(item)} не попал в ProjectApp.Application.watch_list/0")
+    end
 
     assert_equal!(Core.Outbox.Supervisor.watch_list(ProjectApp.Application.outbox_opts()), [], "outbox выключен")
 
@@ -134,38 +197,117 @@ defmodule ReferenceCheck do
       "проекции выключены"
     )
 
-    if ProjectIngest.Source.Supervisor.children() == [], do: raise("источник внешней системы выключен")
-    if ProjectIngest.Source.Supervisor not in children, do: raise("нет ребёнка источника внешней системы")
-
-    watch =
-      [%{component: "prom_ex", name: ProjectApp.PromEx}] ++ ProjectIngest.Source.Supervisor.watch_list()
-
-    assert_equal!(ProjectApp.Application.watch_list(), watch, "watch_list overlay")
-
-    for %{name: name} <- watch do
-      if GenServer.whereis(name) == nil, do: raise("процесс #{inspect(name)} из watch_list не зарегистрирован")
-    end
-
     assert_equal!(
-      ProjectApp.PromEx.Mq.dlq_readers(),
-      ProjectIngest.Source.Supervisor.dlq_readers(),
-      "провайдер dlq_readers совпадает с деревом"
+      Project.Domain.Orders.Order.Process.watch_list(
+        ProjectApp.Application.process_opts(Project.Domain.Orders.Order.Process)
+      ),
+      [],
+      "процесс агрегата выключен"
     )
 
-    plugins = ProjectApp.PromEx.plugins()
+    assert_equal!(Project.Domain.Orders.Order.Reaction.Supervisor.watch_list(), [], "реакция выключена")
+    assert_equal!(Project.Domain.Orders.Order.Reaction.Supervisor.children(), [], "реакция не занимает дерево")
 
-    if not Enum.all?(plugins, &is_tuple/1), do: raise("ProjectApp.PromEx.plugins/0 не собрался")
+    if ProjectIngest.Source.Supervisor.children() == [], do: raise("источник внешней системы выключен")
+    if ProjectIngest.Source.Supervisor.watch_list() == [], do: raise("источник не наблюдается")
 
-    check_optional_clients!()
+    check_prom_ex!()
+    check_subscribers!()
   end
 
+  defp check_prom_ex! do
+    plugins = Map.new(ProjectApp.PromEx.plugins())
+
+    for module <- [Core.Outbox.PromEx, Core.Mq.PromEx, Core.Es.PromEx, Core.Workers.PromEx] do
+      if not Map.has_key?(plugins, module), do: raise("нет плагина PromEx #{inspect(module)}")
+    end
+
+    mq = plugins[Core.Mq.PromEx]
+
+    assert_equal!(mq[:dlq_repo], Project.Infra.DAO, "dlq_repo плагина Core.Mq.PromEx")
+    assert_equal!(mq[:stream_readers], {ProjectApp.PromEx.Mq, :stream_readers, []}, "провайдер stream_readers")
+    assert_equal!(mq[:kafka_readers], {ProjectApp.PromEx.Mq, :kafka_readers, []}, "провайдер kafka_readers")
+    assert_equal!(mq[:dlq_readers], {ProjectApp.PromEx.Mq, :dlq_readers, []}, "провайдер dlq_readers")
+
+    es = plugins[Core.Es.PromEx]
+
+    assert_equal!(es[:projections], {ProjectApp.Application, :projection_opts, []}, "провайдер projections")
+    assert_equal!(es[:processes], {ProjectApp.Application, :processes, []}, "провайдер processes")
+
+    assert_equal!(
+      plugins[Core.Workers.PromEx][:watch],
+      {ProjectApp.Application, :watch_list, []},
+      "провайдер watch"
+    )
+
+    for {plugin, provider, list} <- [
+          {ProjectApp.PromEx.Mq, :stream_readers, ProjectApp.PromEx.Mq.stream_readers()},
+          {ProjectApp.PromEx.Mq, :kafka_readers, ProjectApp.PromEx.Mq.kafka_readers()},
+          {ProjectApp.PromEx.Mq, :dlq_readers, ProjectApp.PromEx.Mq.dlq_readers()}
+        ] do
+      contexts = Enum.flat_map(ProjectApp.contexts(), &apply(&1, provider, []))
+
+      expected =
+        contexts ++
+          apply(ProjectIngest.Source.Supervisor, provider, [])
+
+      assert_equal!(list, expected, "#{plugin}.#{provider}/0 совпадает с деревьями")
+    end
+  end
+
+  defp check_subscribers! do
+    ingest = ProjectIngest.Source.Supervisor.subscribers()
+    assert_equal!(ingest, [ProjectIngest.Source.Subscriber.opts()], "подписчики источника")
+
+    assert_equal!(
+      Enum.map(topic_subscribers(ProjectIngest.Source.Supervisor.opts()), &Keyword.delete(&1, :context_factory)),
+      ingest,
+      "дерево источника берёт subscribers/0"
+    )
+
+    reaction = Project.Domain.Orders.Order.Reaction.Supervisor.subscribers()
+    assert_equal!(reaction, [Project.Domain.Orders.Order.Reaction.Subscriber.opts()], "подписчики реакции")
+
+    assert_equal!(
+      topic_subscribers(Project.Domain.Orders.Order.Reaction.Supervisor.opts()),
+      reaction,
+      "дерево реакции берёт subscribers/0"
+    )
+  end
+
+  defp topic_subscribers(opts), do: Enum.map(opts[:topics], & &1[:subscriber])
+
   defp stop_application! do
+    watch = ProjectApp.Application.watch_list()
+
     :ok = Application.stop(:project_app)
 
     if Process.whereis(ProjectApp.Supervisor) != nil, do: raise("ProjectApp.Supervisor жив после остановки приложения")
 
+    for %{name: name} <- watch do
+      if GenServer.whereis(name) != nil, do: raise("процесс из watch_list жив после остановки: #{inspect(name)}")
+    end
+
     for name <- [ProjectIngest.Source.Supervisor.reader_name(), ProjectIngest.Source.Subscriber] do
       if Process.whereis(name) != nil, do: raise("процесс источника жив после остановки: #{inspect(name)}")
+    end
+  end
+
+  defp profile_fun("app-crud"), do: &check_crud_scenario!/0
+  defp profile_fun("app-es"), do: &check_es_scenario!/0
+  defp profile_fun("app-integration"), do: &check_integration_scenario!/0
+
+  defp started_children do
+    ProjectApp.Supervisor
+    |> Supervisor.which_children()
+    |> Enum.reverse()
+  end
+
+  # `:ignore` ребёнка (`enabled: false`) виден в `which_children/1` с `pid: :undefined`.
+  defp running?(children, child) do
+    case List.keyfind(children, child, 0) do
+      {^child, pid, :supervisor, _modules} when is_pid(pid) -> true
+      _not_started -> false
     end
   end
 

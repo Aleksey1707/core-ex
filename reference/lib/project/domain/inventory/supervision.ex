@@ -20,4 +20,19 @@ defmodule Project.Domain.Inventory.Supervision do
   @spec watch_list() :: [%{component: String.t(), name: GenServer.name()}]
 
   def watch_list, do: []
+
+  @doc "Читатели RabbitMQ Stream деревьев подписчиков контекста."
+  @spec stream_readers() :: [%{component: String.t(), name: GenServer.name()}]
+
+  def stream_readers, do: []
+
+  @doc "Читатели Kafka деревьев подписчиков контекста."
+  @spec kafka_readers() :: [%{component: String.t(), name: GenServer.name()}]
+
+  def kafka_readers, do: []
+
+  @doc "DLQ-читатели деревьев подписчиков контекста."
+  @spec dlq_readers() :: [%{component: String.t(), name: GenServer.name()}]
+
+  def dlq_readers, do: []
 end

@@ -34,6 +34,21 @@ defmodule Project.Domain.Orders.Order.Reaction.Supervisor do
 
   def watch_list, do: SubscriberSupervisor.watch_list(opts())
 
+  @doc "Читатели RabbitMQ Stream дерева реакции."
+  @spec stream_readers() :: [%{component: String.t(), name: GenServer.name()}]
+
+  def stream_readers, do: SubscriberSupervisor.stream_readers(opts())
+
+  @doc "Читатели Kafka дерева реакции."
+  @spec kafka_readers() :: [%{component: String.t(), name: GenServer.name()}]
+
+  def kafka_readers, do: SubscriberSupervisor.kafka_readers(opts())
+
+  @doc "DLQ-читатели дерева реакции."
+  @spec dlq_readers() :: [%{component: String.t(), name: GenServer.name()}]
+
+  def dlq_readers, do: SubscriberSupervisor.dlq_readers(opts())
+
   # ---
 
   defp enabled?, do: :project_app |> Application.get_env(__MODULE__, []) |> Keyword.get(:enabled, false)

@@ -71,7 +71,7 @@ defmodule ProjectApp.Application do
   @spec watch_list() :: [%{component: String.t(), name: GenServer.name()}]
 
   def watch_list do
-    [%{component: "prom_ex", name: ProjectApp.PromEx}] ++
+    prom_ex() ++
       OutboxSupervisor.watch_list(outbox_opts()) ++
       ProjectionSupervisor.watch_list(projection_opts()) ++
       Enum.flat_map(contexts(), & &1.watch_list()) ++
@@ -79,6 +79,10 @@ defmodule ProjectApp.Application do
   end
 
   # ---
+
+  defp prom_ex do
+    if ProjectApp.PromEx.enabled?(), do: [%{component: "prom_ex", name: ProjectApp.PromEx}], else: []
+  end
 
   defp contexts, do: ProjectApp.contexts()
 end
