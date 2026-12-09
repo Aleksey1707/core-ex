@@ -41,9 +41,9 @@
   плагинов, в метрики не попадёт. Провайдер отдаёт `watch_list/0` приложения — конкатенацию
   списков контекстов, компонентов, готовых деревьев и элементов разделяемой инфраструктуры
   (`17-otp-concurrency.md`, «Наблюдение за процессами»). Читатели и кеши — отдельные
-  провайдеры плагинов: `stream_readers/0`, `kafka_readers/0` и `caches/0` объявлений
-  `<BC>.Supervision` питают `stream_readers:`, `kafka_readers:` и `sizes:`
-  (`17-otp-concurrency.md`, «Объявления контекста»).
+  провайдеры плагинов: `stream_readers/0`, `kafka_readers/0`, `dlq_readers/0` и `caches/0`
+  объявлений `<BC>.Supervision` питают `stream_readers:`, `kafka_readers:`, `dlq_readers:` и
+  `sizes:` (`17-otp-concurrency.md`, «Объявления контекста»).
 - Провайдер MUST брать репозиторий через `Core.Config.repo!/1`, а не звать реализацию напрямую.
 - Плагин корня, который подписан на события компонента контекста, MUST брать их имена из модуля
   telemetry компонента (`<Component>.Telemetry`), а не литералом: модуль входит в `exports`

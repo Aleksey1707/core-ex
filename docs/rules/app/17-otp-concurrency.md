@@ -336,11 +336,12 @@ lib/project_ingest/<source>/supervisor.ex
 | `processes/0` | модули процессов агрегатов | `processes/0` корня |
 | `children/0` | корни компонентов контекста в порядке старта | `start/2` («Дерево процессов») |
 | `watch_list/0` | `watch_list/0` тех же корней | `watch_list/0` корня («Наблюдение за процессами») |
-| `stream_readers/0`, `kafka_readers/0` | читатели деревьев подписчиков контекста | провайдеры `stream_readers:` и `kafka_readers:` плагина `Core.Mq.PromEx` |
+| `stream_readers/0`, `kafka_readers/0`, `dlq_readers/0` | читатели деревьев подписчиков контекста | провайдеры `stream_readers:`, `kafka_readers:` и `dlq_readers:` плагина `Core.Mq.PromEx` |
 | `caches/0` | имена Cachex кешей контекста под наблюдением (`[atom()]`) | провайдер `sizes:` плагина `Core.Cache.PromEx`: `Cachex.size/1` на каждое имя, метка `cache` — имя |
 
-- Контекст MUST объявлять четыре первые функции, а `stream_readers/0`, `kafka_readers/0` и
-  `caches/0` — если приложение подключает плагин с этим провайдером; пустая часть — пустой список:
+- Контекст MUST объявлять четыре первые функции, а `stream_readers/0`, `kafka_readers/0`,
+  `dlq_readers/0` и `caches/0` — если приложение подключает плагин с этим провайдером; пустая
+  часть — пустой список:
   корень зовёт функции у каждого контекста, не разбирая, что в нём есть.
 - Объявления MUST лежать в `<BC>.Supervision`, а не в оглавлении: фасад кодека зависит от
   оглавления на компиляции (`codec_plugins/0`, `11-domain.md`, «Фасады и реестр плагинов»), а
@@ -361,8 +362,13 @@ defmodule Project.Domain.Orders.Supervision do
 
   def projections, do: [Order.Projection, <ReadModel>.Projection]
   def processes, do: [Order.Process]
-  def children, do: [<ReadModel>.ReadRepo.Supervisor]
-  def watch_list, do: <ReadModel>.ReadRepo.Supervisor.watch_list()
+  def children, do: [<Component>.Supervisor, <ReadModel>.ReadRepo.Supervisor]
+  def watch_list, do: <Component>.Supervisor.watch_list() ++ <ReadModel>.ReadRepo.Supervisor.watch_list()
+
+  # если в контексте есть дерево подписчиков — его читатели для Core.Mq.PromEx
+  def stream_readers, do: <Component>.Supervisor.stream_readers()
+  def kafka_readers, do: <Component>.Supervisor.kafka_readers()
+  def dlq_readers, do: <Component>.Supervisor.dlq_readers()
 end
 
 # lib/project_app.ex — корень: контексты в порядке зависимостей
@@ -608,10 +614,10 @@ children = [{Core.Outbox.Supervisor, outbox_opts()}]
   наблюдение тем же элементом, имя отдаёт реестр (`Oban.Registry.via/1`).
 - Читателей проекций перечисляет само дерево (`Core.Es.Projection.Supervisor.watch_list/1`), а не
   третий список в реестре приложения: иначе он разойдётся с деревом молча.
-- Stream-читателей для `stream_readers:` и читателей Kafka для `kafka_readers:` плагина
-  `Core.Mq.PromEx` MUST перечислять деревья подписчиков
-  (`Core.PubSub.MqSubscriberReliable.Supervisor.stream_readers/1` и `kafka_readers/1` с опциями
-  старта), а реестр приложения — склеивать их, как `watch_list/0`:
+- Stream-читателей для `stream_readers:`, читателей Kafka для `kafka_readers:` и DLQ-читателей
+  для `dlq_readers:` плагина `Core.Mq.PromEx` MUST перечислять деревья подписчиков
+  (`Core.PubSub.MqSubscriberReliable.Supervisor.stream_readers/1`, `kafka_readers/1` и
+  `dlq_readers/1` с опциями старта), а реестр приложения — склеивать их, как `watch_list/0`:
   своя метка у читателя дала бы одному процессу две разные `component` в `workers_up` и
   `mq_reader_*` / `mq_kafka_reader_*`.
 - Метка `component` — стабильная строка, а не имя модуля: перенос компонента между слоями меняет

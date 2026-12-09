@@ -383,12 +383,16 @@ defmodule Project.Domain.<BC>.<Aggregate>.Repo do
   каком его собрали.
 - Ключи под `:project` — только подмена конвенции `<Behaviour>.Pg` (`13-repos.md`), выбор
   реализации порта (см. «Проверка доступа») и настройки подсистем самого приложения.
+- Ключ `config :core, Core.Security.Secret` и проверка `Core.Security.Secret.ensure_configured!/0` —
+  только приложению, использующему `Core.Security.Secret`: приложение без него секрет не
+  настраивает и проверку не зовёт.
 
 Старт MUST проверять конфигурацию до подъёма дерева — неверная конфигурация роняет старт, а не
 всплывает на первом запросе (`17-otp-concurrency.md`):
 
 ```elixir
 Core.Config.validate!()
+# только приложению, использующему `Core.Security.Secret`:
 Core.Security.Secret.ensure_configured!()
 ```
 

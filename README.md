@@ -181,7 +181,7 @@ config :core,
 ### Подсистемы
 
 ```elixir
-# Ключ шифрования секретов (Fernet, 32 байта в base64). Обязателен, если используется
+# Ключ шифрования секретов (Fernet, 32 байта в base64) — только приложению, использующему
 # `Core.Security.Secret`. Проверяется на старте — `Core.Security.Secret.ensure_configured!/0`.
 config :core, Core.Security.Secret, secret_key: System.fetch_env!("SECRET_ENCRYPTION_KEY")
 
@@ -223,6 +223,7 @@ KEK ротирует `mix es.personal.rewrap`: перевёртка ключей
 ```elixir
 def start(_type, _args) do
   Core.Config.validate!()
+  # только приложению, использующему `Core.Security.Secret`:
   Core.Security.Secret.ensure_configured!()
   # только приложению с ПДн в событиях на встроенном хранилище ключей:
   Core.Es.Personal.KeyStore.Pg.ensure_configured!()
@@ -409,6 +410,7 @@ end
    {Core.Outbox.Supervisor,
     enabled: true,
     cluster_query: System.get_env("DNS_CLUSTER_QUERY"),
+    context_factory: &Project.ContextFactory.system/0,
     pollers: [
       [
         name: ProjectApp.Outbox.Poller,
@@ -497,6 +499,7 @@ end
         poll_rate: 5_000,
         stream_readers: {ProjectApp.PromEx.Mq, :stream_readers, []},
         kafka_readers: {ProjectApp.PromEx.Mq, :kafka_readers, []},
+        dlq_readers: {ProjectApp.PromEx.Mq, :dlq_readers, []},
         dlq_repo: Project.Infra.DAO},
        {Core.Workers.PromEx, poll_rate: 5_000, watch: {ProjectApp.Application, :watch_list, []}},
        {Core.Cache.PromEx, poll_rate: 5_000, sizes: {ProjectApp.PromEx.Caches, :sizes, []}},
