@@ -21,6 +21,11 @@ config :project_app, Project.Authz, Project.Authz.Stub
 
 config :project_app, Core.Outbox.Supervisor, enabled: false
 config :project_app, Core.Es.Projection.Supervisor, enabled: false, await: :inline
+config :project_app, Project.Domain.Orders.Order.Process, enabled: true
+
+# Живого читателя брокера у reference пока нет (расширение 07/08); дерево реакции демонстрирует
+# тот же список подписчиков, что гоняет `Core.Outbox.Test.drain/2`.
+config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: false
 
 config :logger, level: :warning
 

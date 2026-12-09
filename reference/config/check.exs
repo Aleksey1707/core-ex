@@ -7,3 +7,5 @@ config :project_app, Project.Infra.DAO,
 
 config :project_app, Core.Outbox.Supervisor, enabled: false
 config :project_app, Core.Es.Projection.Supervisor, enabled: false, await: :inline
+config :project_app, Project.Domain.Orders.Order.Process, enabled: false
+config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: false

@@ -1,4 +1,4 @@
-# Runtime-приёмка reference-приложения профиля `app-crud`.
+# Runtime-приёмка reference-приложения профилей `app-crud` и `app-es`.
 #
 # Запуск из каталога reference (так зовёт `make reference-check`):
 #
@@ -14,8 +14,10 @@ defmodule ReferenceCheck do
 
   @tables ~w(
     outbox es_events es_snapshots es_checkpoints es_key_reservations es_subject_keys
-    mq_dlq mq_kafka_offsets mq_kafka_leases inventory_items
+    mq_dlq mq_kafka_offsets mq_kafka_leases inventory_items order_shipments order_list
   )
+
+  @additive_fragment "add_inventory_note"
 
   @spec main() :: :ok
 
@@ -31,7 +33,10 @@ defmodule ReferenceCheck do
     phase("чистая установка и таблицы библиотеки", &check_clean_install!/0)
     phase("ожидающая аддитивная миграция", &check_pending_migration!/0)
     phase("release-задачи migrate / rollback / requeue / republish", &check_release_tasks!/0)
-    phase("старт и остановка OTP-приложения", &check_application!/0)
+    phase("старт OTP-приложения", &start_application!/0)
+    phase("app-crud", &check_crud_scenario!/0)
+    phase("app-es", &check_es_scenario!/0)
+    phase("остановка OTP-приложения", &stop_application!/0)
 
     IO.puts("reference-check: ok")
   end
@@ -78,7 +83,7 @@ defmodule ReferenceCheck do
     :ok = ProjectApp.Release.migrate()
 
     assert_equal!(column?(:note), true, "Release.migrate догнал аддитивную миграцию")
-    assert_equal!(applied_version!(), additive, "в БД максимальная аддитивная версия")
+    assert_equal!(applied_version!(), List.last(migration_versions()), "в БД все миграции")
 
     :ok = ProjectApp.Release.rollback(additive)
 
@@ -88,6 +93,7 @@ defmodule ReferenceCheck do
     :ok = ProjectApp.Release.migrate()
 
     assert_equal!(column?(:note), true, "повторный Release.migrate вернул аддитивную миграцию")
+    assert_equal!(applied_version!(), List.last(migration_versions()), "в БД снова все миграции")
   end
 
   defp check_release_tasks! do
@@ -96,7 +102,7 @@ defmodule ReferenceCheck do
     :ok = ProjectApp.Release.dlq_requeue(:all)
   end
 
-  defp check_application! do
+  defp start_application! do
     {:ok, _apps} = Application.ensure_all_started(:project_app)
 
     if Process.whereis(ProjectApp.Supervisor) == nil, do: raise("ProjectApp.Supervisor не запущен")
@@ -138,9 +144,10 @@ defmodule ReferenceCheck do
 
     if not Enum.all?(plugins, &is_tuple/1), do: raise("ProjectApp.PromEx.plugins/0 не собрался")
 
-    check_crud_scenario!()
     check_optional_clients!()
+  end
 
+  defp stop_application! do
     :ok = Application.stop(:project_app)
 
     if Process.whereis(ProjectApp.Supervisor) != nil, do: raise("ProjectApp.Supervisor жив после остановки приложения")
@@ -156,6 +163,57 @@ defmodule ReferenceCheck do
     {:ok, %Item.View{name: "Виджет", version: 1, status: "active"}} = Usecases.get(id, context)
     {:ok, %Item{version: %Core.Version{value: 2}}} = Usecases.rename(id, Item.Name.new!("Гаджет"), context)
     {:ok, %Item.View{name: "Гаджет", version: 2}} = Usecases.get(id, context)
+  end
+
+  defp check_es_scenario! do
+    alias Core.Version
+    alias Project.Domain.Orders.Order
+    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
+    alias Project.Domain.Orders.Shipment
+    alias Project.Domain.Orders.Shipment.Client.Usecases, as: ShipmentUsecases
+
+    context = ProjectApp.ContextFactory.system()
+    id = Order.ID.new()
+    started = System.monotonic_time(:millisecond)
+
+    {:ok, {:projected, ^id, %Version{value: 1}}} =
+      OrderUsecases.place(id, Order.Item.new!("Виджет"), context, wait: 5_000)
+
+    [%Order.Event.Placed{payload: %Order.Event.Placed.Payload{item: item}}] =
+      Core.Es.Store.Test.events!(Order.Event.Codec, id)
+
+    assert_equal!(Order.Item.value(item), "Виджет", "событие order.placed в хранилище")
+    assert_equal!(outbox_statuses(Order.Outbox.topic()), ["new"], "outbox: запись ждёт доставки")
+
+    :ok =
+      Core.Outbox.Test.drain(Order.Reaction.Supervisor.subscribers(),
+        context_factory: &ProjectApp.ContextFactory.system/0
+      )
+
+    {:ok, %Shipment.View{order_id: order_id, item: "Виджет", status: "pending"}} =
+      ShipmentUsecases.get_by_order(id, context)
+
+    assert_equal!(order_id, Core.Prim.unwrap(id), "отгрузка заведена по заказу")
+    assert_equal!(outbox_statuses(Order.Outbox.topic()), ["published"], "outbox: запись опубликована")
+
+    :ok = Order.Projection.await(Order, id, 5_000)
+
+    {:ok, %Order.View{version: 1, item: "Виджет", status: "placed"}} = OrderUsecases.get(id, context)
+
+    :ok =
+      Core.Outbox.Test.drain(Order.Reaction.Supervisor.subscribers(),
+        context_factory: &ProjectApp.ContextFactory.system/0
+      )
+
+    assert_equal!(Core.Outbox.Test.dead_letters(self()), [], "мёртвых писем нет")
+    assert_equal!(shipment_count(), 1, "повторный drain не завёл вторую отгрузку")
+
+    elapsed = System.monotonic_time(:millisecond) - started
+
+    IO.puts(
+      "reference-check: app-es: order=#{Core.Prim.unwrap(id)} shipment=#{Core.Prim.unwrap(id)} " <>
+        "elapsed_ms=#{elapsed}"
+    )
   end
 
   # ===== база =====
@@ -213,19 +271,39 @@ defmodule ReferenceCheck do
   defp migration_versions do
     "priv/repo/migrations/*.exs"
     |> Path.wildcard()
-    |> Enum.map(fn path ->
-      path |> Path.basename() |> String.split("_", parts: 2) |> hd() |> String.to_integer()
-    end)
+    |> Enum.map(&migration_version/1)
     |> Enum.sort()
   end
 
+  # Аддитивная миграция называется файлом, а не позицией: после неё добавлены миграции заказов,
+  # и «последние две» больше не базовая с аддитивной.
   defp additive_versions do
-    versions = migration_versions()
+    paths = Path.wildcard("priv/repo/migrations/*.exs")
 
-    case versions do
-      _ when length(versions) < 2 -> raise("нужны базовая и аддитивная миграции")
-      _ -> {Enum.at(versions, -2), List.last(versions)}
+    additive =
+      Enum.find(paths, &String.contains?(&1, @additive_fragment)) ||
+        raise("нет аддитивной миграции с #{inspect(@additive_fragment)}")
+
+    additive_version = migration_version(additive)
+
+    case paths |> Enum.map(&migration_version/1) |> Enum.filter(&(&1 < additive_version)) do
+      [] -> raise("нет базовой миграции до аддитивной")
+      baselines -> {Enum.max(baselines), additive_version}
     end
+  end
+
+  defp migration_version(path) do
+    path |> Path.basename() |> String.split("_", parts: 2) |> hd() |> String.to_integer()
+  end
+
+  defp outbox_statuses(topic) do
+    %{rows: rows} = DAO.query!("SELECT status FROM outbox WHERE topic = $1 ORDER BY created_at", [topic])
+    Enum.map(rows, &hd/1)
+  end
+
+  defp shipment_count do
+    %{rows: [[count]]} = DAO.query!("SELECT count(*) FROM order_shipments")
+    count
   end
 
   # ===== вывод =====

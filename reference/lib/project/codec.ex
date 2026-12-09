@@ -36,7 +36,7 @@ defmodule Project.Codec do
   @doc "Оглавления контекстов в порядке склейки реестра плагинов."
   @spec contexts() :: [module()]
 
-  def contexts, do: [Project.Domain.Inventory]
+  def contexts, do: [Project.Domain.Inventory, Project.Domain.Orders]
 
   @doc "Плагины entity-фасадов: инфраструктура outbox и все контексты."
   @spec plugins() :: [module()]

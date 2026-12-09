@@ -10,11 +10,12 @@ defmodule ProjectApp do
     deps: [
       Project.Authz,
       Project.Domain.Inventory,
+      Project.Domain.Orders,
       Project.Infra
     ]
 
   @doc "Объявления контекстов приложения в порядке зависимостей."
   @spec contexts() :: [module()]
 
-  def contexts, do: [Project.Domain.Inventory.Supervision]
+  def contexts, do: [Project.Domain.Inventory.Supervision, Project.Domain.Orders.Supervision]
 end

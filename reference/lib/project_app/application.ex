@@ -3,8 +3,9 @@ defmodule ProjectApp.Application do
   Дерево процессов reference-приложения.
 
   Проверки конфигурации идут до детей; выключенные подсистемы (`Core.Outbox.Supervisor`,
-  `Core.Es.Projection.Supervisor`) остаются элементами дерева, потому что их `watch_list/0`
-  и отметка режима `await: :inline` нужны и при `enabled: false`.
+  `Core.Es.Projection.Supervisor`, процессы агрегатов) остаются элементами дерева, потому что их
+  `watch_list/0` и отметка старта (`await: :inline`, режим `enabled: false` процесса) нужны
+  и при `enabled: false`.
   """
 
   use Application
@@ -23,7 +24,9 @@ defmodule ProjectApp.Application do
         Project.Infra.DAO,
         {OutboxSupervisor, outbox_opts()},
         {ProjectionSupervisor, projection_opts()}
-      ] ++ Enum.flat_map(contexts(), & &1.children())
+      ] ++
+        Enum.map(processes(), &{&1, process_opts(&1)}) ++
+        Enum.flat_map(contexts(), & &1.children())
 
     Supervisor.start_link(children, strategy: :one_for_one, name: ProjectApp.Supervisor)
   end
@@ -50,6 +53,13 @@ defmodule ProjectApp.Application do
   @spec processes() :: [module()]
 
   def processes, do: Enum.flat_map(contexts(), & &1.processes())
+
+  @doc "Опции процесса агрегата; `enabled:` приходит из конфигурации приложения."
+  @spec process_opts(module()) :: keyword()
+
+  def process_opts(process) when is_atom(process) do
+    :project_app |> Application.get_env(process, []) |> Keyword.put_new(:enabled, false)
+  end
 
   @doc """
   Процессы под наблюдением плагина `Core.Workers.PromEx`.

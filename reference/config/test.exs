@@ -2,6 +2,8 @@ import Config
 
 config :core, clock: Core.Clock.Test
 
+config :project_app, ProjectApp.PromEx, disabled: true
+
 config :project_app, Project.Infra.DAO,
   database: "project_reference_test",
   pool: Ecto.Adapters.SQL.Sandbox,
@@ -11,3 +13,5 @@ config :project_app, Project.Infra.DAO,
 
 config :project_app, Core.Outbox.Supervisor, enabled: false
 config :project_app, Core.Es.Projection.Supervisor, enabled: false, await: :inline
+config :project_app, Project.Domain.Orders.Order.Process, enabled: false
+config :project_app, Project.Domain.Orders.Order.Reaction.Supervisor, enabled: false
