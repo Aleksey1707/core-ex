@@ -389,6 +389,22 @@
   `{Фасад, id, scope}`. Было: рукописный `<ReadRepo>.Cached` с `Cachex` и своей разборкой
   ошибок → стало: `use Core.Cache.ReadRepo, behaviour: <ReadRepo>`.
 
+- **Инвалидатор кеша read-модели — `use Core.Cache.Invalidator`.** Объявление
+  `use Core.Cache.Invalidator, cache: <Cached>, topics: [{<Aggregate>.Outbox, policy: :id}, …]`
+  генерирует подписчика, который по заголовкам записи outbox гасит кеш: по id из заголовка
+  `aggr_id` (`policy: :id`, по умолчанию — Prim ID агрегата из кодека семейства) или целиком
+  (`policy: :all`). Набор событий топика по умолчанию выводится из кодека семейства — `types/0`
+  плюс старые теги `__es_upcasts__/0`, — поэтому переопубликованные события тоже инвалидируют;
+  чужой тег пропускается без метрики и лога, `{Кодек, :функция}` сужает набор с проверкой
+  подмножества на сборке. Битый `aggr_id` — `warning` и по `on_invalid_id:` (`:invalidate_all`
+  по умолчанию) полный сброс либо `{:skip, :invalid_aggregate_id}`; отказ `invalidate/1` —
+  попытка `invalidate_all/0`, её отказ — `{:error, %Error{}}` и повтор подписчика.
+  Незапущенный кеш — `:ok`. Исход инвалидации — новое событие `[:cache, :invalidation]`
+  (`:invalidated` | `:cleared` | `:broken_id`) и счётчик `Core.Cache.PromEx`
+  `invalidations_total` с метками `cache` и `result`; прямой вызов `invalidate/1` из usecase
+  счётчик не трогает. Было: рукописный `<ReadRepo>.Invalidator` с локальным списком строк
+  событий → стало: `use Core.Cache.Invalidator, cache: <Cached>, topics: [...]`.
+
 - **`Core.Mq.Stream.Reader`: старт `{:stored, :first | :next | :last}`.** Сохранённый offset
   продолжает чтение с `offset + 1`, а без него подписка идёт с запасной позиции; `:stored`
   остаётся синонимом `{:stored, :first}`, обратная совместимость не меняется. Запасная позиция

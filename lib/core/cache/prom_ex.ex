@@ -1,13 +1,14 @@
 defmodule Core.Cache.PromEx do
   @moduledoc """
-  PromEx plugin: event-метрики обращений к кешам и polling gauge их размера.
+  PromEx plugin: event-метрики обращений к кешам и инвалидаций, polling gauge их размера.
 
   Обязательная опция `sizes:` — MFA-провайдер размеров
   (`[%{cache: String.t(), size: non_neg_integer()}]`), например
   `{ProjectApp.PromEx.Caches, :sizes, []}`.
 
   Событие обращения эмитят сами кеширующие фасады (`<ReadRepo>.Cached`)
-  через `Core.Cache.Telemetry.emit_request/2`.
+  через `Core.Cache.Telemetry.emit_request/2`, инвалидации — `Core.Cache.Invalidator`
+  через `Core.Cache.Telemetry.emit_invalidation/2`.
   """
 
   use PromEx.Plugin
@@ -31,6 +32,13 @@ defmodule Core.Cache.PromEx do
             metric_prefix ++ [:requests, :total],
             event_name: request_event(),
             description: "Число обращений к кешу по исходу",
+            tags: [:cache, :result],
+            tag_values: &request_tag_values/1
+          ),
+          counter(
+            metric_prefix ++ [:invalidations, :total],
+            event_name: invalidation_event(),
+            description: "Число инвалидаций кеша по исходу",
             tags: [:cache, :result],
             tag_values: &request_tag_values/1
           ),
@@ -97,4 +105,5 @@ defmodule Core.Cache.PromEx do
   # (`Core.Config.telemetry_prefix/0`), а библиотека компилируется один раз на все приложения.
 
   defp request_event, do: Telemetry.event([:cache, :request])
+  defp invalidation_event, do: Telemetry.event([:cache, :invalidation])
 end

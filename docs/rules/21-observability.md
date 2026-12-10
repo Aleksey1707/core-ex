@@ -24,6 +24,18 @@ OTel-метрики библиотека **не** вводит: дублиров
 Метрики event sourcing собирает `Core.Es.PromEx`, рекомендованные алерты проекций —
 `22-projections.md`, «Эксплуатация».
 
+## Словарь событий кеша
+
+| Событие | Measurement | Metadata | Эмиттер |
+|---|---|---|---|
+| `[:cache, :request]` | `%{count: 1}` | `%{cache: String.t(), result: :hit \| :miss \| :expired \| :store_error \| :cache_error}` | фасад `<ReadRepo>.Cached` |
+| `[:cache, :invalidation]` | `%{count: 1}` | `%{cache: String.t(), result: :invalidated \| :cleared \| :broken_id}` | `Core.Cache.Invalidator` |
+
+`cache` — метка `cache_name/0` фасада: та же строка в событиях обращений, инвалидаций и
+провайдере размеров. Прямой вызов `invalidate/1` из usecase событие `[:cache, :invalidation]`
+не эмитит: исход считает только инвалидатор. Оба события собирает `Core.Cache.PromEx` —
+счётчики `requests_total` и `invalidations_total` с метками `cache` и `result`.
+
 Логи в OTLP не уходят: экспортёр логов для BEAM не выпущен в hex (`otel_log_handler`
 лежит в `opentelemetry_experimental` без экспортёра). Пока это так, логи остаются
 текстом в stdout, а связь с трейсом даёт `trace_id` в metadata.

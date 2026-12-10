@@ -12,12 +12,13 @@ defmodule Core.Cache.PromExTest do
     end
   end
 
-  test "event_metrics содержит cache.requests" do
+  test "event_metrics содержит cache.requests и cache.invalidations" do
     assert [%{metrics: metrics}] = List.wrap(PromEx.event_metrics(otp_app: :core))
 
     names = Enum.map(metrics, &Enum.join(&1.name, "."))
 
     assert Enum.any?(names, &String.contains?(&1, "cache.requests"))
+    assert Enum.any?(names, &String.contains?(&1, "cache.invalidations"))
     assert "core.prom_ex.cache.collect.errors.total" in names
   end
 
@@ -53,6 +54,14 @@ defmodule Core.Cache.PromExTest do
     Cache.Telemetry.emit_request("stub_a", :hit)
 
     assert_receive {:telemetry, _event, %{count: 1}, %{cache: "stub_a", result: :hit}}
+  end
+
+  test "emit_invalidation эмитит событие инвалидации" do
+    attach("cache-promex-invalidation-#{inspect(self())}", Cache.Telemetry.invalidation_event())
+
+    Cache.Telemetry.emit_invalidation("stub_a", :cleared)
+
+    assert_receive {:telemetry, _event, %{count: 1}, %{cache: "stub_a", result: :cleared}}
   end
 
   defp attach(handler_id, event) do
