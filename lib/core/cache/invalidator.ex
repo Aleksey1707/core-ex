@@ -30,8 +30,17 @@ defmodule Core.Cache.Invalidator do
       `policy: :id` обязательна;
     - `events:` — `:all` (по умолчанию у топика-модуля: теги кодека семейства и ключи
       `__es_upcasts__/0`) или `{Кодек, :функция}` с подмножеством wire-тегов; у строкового
-      топика обязательна. Список строк тегов запрещён, тег вне кодека — `CompileError`.
+      топика обязательна. Список строк тегов запрещён, тег вне кодека — `CompileError`;
+    - `await:` — модуль проекции, необязательная. Допустима только у топика-модуля с
+      `id: :aggregate`, и агрегат топика должен быть среди агрегатов `await` проекции, иначе
+      `CompileError`.
   - `on_invalid_id:` — политика битого `aggr_id`: `:invalidate_all` (по умолчанию) или `:skip`.
+  - `await_timeout_ms:` — предел ожидания проекции, положительное целое, по умолчанию 5 000 мс.
+    Значение — компромисс между свежестью и задержкой подписчика: пачка проекции после commit
+    обычно укладывается в миллисекунды, а 5 с покрывают отставшую на несколько пачек ноду, не
+    задерживая очередь инвалидаций надолго при зависшей проекции. Отсчёт идёт на каждое
+    сообщение с `await:`, поэтому при массовом изменении одного id предел действует на каждое
+    событие.
 
   ## Поведение
 
@@ -41,8 +50,24 @@ defmodule Core.Cache.Invalidator do
   - `policy: :all` — `invalidate_all/0`;
   - `policy: :id` — id разбирается по `id:`. Неудача — `warning`, событие `:broken_id` и по
     `on_invalid_id:` полный сброс либо `{:skip, :invalid_aggregate_id}`;
+  - при `await:` — `Projection.await(Агрегат, id, await_timeout_ms:)` до `invalidate/1`; любой
+    отказ ожидания — `{:error, %Error{}}` с ошибкой ожидания в cause, инвалидации и события
+    `[:cache, :invalidation]` нет, подписчик повторит сообщение;
   - затем `invalidate/1`; её отказ — `invalidate_all/0`, отказ и того — `{:error, %Error{}}`
     (подписчик повторит сообщение).
+
+  ## Ожидание проекции
+
+  Read-модель на проекции пишет таблицу из `es_events`, а инвалидатор читает outbox через
+  брокер: от одного события идут два независимых асинхронных пути, и порядок между ними не
+  гарантирован. Инвалидация, пришедшая раньше commit'а проекции, перечитает старую строку и
+  закеширует её на весь TTL. Поэтому у read-модели на проекции топик объявляет `await:`
+  проекции, и инвалидация идёт не раньше, чем чекпоинт догонит последнее событие потока.
+
+  Проекция обрабатывает глобальный поток последовательно, поэтому застрявшая проекция
+  задерживает все инвалидации: подписчик ждёт её до `await_timeout_ms:`, получает отказ и
+  повторяет сообщение. Отставание видно алертом `EsProjectionLagging`, а не только по растущей
+  очереди кеша.
 
   Незапущенный кеш — успех: `invalidate/1` и `invalidate_all/0` фасада возвращают `:ok`, гасить
   нечего. DLQ у инвалидатора нет: выброшенная инвалидация — потерянная, переигрывать её незачем.
@@ -57,21 +82,26 @@ defmodule Core.Cache.Invalidator do
   ## Сгенерированные функции
 
   `cache/0`, `topics/0`, `from_message/1` и `on_message/3`; все `defoverridable`.
-  `topics/0` — список `{топик, opts}` для дерева кеша, в opts — `policy:`.
+  `topics/0` — список `{топик, opts}` для дерева кеша, в opts — `policy:` и, если объявлена,
+  `await:`.
   """
 
+  alias Core.Error
   alias Core.Helper
   alias Core.Mq
   alias Core.Mq.Message
 
+  require Error
   require Logger
 
   @label "Cache.Invalidator"
   @required_keys ~w(cache topics)a
-  @optional_keys ~w(on_invalid_id)a
-  @topic_keys ~w(policy id events)a
+  @optional_keys ~w(on_invalid_id await_timeout_ms)a
+  @topic_keys ~w(policy id events await)a
+  @string_topic_keys ~w(id events await)a
   @invalid_id_policies ~w(invalidate_all skip)a
   @policies ~w(id all)a
+  @default_await_timeout_ms 5_000
   @name_header "name"
   @aggr_id_header "aggr_id"
 
@@ -93,8 +123,15 @@ defmodule Core.Cache.Invalidator do
 
     on_invalid_id = on_invalid_id!(opts)
     topics = topics!(opts)
-    config = %{cache: cache, on_invalid_id: on_invalid_id, topics: topics}
-    public = Enum.map(topics, &{&1.topic, [policy: &1.policy]})
+
+    config = %{
+      cache: cache,
+      on_invalid_id: on_invalid_id,
+      topics: topics,
+      await_timeout_ms: await_timeout_ms!(opts)
+    }
+
+    public = Enum.map(topics, &{&1.topic, topic_opts(&1)})
 
     quote do
       @doc "Фасад кеша, которым гасит инвалидатор."
@@ -131,23 +168,26 @@ defmodule Core.Cache.Invalidator do
     codec = source.__es_event__().__es_codec__()
     allowed = codec_events(codec)
     policy = policy!(opts)
+    id = id!(opts, :module, policy, codec)
 
     %{
       source: source,
       topic: source.topic(),
       policy: policy,
-      id: id!(opts, :module, policy, codec),
+      id: id,
+      await: await!(opts, :module, id, codec),
       events: events!(opts, :module, allowed) |> Enum.sort()
     }
   end
 
   defp topic!({topic, opts}) when is_binary(topic) and is_list(opts) do
-    Helper.Opts.validate!(opts, ~w(policy)a, ~w(id events)a, "#{@label}: topics")
+    Helper.Opts.validate!(opts, ~w(policy)a, @string_topic_keys, "#{@label}: topics")
     topic = topic_name!(topic)
     policy = policy!(opts)
     id = id!(opts, :string, policy, nil)
+    await = await!(opts, :string, id, nil)
     events = events!(opts, :string, nil)
-    %{source: topic, topic: topic, policy: policy, id: id, events: Enum.sort(events)}
+    %{source: topic, topic: topic, policy: policy, id: id, await: await, events: Enum.sort(events)}
   end
 
   defp topic!(other) do
@@ -204,6 +244,55 @@ defmodule Core.Cache.Invalidator do
   defp id_function!(module, fun) when is_atom(module) and is_atom(fun) do
     _module = Helper.Opts.module!([module: module], :module, "#{@label}: topics: id", exports: [{fun, 1}])
     {:function, module, fun}
+  end
+
+  # await допустим только у топика-модуля с Prim ID агрегата: разобранный id — закрытый struct,
+  # который принимает сгенерированный `await/3` проекции, а агрегат топика должен быть среди её
+  # потоков.
+  defp await!(opts, :string, _id, _codec) do
+    case Keyword.fetch(opts, :await) do
+      :error -> nil
+      {:ok, _projection} -> reject_topic(:await, "только у топика-модуля с id: :aggregate")
+    end
+  end
+
+  defp await!(opts, :module, id, codec) do
+    case Keyword.fetch(opts, :await) do
+      :error -> nil
+      {:ok, projection} -> await_projection!(projection, id, codec)
+    end
+  end
+
+  defp await_projection!(projection, id, codec) do
+    projection =
+      Helper.Opts.module!([await: projection], :await, "#{@label}: topics", exports: [__es_projection__: 0])
+
+    aggregate = codec.__codec_union__().__es_aggregate__()
+    aggregate_id = codec.__es_aggregate_id__()
+    awaited = projected_aggregates(projection.__es_projection__().streams)
+
+    cond do
+      not match?({:aggregate, _}, id) ->
+        reject_topic(
+          :await,
+          "только у топика с policy: :id и id: :aggregate (политика :all гасит кеш целиком)"
+        )
+
+      {aggregate, aggregate_id} not in awaited ->
+        reject_topic(
+          :await,
+          "агрегат #{inspect(aggregate)} не среди агрегатов проекции #{inspect(projection)}: " <>
+            inspect(Enum.map(awaited, &elem(&1, 0)))
+        )
+
+      true ->
+        %{projection: projection, aggregate: aggregate}
+    end
+  end
+
+  defp projected_aggregates(streams) do
+    for {_type, %{codec: codec}} <- streams,
+        do: {codec.__codec_union__().__es_aggregate__(), codec.__es_aggregate_id__()}
   end
 
   # events у топика-модуля по умолчанию — все теги кодеков семейства; у строкового топика
@@ -279,6 +368,19 @@ defmodule Core.Cache.Invalidator do
       else: reject(:on_invalid_id, "ожидается :invalidate_all или :skip, получено #{inspect(value)}")
   end
 
+  defp await_timeout_ms!(opts) do
+    value = Keyword.get(opts, :await_timeout_ms, @default_await_timeout_ms)
+
+    if is_integer(value) and value > 0,
+      do: value,
+      else: reject(:await_timeout_ms, "ожидается положительное целое, получено #{inspect(value)}")
+  end
+
+  defp topic_opts(%{policy: policy, await: nil}), do: [policy: policy]
+
+  defp topic_opts(%{policy: policy, await: %{projection: projection}}),
+    do: [policy: policy, await: projection]
+
   defp topics!(opts) do
     case Keyword.fetch!(opts, :topics) do
       topics when is_list(topics) -> Enum.map(topics, &topic!/1)
@@ -304,13 +406,24 @@ defmodule Core.Cache.Invalidator do
 
   defp invalidate(%{policy: :all}, _message, %{cache: cache}), do: clear(cache)
 
-  defp invalidate(%{policy: :id} = topic, message, %{cache: cache, on_invalid_id: on_invalid_id}) do
+  defp invalidate(%{policy: :id} = topic, message, config) do
     case parse_id(topic.id, message) do
       {:ok, id} ->
-        invalidate_id(cache, id)
+        await_and_invalidate(topic, id, config)
 
       :error ->
-        broken_id(cache, on_invalid_id)
+        broken_id(config.cache, config.on_invalid_id)
+    end
+  end
+
+  # Ожидание — до invalidate/1: иначе промах после инвалидации перечитал бы старую строку и
+  # закешировал её на весь TTL.
+  defp await_and_invalidate(%{await: nil}, id, %{cache: cache}), do: invalidate_id(cache, id)
+
+  defp await_and_invalidate(%{await: %{projection: projection, aggregate: aggregate}}, id, config) do
+    case projection.await(aggregate, id, config.await_timeout_ms) do
+      :ok -> invalidate_id(config.cache, id)
+      {:error, %Error{} = error} -> await_failed(error)
     end
   end
 
@@ -336,6 +449,16 @@ defmodule Core.Cache.Invalidator do
       :ok -> :ok
       {:error, %Core.Error{}} = error -> error
     end
+  end
+
+  defp await_failed(%Error{} = error) do
+    {:error,
+     Error.app(
+       code: :await_failed,
+       ns: :cache,
+       message: "Проекция не дождалась записи — инвалидация отложена",
+       parent: error
+     )}
   end
 
   defp broken_id(cache, on_invalid_id) do

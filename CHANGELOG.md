@@ -399,6 +399,12 @@
   подмножества на сборке. Битый `aggr_id` — `warning` и по `on_invalid_id:` (`:invalidate_all`
   по умолчанию) полный сброс либо `{:skip, :invalid_aggregate_id}`; отказ `invalidate/1` —
   попытка `invalidate_all/0`, её отказ — `{:error, %Error{}}` и повтор подписчика.
+  Топик read-модели на проекции объявляет `await: <Проекция>`: инвалидация идёт не раньше, чем
+  чекпоинт проекции догнал последнее событие потока, — иначе промах сразу после инвалидации
+  прочитал бы старую строку и закешировал её на весь TTL. Ожидание ограничено
+  `await_timeout_ms:` (по умолчанию 5 000 мс); его отказ (`:projection_timeout`,
+  `:projection_rebuilding`) — `{:error, %Error{}}` с ошибкой ожидания в cause, без инвалидации и
+  события `[:cache, :invalidation]`, подписчик повторяет сообщение.
   Незапущенный кеш — `:ok`. Исход инвалидации — новое событие `[:cache, :invalidation]`
   (`:invalidated` | `:cleared` | `:broken_id`) и счётчик `Core.Cache.PromEx`
   `invalidations_total` с метками `cache` и `result`; прямой вызов `invalidate/1` из usecase

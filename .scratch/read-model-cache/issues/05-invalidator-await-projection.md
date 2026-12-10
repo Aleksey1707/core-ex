@@ -6,7 +6,7 @@
 
 **Blocked by:** 04 (инвалидатор по топикам outbox)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Spec:** [Надёжный кеш read-модели в библиотеке](../spec.md) — «Инвалидатор `use Core.Cache.Invalidator`», пункт 4
 `on_message`
@@ -22,4 +22,37 @@
 - [ ] moduledoc инвалидатора: зачем ожидание (два асинхронных пути от одного события) и что застрявшая проекция
       задерживает все инвалидации.
 - [ ] CHANGELOG: дополняется пункт «Новое» об инвалидаторе из 04.
-- [ ] `make` зелёный.
+- [x] `make` зелёный.
+
+## Comments
+
+Реализовано на ветке `ticket/05-await-projection`.
+
+Что изменилось:
+
+- `Core.Cache.Invalidator`, опция топика `await:` — модуль проекции. Сборка проверяет: только
+  топик-модуль с `id: :aggregate` (у строкового топика и при `policy: :all` — `CompileError`) и
+  агрегат топика среди агрегатов `await` проекции (разбор `projection.__es_projection__().streams`
+  как у `Core.Es.Projection.aggregates/1` — агрегат семейства и Prim его ID). `topics/0` отдаёт
+  `await:` в опциях топика для дерева.
+- `on_message/3`: после разбора id и до `invalidate/1` — `Projection.await(Агрегат, id,
+  await_timeout_ms:)`. Отказ ожидания (`:projection_timeout`, `:projection_rebuilding`) —
+  `{:error, %Error{kind: :app, ns: :cache, code: :await_failed}}` с ошибкой ожидания в `parent`;
+  инвалидации и события `[:cache, :invalidation]` нет, подписчик повторяет сообщение.
+- `await_timeout_ms:` — опция инвалидатора, положительное целое, по умолчанию 5 000 мс.
+  Обоснование в moduledoc: пачка проекции после commit обычно укладывается в миллисекунды, 5 с
+  покрывают отставшую ноду, а при зависшей проекции подписчик задерживается на ограниченное время
+  и повторяет сообщение; отставание видно алертом `EsProjectionLagging`.
+- Тесты — `test/core/cache/invalidator_await_test.exs` (`Core.DataCase`, async: false): сборка
+  (валидный `topics/0`, `await:` у строкового топика, `policy: :all`, `id: :string`, чужой
+  агрегат, не-проекция, `await_timeout_ms: 0`); отказ ожидания при чекпоинте ниже события
+  (`:projection_timeout`) и при пересборке (`:projection_rebuilding`) без инвалидации и метрики;
+  `Core.Outbox.Test.drain` — до `Core.Es.Projection.Test.run_until_idle/1` сообщение держится на
+  повторе и кеш не гаснет, после прогона — `:invalidated` и свежее значение из фасада. Фикстура —
+  новый `test/support/cache_invalidator_await_fixture.ex` (существующая фикстура и публичная
+  поверхность не менялись, кроме аддитивных опций).
+- moduledoc: зачем ожидание (два независимых асинхронных пути от одного события) и что застрявшая
+  проекция задерживает все инвалидации.
+- CHANGELOG: дополнен пункт «Новое» об инвалидаторе.
+
+Отклонения: нет. `SKIP=mix-test` не потребовался.
