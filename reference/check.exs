@@ -16,11 +16,12 @@ defmodule ReferenceCheck do
   @moduledoc false
 
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
+  alias Project.Domain.Orders.Index
   alias Project.Infra.DAO
 
   @tables ~w(
     outbox es_events es_snapshots es_checkpoints es_key_reservations es_subject_keys
-    mq_dlq mq_kafka_offsets mq_kafka_leases inventory_items order_shipments order_list
+    mq_dlq mq_kafka_offsets mq_kafka_leases inventory_items order_shipments order_list order_index
   )
 
   @additive_fragment "add_inventory_note"
@@ -29,6 +30,7 @@ defmodule ReferenceCheck do
   @tags ~w(rabbit_stream kafka dlq cluster)
   @tagged_timeout_ms 30_000
   @dlq_pending_event [:prom_ex, :plugin, :mq, :dlq_reader, :pending]
+  @cache_size_event [:prom_ex, :plugin, :cache, :size]
 
   @cluster_query "reference.internal"
   @failover_topic "reference.failover"
@@ -49,6 +51,7 @@ defmodule ReferenceCheck do
     Core.Outbox.Supervisor,
     Core.Es.Projection.Supervisor,
     Project.Domain.Orders.Order.Process,
+    Project.Domain.Orders.Index.Cache,
     Project.Domain.Orders.Order.Reaction.Supervisor,
     ProjectIngest.Source.Supervisor,
     ProjectIngest.Dlq.Supervisor
@@ -315,6 +318,11 @@ defmodule ReferenceCheck do
     assert_equal!(projection[:await], :inline, "overlay: ожидание проекции inline, а не poll")
     assert_equal!(outbox[:enabled], false, "overlay: очередь outbox выключена")
     assert_equal!(process[:enabled], false, "overlay: процесс заказа выключен")
+
+    cache = Application.fetch_env!(:project, Core.Cache.ReadRepo.Supervisor)
+
+    assert_equal!(cache[:enabled], true, "overlay: дерево кеша включено")
+    assert_equal!(cache[:invalidator][:enabled], false, "overlay: инвалидатор выключен подчинённым тумблером")
   end
 
   # Cluster-контракт очереди без лидер-элекции: включённая очередь вместе с кластеризацией не
@@ -442,6 +450,7 @@ defmodule ReferenceCheck do
       {Core.Es.Projection.Supervisor, ProjectApp.Application.projection_opts()[:enabled]},
       {Project.Domain.Orders.Order.Process,
        ProjectApp.Application.process_opts(Project.Domain.Orders.Order.Process)[:enabled]},
+      {Project.Domain.Orders.Index.Cache, true},
       {Project.Domain.Orders.Order.Reaction.Supervisor,
        Project.Domain.Orders.Order.Reaction.Supervisor.opts()[:enabled]},
       {ProjectIngest.Source.Supervisor, ProjectIngest.Source.Supervisor.opts()[:enabled]},
@@ -493,6 +502,15 @@ defmodule ReferenceCheck do
       [],
       "процесс агрегата выключен"
     )
+
+    caches = Enum.flat_map(ProjectApp.contexts(), & &1.caches())
+
+    assert_equal!(caches, [Index.ReadRepo.Cached.cache()], "caches/0 контекста — Cachex кеша индекса")
+    assert_equal!(Project.Domain.Orders.Supervision.caches(), caches, "caches/0 контекста заказов")
+
+    for cache <- caches do
+      if Process.whereis(cache) == nil, do: raise("Cachex #{inspect(cache)} из caches/0 не запущен")
+    end
 
     assert_equal!(Project.Domain.Orders.Order.Reaction.Supervisor.watch_list(), [], "реакция выключена")
 
@@ -564,7 +582,7 @@ defmodule ReferenceCheck do
   defp check_prom_ex! do
     plugins = Map.new(ProjectApp.PromEx.plugins())
 
-    for module <- [Core.Outbox.PromEx, Core.Mq.PromEx, Core.Es.PromEx, Core.Workers.PromEx] do
+    for module <- [Core.Outbox.PromEx, Core.Mq.PromEx, Core.Es.PromEx, Core.Cache.PromEx, Core.Workers.PromEx] do
       if not Map.has_key?(plugins, module), do: raise("нет плагина PromEx #{inspect(module)}")
     end
 
@@ -586,6 +604,14 @@ defmodule ReferenceCheck do
       "провайдер watch"
     )
 
+    assert_equal!(
+      plugins[Core.Cache.PromEx][:sizes],
+      {ProjectApp.PromEx.Caches, :sizes, []},
+      "провайдер sizes плагина Core.Cache.PromEx"
+    )
+
+    assert_cache_sizes!()
+
     for {plugin, provider, list} <- [
           {ProjectApp.PromEx.Mq, :stream_readers, ProjectApp.PromEx.Mq.stream_readers()},
           {ProjectApp.PromEx.Mq, :kafka_readers, ProjectApp.PromEx.Mq.kafka_readers()},
@@ -604,6 +630,45 @@ defmodule ReferenceCheck do
 
   defp dlq_readers(:dlq_readers), do: ProjectIngest.Dlq.Supervisor.dlq_readers()
   defp dlq_readers(_provider), do: []
+
+  # Провайдер размеров обязан публиковать событие, а не молчать: имена — из `caches/0`
+  # контекстов, метка — та же, что в событиях обращений фасада.
+  defp assert_cache_sizes! do
+    caches = Enum.flat_map(ProjectApp.contexts(), & &1.caches())
+    expected = caches |> Enum.map(&inspect/1) |> Enum.sort()
+    sizes = ProjectApp.PromEx.Caches.sizes()
+
+    assert_equal!(Enum.sort(Enum.map(sizes, & &1.cache)), expected, "sizes плагина совпадают с caches/0")
+
+    for %{cache: cache, size: size} <- sizes do
+      if not is_integer(size) or size < 0, do: raise("размер кеша #{cache} не число: #{inspect(size)}")
+    end
+
+    handler = "reference-check-cache-size"
+    :ok = :telemetry.attach(handler, @cache_size_event, &__MODULE__.handle_cache_size/4, self())
+
+    try do
+      :ok = Core.Cache.PromEx.execute_size_metrics({ProjectApp.PromEx.Caches, :sizes, []})
+      for cache <- expected, do: await_cache_size!(cache)
+    after
+      :telemetry.detach(handler)
+    end
+  end
+
+  defp await_cache_size!(cache) do
+    receive do
+      {:cache_size, ^cache, value} when is_integer(value) and value >= 0 -> :ok
+    after
+      2_000 -> raise("gauge cache_size не опубликован для #{cache}")
+    end
+  end
+
+  @doc false
+  @spec handle_cache_size([atom()], map(), map(), pid()) :: :ok
+
+  def handle_cache_size(_event, measurements, metadata, pid) do
+    send(pid, {:cache_size, metadata.cache, measurements.value})
+  end
 
   defp check_subscribers! do
     ingest = ProjectIngest.Source.Supervisor.subscribers()
@@ -779,12 +844,99 @@ defmodule ReferenceCheck do
     assert_equal!(Core.Outbox.Test.dead_letters(self()), [], "мёртвых писем нет")
     assert_equal!(shipment_count(), 1, "повторный drain не завёл вторую отгрузку")
 
+    cache_elapsed = check_order_index_cache!(id, context)
+
     elapsed = System.monotonic_time(:millisecond) - started
 
     IO.puts(
       "reference-check: app-es: order=#{Core.Prim.unwrap(id)} shipment=#{Core.Prim.unwrap(id)} " <>
-        "elapsed_ms=#{elapsed}"
+        "cache_ms=#{cache_elapsed} elapsed_ms=#{elapsed}"
     )
+  end
+
+  # Кеш read-модели индекса: промах → попадание → команда меняет заказ → фасад отдаёт старое
+  # значение → инвалидатор ждёт проекцию сам (`drain` без `Projection.await` перед ним) → свежее.
+  defp check_order_index_cache!(id, context) do
+    alias Core.Outbox.Test
+    alias Core.Version
+    alias Project.Domain.Orders.Order
+    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
+
+    cache = Index.ReadRepo.Cached
+    handler = "reference-check-cache"
+
+    # Проекция индекса ни одной командой не ожидается: первую строку читает сценарий.
+    :ok = Index.Projection.await(Order, id, 5_000)
+    :ok = cache.invalidate_all()
+
+    :ok =
+      :telemetry.attach_many(
+        handler,
+        [Core.Cache.Telemetry.request_event(), Core.Cache.Telemetry.invalidation_event()],
+        &__MODULE__.handle_cache/4,
+        self()
+      )
+
+    started = System.monotonic_time(:millisecond)
+
+    try do
+      {:ok, %Index.View{item: "Виджет", version: 1}} = cache.get(id, :current, context)
+      await_cache_event!(Core.Cache.Telemetry.request_event(), :miss)
+
+      {:ok, %Index.View{item: "Виджет"}} = cache.get(id, :current, context)
+      await_cache_event!(Core.Cache.Telemetry.request_event(), :hit)
+
+      assert_equal!(
+        Application.get_env(:project, Index.ReadRepo),
+        cache,
+        "реализация Index.ReadRepo подменена на .Cached"
+      )
+
+      {:ok, {:projected, ^id, %Version{value: 2}}} =
+        OrderUsecases.change_item(id, Order.Item.new!("Гаджет"), context, wait: 5_000)
+
+      {:ok, %Index.View{item: "Виджет", version: 1}} = cache.get(id, :current, context)
+      await_cache_event!(Core.Cache.Telemetry.request_event(), :hit)
+
+      :ok = Test.drain(invalidator_subscribers(), context_factory: &Project.ContextFactory.system/0)
+
+      assert_equal!(Test.dead_letters(self()), [], "мёртвых писем инвалидатора нет")
+      await_cache_event!(Core.Cache.Telemetry.invalidation_event(), :invalidated)
+
+      {:ok, %Index.View{item: "Гаджет", version: 2}} = cache.get(id, :current, context)
+      await_cache_event!(Core.Cache.Telemetry.request_event(), :miss)
+    after
+      :telemetry.detach(handler)
+    end
+
+    System.monotonic_time(:millisecond) - started
+  end
+
+  defp invalidator_subscribers do
+    Enum.map(Index.ReadRepo.Invalidator.topics(), fn {topic, _opts} ->
+      [
+        name: Index.ReadRepo.Invalidator,
+        topic: topic,
+        from_message: &Index.ReadRepo.Invalidator.from_message/1,
+        on_message: &Index.ReadRepo.Invalidator.on_message/3
+      ]
+    end)
+  end
+
+  defp await_cache_event!(event, result) do
+    receive do
+      {:cache_event, ^event, %{count: 1}, %{cache: _cache, result: ^result}} ->
+        :ok
+    after
+      2_000 -> raise("событие #{inspect(event)} с исходом #{inspect(result)} не опубликовано")
+    end
+  end
+
+  @doc false
+  @spec handle_cache([atom()], map(), map(), pid()) :: :ok
+
+  def handle_cache(event, measurements, metadata, pid) do
+    send(pid, {:cache_event, event, measurements, metadata})
   end
 
   defp check_integration_scenario! do

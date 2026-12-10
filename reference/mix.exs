@@ -39,6 +39,8 @@ defmodule ProjectApp.MixProject do
     [
       {:core, path: ".."},
       {:boundary, "~> 0.10", runtime: false},
+      # Обычная зависимость профиля app-es: кеш read-модели `Index`.
+      {:cachex, "~> 4.1"},
       {:hackney, "~> 4.9", override: true},
       {:jason, "~> 1.2"},
       # Только tagged-прогоны: в `:check`/`:test` клиентов нет, и это остаётся проверкой

@@ -35,4 +35,9 @@ defmodule Project.Domain.Inventory.Supervision do
   @spec dlq_readers() :: [%{component: String.t(), name: GenServer.name()}]
 
   def dlq_readers, do: []
+
+  @doc "Имена Cachex кешей контекста под наблюдением."
+  @spec caches() :: [atom()]
+
+  def caches, do: []
 end

@@ -12,6 +12,7 @@ defmodule ProjectApp.ConsistencyTest do
   alias Core.Es.Projection.Supervisor, as: ProjectionSupervisor
   alias Core.Outbox.Supervisor, as: OutboxSupervisor
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
+  alias Project.Domain.Orders.Index
   alias Project.Domain.Orders.Order
   alias Project.Domain.Orders.Order.Reaction
   alias ProjectApp.Application, as: App
@@ -24,6 +25,7 @@ defmodule ProjectApp.ConsistencyTest do
     OutboxSupervisor,
     ProjectionSupervisor,
     Order.Process,
+    Index.Cache,
     Reaction.Supervisor,
     Ingest,
     DlqSupervisor
@@ -88,11 +90,12 @@ defmodule ProjectApp.ConsistencyTest do
            "PromEx в watch_list расходится с тумблером старта"
 
     ingest = Ingest.watch_list() ++ DlqSupervisor.watch_list()
+    cache = Core.Cache.ReadRepo.Supervisor.watch_list(Project.Domain.Orders.Supervision.cache_opts())
 
     expected =
       if ProjectApp.PromEx.enabled?(),
-        do: [%{component: "prom_ex", name: ProjectApp.PromEx}] ++ ingest,
-        else: ingest
+        do: [%{component: "prom_ex", name: ProjectApp.PromEx}] ++ cache ++ ingest,
+        else: cache ++ ingest
 
     assert watch == expected, "watch_list overlay разошёлся с включёнными компонентами"
     assert_names_registered!(watch)
@@ -125,7 +128,8 @@ defmodule ProjectApp.ConsistencyTest do
     Application.put_env(:project, ProjectionSupervisor, enabled: true, await: :poll)
 
     assert ProjectionSupervisor.watch_list(App.projection_opts()) == [
-             %{component: "es_projection:order_list", name: Order.Projection}
+             %{component: "es_projection:order_list", name: Order.Projection},
+             %{component: "es_projection:order_index", name: Index.Projection}
            ]
 
     restore_config!(Order.Process)
@@ -244,6 +248,8 @@ defmodule ProjectApp.ConsistencyTest do
     assert es[:projections] == {App, :projection_opts, []}
     assert es[:processes] == {App, :processes, []}
 
+    assert plugins[Core.Cache.PromEx][:sizes] == {ProjectApp.PromEx.Caches, :sizes, []}
+
     assert plugins[Core.Workers.PromEx][:watch] == {App, :watch_list, []}
 
     assert ProjectApp.PromEx.Mq.stream_readers() ==
@@ -255,6 +261,20 @@ defmodule ProjectApp.ConsistencyTest do
     assert ProjectApp.PromEx.Mq.dlq_readers() ==
              Enum.flat_map(ProjectApp.contexts(), & &1.dlq_readers()) ++
                Ingest.dlq_readers() ++ DlqSupervisor.dlq_readers()
+  end
+
+  test "caches/0 и провайдер размеров — Cachex кеша индекса" do
+    caches = Enum.flat_map(ProjectApp.contexts(), & &1.caches())
+
+    assert caches == [Index.ReadRepo.Cached.cache()]
+    assert Project.Domain.Orders.Supervision.caches() == caches
+
+    for cache <- caches, do: assert(Process.whereis(cache) != nil, "Cachex #{inspect(cache)} не запущен")
+
+    sizes = ProjectApp.PromEx.Caches.sizes()
+
+    assert Enum.map(sizes, & &1.cache) == Enum.map(caches, &inspect/1)
+    assert Enum.all?(sizes, fn %{size: size} -> is_integer(size) and size >= 0 end)
   end
 
   test "провайдеры Mq: включённое дерево контекста попадает в список" do
@@ -297,6 +317,7 @@ defmodule ProjectApp.ConsistencyTest do
       {OutboxSupervisor, running_state(App.outbox_opts()[:enabled])},
       {ProjectionSupervisor, running_state(App.projection_opts()[:enabled])},
       {Order.Process, running_state(App.process_opts(Order.Process)[:enabled])},
+      {Index.Cache, running_state(Project.Domain.Orders.Supervision.cache_opts()[:enabled])},
       {Reaction.Supervisor, running_state(Reaction.Supervisor.opts()[:enabled])},
       {Ingest, running_state(Ingest.opts()[:enabled])},
       {DlqSupervisor, running_state(DlqSupervisor.opts()[:enabled])}

@@ -3,8 +3,9 @@ defmodule Project.Domain.Orders.Order do
   Заказ — event-sourced агрегат профиля `app-es`.
 
   История заказа имеет самостоятельную ценность (аудит оформления и отгрузки), поэтому состояние
-  восстанавливается из событий, а не хранится строкой. Команда одна — `Cmd.Place`; событие
-  `Event.Placed` уходит в outbox и в проекцию `Order.Projection`.
+  восстанавливается из событий, а не хранится строкой. Команды — `Cmd.Place` и `Cmd.ChangeItem`;
+  события `Event.Placed` и `Event.ItemChanged` уходят в outbox и в проекции `Order.Projection` и
+  `Index.Projection`.
   """
 
   alias Core.Version
@@ -33,7 +34,16 @@ defmodule Project.Domain.Orders.Order do
   def decide(%Cmd.Place{}, %__MODULE__{}),
     do: {:error, Errors.domain(__MODULE__, :already_exists, nil)}
 
+  def decide(%Cmd.ChangeItem{item: item}, %__MODULE__{version: version}) when not is_nil(version),
+    do: {:ok, [Event.ItemChanged.draft(Event.ItemChanged.Payload.new(item))]}
+
+  def decide(%Cmd.ChangeItem{}, %__MODULE__{}),
+    do: {:error, Errors.domain(__MODULE__, :not_found, nil)}
+
   @impl true
   def evolve(state, %Event.Placed{payload: %Event.Placed.Payload{item: item}}),
     do: %{state | item: item, status: :placed}
+
+  def evolve(state, %Event.ItemChanged{payload: %Event.ItemChanged.Payload{item: item}}),
+    do: %{state | item: item}
 end

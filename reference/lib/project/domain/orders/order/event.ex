@@ -3,6 +3,7 @@ defmodule Project.Domain.Orders.Order.Event do
 
   alias Project.Domain.Orders.ActorID
   alias Project.Domain.Orders.Order
+  alias Project.Domain.Orders.Order.Event.ItemChanged
   alias Project.Domain.Orders.Order.Event.Placed
 
   use Core.Es.Event.Family,
@@ -11,5 +12,5 @@ defmodule Project.Domain.Orders.Order.Event do
     by: ActorID,
     codec: Order.Event.Codec
 
-  @type t :: Placed.t()
+  @type t :: Placed.t() | ItemChanged.t()
 end

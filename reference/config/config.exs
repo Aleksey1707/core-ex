@@ -29,6 +29,27 @@ config :project, Core.Outbox.Supervisor, enabled: false
 config :project, Core.Es.Projection.Supervisor, enabled: false, await: :inline
 config :project, Project.Domain.Orders.Order.Process, enabled: true
 
+# Кеш read-модели индекса заказа: реализацию подменяет `Index.ReadRepo.Cached`.
+config :project, Project.Domain.Orders.Index.ReadRepo, Project.Domain.Orders.Index.ReadRepo.Cached
+
+config :project, Project.Domain.Orders.Index.ReadRepo.Cached,
+  store: Project.Domain.Orders.Index.ReadRepo.Pg,
+  ttl_ms: :timer.minutes(10)
+
+# Дерево кеша библиотеки: Cachex и (в проде) подписчики инвалидатора. В reference брокер
+# инвалидатора не поднимается — подчинённый тумблер `invalidator.enabled:` выключен, а приёмка
+# и тесты гоняют того же подписчика через `Core.Outbox.Test.drain/2`.
+config :project, Core.Cache.ReadRepo.Supervisor,
+  enabled: true,
+  cache: Project.Domain.Orders.Index.ReadRepo.Cached,
+  name: Project.Domain.Orders.Index.Cache,
+  invalidator: [
+    module: Project.Domain.Orders.Index.ReadRepo.Invalidator,
+    enabled: false,
+    subscriber_name: "order-index-cache",
+    instance: "reference"
+  ]
+
 # Дерево реакции демонстрирует тот же список подписчиков, что гоняет `Core.Outbox.Test.drain/2`;
 # живой брокер у него не поднимается.
 config :project, Project.Domain.Orders.Order.Reaction.Supervisor,

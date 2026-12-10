@@ -1,10 +1,11 @@
 defmodule Project.Domain.Orders.Order.Client.Usecases do
   @moduledoc """
-  Usecases клиента заказов: оформить заказ и прочитать его представление.
+  Usecases клиента заказов: оформить заказ, сменить позицию и прочитать его представление.
 
   Команда идёт процессом агрегата (`Order.Process.execute/6`) — одной транзакцией с повтором после
   отказа хранилища; своей обёртки повтора у usecase нет. После commit usecase по `wait:` ждёт
-  проекцию `Order.Projection`, чтобы вызывающий прочитал read-модель.
+  проекцию `Order.Projection`, чтобы вызывающий прочитал read-модель. Проекцию `Index`
+  не ждёт ни одна команда: её read-модель кешируется, а инвалидатор сам дожидается проекции.
   """
 
   alias Core.Context
@@ -38,6 +39,24 @@ defmodule Project.Domain.Orders.Order.Client.Usecases do
 
   def place(%Order.ID{} = id, %Order.Item{} = item, %Context{} = context, opts \\ []) do
     command = %Cmd.Place{item: item, by: ActorID.new(), at: Es.Event.At.now!()}
+
+    with {:ok, version} <- Order.Process.execute(id, :current, command, context),
+         do: {:ok, {awaited(id, Keyword.fetch!(opts, :wait)), id, version}}
+  end
+
+  @opts_schema [wait: Core.Es.Projection.wait_option()]
+  @doc """
+  Сменить позицию заказа.
+
+  ## Опции
+
+  #{Core.Options.docs(@opts_schema)}
+  """
+  @spec change_item(Order.ID.t(), Order.Item.t(), Context.t(), keyword()) ::
+          Result.t({awaited(), Order.ID.t(), Version.t() | nil})
+
+  def change_item(%Order.ID{} = id, %Order.Item{} = item, %Context{} = context, opts \\ []) do
+    command = %Cmd.ChangeItem{item: item, by: ActorID.new(), at: Es.Event.At.now!()}
 
     with {:ok, version} <- Order.Process.execute(id, :current, command, context),
          do: {:ok, {awaited(id, Keyword.fetch!(opts, :wait)), id, version}}

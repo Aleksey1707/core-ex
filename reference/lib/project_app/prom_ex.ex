@@ -22,6 +22,7 @@ defmodule ProjectApp.PromEx do
        poll_rate: 5_000,
        projections: {ProjectApp.Application, :projection_opts, []},
        processes: {ProjectApp.Application, :processes, []}},
+      {Core.Cache.PromEx, poll_rate: 5_000, sizes: {ProjectApp.PromEx.Caches, :sizes, []}},
       {Core.Workers.PromEx, poll_rate: 5_000, watch: {ProjectApp.Application, :watch_list, []}}
     ]
   end
