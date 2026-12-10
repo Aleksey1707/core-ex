@@ -370,6 +370,24 @@
 
 ### Новое
 
+- **Дерево кеша read-модели — `Core.Cache.ReadRepo.Supervisor`.** Один корень в
+  `children/0` каталога read-модели поднимает Cachex фасада и подписчиков инвалидатора:
+  `cache:` — фасад, `name:` — имя дерева (из него и топика строятся имена процессов),
+  `invalidator:` — `module:`, `enabled:` (подчинённый тумблер), `subscriber_name:`, `instance:`,
+  `reader:` и `subscriber:`. Дети — `rest_for_one`: Cachex под `cache/0` фасада, затем
+  `Core.PubSub.MqSubscriberReliable.Supervisor`; читатель каждого топика — всегда
+  `Core.Mq.Stream.Reader` с `initial_offset: {:stored, :next}`, поэтому инвалидатор на Kafka
+  невозможен по построению. Курсор — `"<subscriber_name>.<instance>"`, `instance:` по умолчанию
+  `node()` и обязательна без распределённого Erlang; символы вне `^[a-zA-Z0-9._-]+$` заменяются
+  на `_`. `enabled: false` — `:ignore` и `info`, выключенный инвалидатор оставляет кеш на одном
+  TTL. `start_link/1` проверяет опции при любом `enabled:` (`ArgumentError`), а при включённом
+  корне — клиент Cachex, `Core.Config.cache!/1`, behaviour store и совпадение `cache()`
+  инвалидатора с фасадом; `watch_list/1` и `stream_readers/1` отдают процессы дерева с учётом
+  обоих тумблеров. Было: рукописный `<ReadRepo>.Supervisor` → стало:
+  `{Core.Cache.ReadRepo.Supervisor, enabled: true, cache: <Cached>, name: <Cache>,
+  invalidator: [module: <Invalidator>, enabled: true, subscriber_name: "…", instance: …,
+  reader: [connection: …], subscriber: […]]}`.
+
 - **Фасад кеша read-модели — `use Core.Cache.ReadRepo`.** Одна строка объявляет
   `<ReadRepo>.Cached`: фасад реализует behaviour `<ReadRepo>`, поэтому подмена реализации
   в `Core.Config.repo!/1` не меняет usecases. Через кеш идёт только `get/4` при
