@@ -28,8 +28,12 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
     в `snapshot/1` (уходит в метрику).
 
     `initial_offset: :stored` (default) без сохранённого offset читает stream с начала
-    (`:first`): новый подписчик на живом топике получит всю его историю. Нужен другой
-    старт — задать `:next` или `:last` явно.
+    (`:first`): новый подписчик на живом топике получит всю его историю. `{:stored, :first | :next | :last}`
+    продолжает с сохранённого offset, а без него подписывается с запасной позиции; `:stored` — синоним
+    `{:stored, :first}`. Запасная позиция применяется на каждой подписке, пока offset не сохранён,
+    поэтому окно потери — от старта или переподключения до первого `commit/1`; у курсора, которому
+    история не нужна, его закрывает TTL потребителя. Нужен другой разовый старт — задать `:next` или
+    `:last` явно.
 
     Неизвестная опция, отсутствие обязательной и значение не той формы — `ArgumentError` в `start_link/1`.
     """
@@ -72,10 +76,20 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
       reliable?: [type: :boolean, default: true, doc: "Сохранять курсор; при `false` `commit` недоступен."],
       credit: [type: :pos_integer, default: 2, doc: "Начальный credit — число in-flight чанков."],
       initial_offset: [
-        type: {:or, [{:in, ~w(stored first next last)a}, {:tuple, [{:in, [:offset]}, :non_neg_integer]}]},
-        type_doc: "`:stored`, `:first`, `:next`, `:last` или `{:offset, non_neg_integer()}`",
+        type:
+          {:or,
+           [
+             {:in, ~w(stored first next last)a},
+             {:tuple, [{:in, [:stored]}, {:in, [:first, :next, :last]}]},
+             {:tuple, [{:in, [:offset]}, :non_neg_integer]}
+           ]},
+        type_doc:
+          "`:stored`, `:first`, `:next`, `:last`, `{:stored, :first | :next | :last}` или " <>
+            "`{:offset, non_neg_integer()}`",
         default: :stored,
-        doc: "Откуда читать stream: `:stored` — с сохранённого offset, без него — с начала."
+        doc:
+          "Откуда читать stream: `:stored` / `{:stored, fallback}` — с сохранённого offset, " <>
+            "без него — с запасной позиции (`:first` по умолчанию)."
       ],
       retry_min_ms: [type: :pos_integer, default: 1_000, doc: "Первая пауза backoff переподписки, мс."],
       retry_max_ms: [type: :pos_integer, default: 30_000, doc: "Потолок паузы backoff переподписки, мс."],
@@ -670,10 +684,12 @@ if Code.ensure_loaded?(RabbitMQStream.OsirisChunk) do
       end
     end
 
-    defp resolve_offset(state, :stored) do
+    defp resolve_offset(state, :stored), do: resolve_offset(state, {:stored, :first})
+
+    defp resolve_offset(state, {:stored, fallback}) do
       case state.connection.query_offset(state.topic_name, state.subscriber) do
         {:ok, offset} -> {:offset, offset + 1}
-        {:error, _} -> :first
+        {:error, _} -> fallback
       end
     end
 

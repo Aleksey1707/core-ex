@@ -68,6 +68,38 @@ defmodule Core.Mq.Stream.ReaderTest do
     end
   end
 
+  # Процесс соединения — агент `StoredConn`; курсор живёт в отдельном `OffsetStore`,
+  # чтобы перезапуск соединения не терял сохранённый offset.
+  defmodule StoredConn do
+    @moduledoc false
+
+    def connect, do: :ok
+    def create_stream(_topic), do: :ok
+    def unsubscribe(_id), do: :ok
+    def credit(_id, _n), do: :ok
+
+    def subscribe(_stream, _pid, offset, _credit) do
+      Agent.update(OffsetStore, &%{&1 | subscriptions: &1.subscriptions ++ [offset]})
+      {:ok, 1}
+    end
+
+    def query_offset(_topic, _sub) do
+      case Agent.get(OffsetStore, & &1.offset) do
+        nil -> {:error, :not_found}
+        offset -> {:ok, offset}
+      end
+    end
+
+    def store_offset(_topic, _sub, offset) do
+      Agent.update(OffsetStore, &%{&1 | offset: offset})
+      :ok
+    end
+
+    def subscriptions, do: Agent.get(OffsetStore, & &1.subscriptions)
+
+    def put_offset(offset), do: Agent.update(OffsetStore, &%{&1 | offset: offset})
+  end
+
   setup do
     start_supervised!(%{
       id: FakeConn,
@@ -601,6 +633,110 @@ defmodule Core.Mq.Stream.ReaderTest do
 
       assert log =~ "номера соединения исчерпаны"
     end
+  end
+
+  describe "старт с сохранённого offset или запасной позиции" do
+    setup do
+      start_supervised!(%{
+        id: StoredConn,
+        start: {Agent, :start_link, [fn -> nil end, [name: StoredConn]]}
+      })
+
+      start_supervised!(%{
+        id: OffsetStore,
+        start: {Agent, :start_link, [fn -> %{offset: nil, subscriptions: []} end, [name: OffsetStore]]}
+      })
+
+      :ok
+    end
+
+    test "без сохранённого offset подписка идёт с запасной позиции" do
+      reader = start_reader(initial_offset: {:stored, :next})
+
+      assert eventually(fn -> Stream.Reader.info(reader).subscribed? end)
+      assert StoredConn.subscriptions() == [:next]
+    end
+
+    test "с сохранённым offset подписка идёт с offset + 1" do
+      StoredConn.put_offset(41)
+      reader = start_reader(initial_offset: {:stored, :next})
+
+      assert eventually(fn -> Stream.Reader.info(reader).subscribed? end)
+      assert StoredConn.subscriptions() == [{:offset, 42}]
+    end
+
+    test "переподключение после commit продолжает с сохранённого offset" do
+      topic = Mq.Topic.new!("reader_stored_commit")
+      reader = start_reader(topic: topic, initial_offset: {:stored, :next})
+
+      assert eventually(fn -> Stream.Reader.info(reader).subscribed? end)
+
+      deliver(reader, 41, encoded_many(topic, 41, 1))
+      assert {:ok, %Mq.Message{}} = Stream.Reader.get(reader, 0)
+      assert :ok = Stream.Reader.commit(reader)
+
+      conn = Process.whereis(StoredConn)
+      ref = Process.monitor(conn)
+      Process.exit(conn, :kill)
+      assert_receive {:DOWN, ^ref, :process, _, _}
+
+      assert eventually(fn -> length(StoredConn.subscriptions()) == 2 end)
+      assert StoredConn.subscriptions() == [:next, {:offset, 42}]
+    end
+
+    test "без offset запасная позиция применяется на каждой подписке" do
+      reader = start_reader(initial_offset: {:stored, :next})
+
+      assert eventually(fn -> Stream.Reader.info(reader).subscribed? end)
+
+      conn = Process.whereis(StoredConn)
+      ref = Process.monitor(conn)
+      Process.exit(conn, :kill)
+      assert_receive {:DOWN, ^ref, :process, _, _}
+
+      assert eventually(fn -> length(StoredConn.subscriptions()) == 2 end)
+      assert StoredConn.subscriptions() == [:next, :next]
+    end
+
+    test ":stored без offset читает с начала, как прежде" do
+      reader = start_reader(initial_offset: :stored)
+
+      assert eventually(fn -> Stream.Reader.info(reader).subscribed? end)
+      assert StoredConn.subscriptions() == [:first]
+    end
+
+    test "неизвестная запасная позиция — ArgumentError на старте" do
+      Process.flag(:trap_exit, true)
+
+      capture_log(fn ->
+        assert_raise ArgumentError, fn ->
+          Stream.Reader.start_link(
+            connection: StoredConn,
+            topic: Mq.Topic.new!("reader_invalid_fallback"),
+            subscriber_name: Mq.SubscriberName.new!("sub"),
+            initial_offset: {:stored, :bogus}
+          )
+        end
+      end)
+    end
+  end
+
+  defp start_reader(opts) do
+    opts =
+      Keyword.merge(
+        [
+          connection: StoredConn,
+          topic: Mq.Topic.new!("reader_stored"),
+          subscriber_name: Mq.SubscriberName.new!("sub"),
+          reliable?: true,
+          credit: 2,
+          retry_min_ms: 10,
+          retry_max_ms: 20
+        ],
+        opts
+      )
+
+    start_supervised!(Supervisor.child_spec({Stream.Reader, opts}, id: :stored_reader))
   end
 
   defp eventually(fun, attempts \\ 50) do
