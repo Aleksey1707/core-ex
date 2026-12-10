@@ -41,7 +41,40 @@ defmodule Core.Cache.ReadRepoCompileTest do
     end
   end
 
+  test "scope не литерал — CompileError" do
+    assert_raise CompileError, ~r/Cache\.ReadRepo: scope: ожидается литерал/, fn ->
+      compile_source("""
+        @scope {Core.CacheReadRepoFixture.Scope, :scope}
+        use Core.Cache.ReadRepo,
+          behaviour: #{inspect(Core.CacheReadRepoFixture.ReadRepo)},
+          scope: @scope
+      """)
+    end
+  end
+
+  test "scope не {Модуль, :функция} — CompileError" do
+    assert_raise CompileError, ~r/Cache\.ReadRepo: scope: ожидается \{Модуль, :функция\}/, fn ->
+      compile_source("""
+        use Core.Cache.ReadRepo,
+          behaviour: #{inspect(Core.CacheReadRepoFixture.ReadRepo)},
+          scope: :all
+      """)
+    end
+  end
+
   # ---
+
+  defp compile_source(body) do
+    module = Module.concat([__MODULE__, :"Compiled#{System.unique_integer([:positive])}"])
+
+    Code.compile_string("""
+    defmodule #{inspect(module)} do
+      @moduledoc false
+
+      #{body}
+    end
+    """)
+  end
 
   defp compile(behaviour, name) do
     module = Module.concat([__MODULE__, :"Compiled#{name}#{System.unique_integer([:positive])}"])

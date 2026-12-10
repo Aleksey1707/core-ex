@@ -71,9 +71,26 @@ defmodule Core.CacheReadRepoFixture do
     def get(_id, _version, _context, _opts), do: raise("store из конфига не должен вызываться")
   end
 
+  defmodule Scope do
+    @moduledoc false
+
+    @doc false
+    @spec scope(Core.Context.t(), keyword()) :: term()
+
+    def scope(context, opts), do: {Core.Context.find(context, :tenant), Keyword.get(opts, :timeout)}
+  end
+
   defmodule Cached do
     @moduledoc false
 
     use Core.Cache.ReadRepo, behaviour: Core.CacheReadRepoFixture.ReadRepo
+  end
+
+  defmodule CachedScoped do
+    @moduledoc false
+
+    use Core.Cache.ReadRepo,
+      behaviour: Core.CacheReadRepoFixture.ReadRepo,
+      scope: {Core.CacheReadRepoFixture.Scope, :scope}
   end
 end

@@ -10,5 +10,27 @@ if Code.ensure_loaded?(Cachex) do
     def fetch(cache, key, fallback) when is_atom(cache) and is_function(fallback, 0) do
       Cachex.fetch(cache, key, fallback)
     end
+
+    @doc false
+    @spec get(atom(), term()) :: {atom(), term()}
+
+    def get(cache, key) when is_atom(cache), do: Cachex.get(cache, key)
+
+    @doc false
+    @spec put(atom(), term(), term(), keyword()) :: {atom(), term()}
+
+    def put(cache, key, value, opts) when is_atom(cache) and is_list(opts) do
+      Cachex.put(cache, key, value, opts)
+    end
+
+    @doc false
+    @spec del(atom(), term()) :: {atom(), term()}
+
+    def del(cache, key) when is_atom(cache), do: Cachex.del(cache, key)
+
+    @doc false
+    @spec clear(atom()) :: {atom(), term()}
+
+    def clear(cache) when is_atom(cache), do: Cachex.clear(cache)
   end
 end

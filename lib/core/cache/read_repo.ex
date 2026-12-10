@@ -27,6 +27,26 @@ defmodule Core.Cache.ReadRepo do
   (тестовый дублёр) и вырезается до делегирования. Любой другой ключ — вызов идёт в store мимо
   кеша.
 
+  ## Поколения и инвалидация
+
+  Маркеры поколений лежат в том же Cachex: `{:epoch, Фасад}` и `{:gen, Фасад, id}`, значение
+  маркера — `make_ref()`. В кеше лежит `{epoch, gen, value}`, где `value` — результат store.
+  Маркер создаётся `get` и, если его нет, `put` свежего токена: `put_new` в Cachex 4.1.1 нет, а
+  `get_and_update` включил бы транзакционный режим.
+
+  На промахе fallback читает или создаёт epoch, затем gen, затем store; успех —
+  `{:commit, {epoch, gen, value}, expire: ttl_ms}`. Маркерам продлевается TTL до `2 × ttl_ms`,
+  чтобы маркер не истёк раньше значения. На попадании и после промаха ответ сверяется с
+  текущими маркерами. Несовпадение или отсутствие маркера — удаление ключа и один повторный
+  `fetch`; второе несовпадение — прямое чтение store без записи в кеш, исход `:miss`. Поэтому
+  чтение, начатое до инвалидации, не оставляет устаревшего значения до TTL.
+
+  `invalidate/1` удаляет gen, затем ключ без скоупа: все ACL-скоупы id становятся недоступны,
+  хотя их значения физически доживают до TTL. `invalidate_all/0` удаляет epoch, затем делает
+  `clear`; ошибка `clear` игнорируется, корректность держит epoch. Оба возвращают
+  `Core.Result.unit()`: незапущенный кеш — `:ok` (гасить нечего), прочий отказ или `exit` —
+  `{:error, %Error{kind: :app, ns: :cache}}` с причиной в цепочке.
+
   ## Исходы и исключения
 
   Исход обращения эмитится в `Core.Cache.Telemetry`: `:hit`, `:miss`, `:store_error`,
@@ -46,8 +66,7 @@ defmodule Core.Cache.ReadRepo do
   ## Что экспортирует
 
   Кроме колбэков `behaviour:` — `cache/0` (атом процесса Cachex, `<Фасад>.Cache`),
-  `cache_name/0` (метка телеметрии, `inspect(cache())`). Инвалидация в этом билдере не
-  объявляется: её добавляет отдельный инвалидатор.
+  `cache_name/0` (метка телеметрии, `inspect(cache())`), `invalidate/1` и `invalidate_all/0`.
 
   ## Опции
 
@@ -56,13 +75,16 @@ defmodule Core.Cache.ReadRepo do
 
   - `behaviour:` — read-репозиторий (`use Core.Repo`). Обязан объявлять `get/4`; behaviour
     состояния на версии (`get_at`, `get_many_at`) не кешируется и даёт `CompileError`.
+  - `scope:` — необязательная `{Модуль, :функция}`: вызывается с `(context, opts)` без
+    `:store`, результат входит в ключ `{Фасад, id, scope}`. Так ACL-скоуп не даёт отдать
+    запись одного пользователя другому; `invalidate/1` гасит все скоупы id.
   """
 
   alias Core.Helper
 
   @label "Cache.ReadRepo"
   @required_keys ~w(behaviour)a
-  @optional_keys []
+  @optional_keys ~w(scope)a
   @expression_keys []
   @versioned ~w(get_at get_many_at)a
 
@@ -73,6 +95,7 @@ defmodule Core.Cache.ReadRepo do
     opts = Helper.Opts.literal!(opts, @expression_keys, @label)
     behaviour = Helper.Opts.module!(opts, :behaviour, @label)
     callbacks = callbacks!(behaviour)
+    scope = scope!(opts)
 
     quote do
       @behaviour unquote(behaviour)
@@ -87,7 +110,21 @@ defmodule Core.Cache.ReadRepo do
 
       def cache_name, do: inspect(cache())
 
-      unquote(callback_defs(behaviour, callbacks))
+      @doc """
+      Сбросить кеш идентификатора: все ACL-скоупы становятся недоступны.
+
+      Значения скоупов физически доживают до TTL.
+      """
+      @spec invalidate(term()) :: Core.Result.unit()
+
+      def invalidate(id), do: Core.Cache.ReadRepo.Runtime.invalidate(__MODULE__, id)
+
+      @doc "Сбросить кеш целиком."
+      @spec invalidate_all() :: Core.Result.unit()
+
+      def invalidate_all, do: Core.Cache.ReadRepo.Runtime.invalidate_all(__MODULE__)
+
+      unquote(callback_defs(behaviour, callbacks, scope))
     end
   end
 
@@ -129,7 +166,20 @@ defmodule Core.Cache.ReadRepo do
     end
   end
 
-  defp callback_defs(behaviour, callbacks) do
+  defp scope!(opts) do
+    case Keyword.fetch(opts, :scope) do
+      :error ->
+        nil
+
+      {:ok, {module, fun}} when is_atom(module) and is_atom(fun) ->
+        {module, fun}
+
+      {:ok, value} ->
+        Helper.Opts.reject!("Cache.ReadRepo: scope", "ожидается {Модуль, :функция}, получено #{inspect(value)}")
+    end
+  end
+
+  defp callback_defs(behaviour, callbacks, scope) do
     defs =
       callbacks
       |> Enum.uniq_by(fn {name, _arity} -> name end)
@@ -138,7 +188,7 @@ defmodule Core.Cache.ReadRepo do
         |> Enum.filter(fn {callback, _arity} -> callback == name end)
         |> Enum.map(fn {_name, callback_arity} -> callback_arity end)
         |> Enum.max()
-        |> callback_def(name, behaviour)
+        |> callback_def(name, behaviour, scope)
       end)
 
     quote do
@@ -146,7 +196,7 @@ defmodule Core.Cache.ReadRepo do
     end
   end
 
-  defp callback_def(4, :get, behaviour) do
+  defp callback_def(4, :get, behaviour, scope) do
     args = Macro.generate_arguments(3, behaviour)
     opts = Macro.var(:opts, behaviour)
 
@@ -158,13 +208,14 @@ defmodule Core.Cache.ReadRepo do
         Core.Cache.ReadRepo.Runtime.get(
           __MODULE__,
           unquote_splicing(args),
-          unquote(opts)
+          unquote(opts),
+          unquote(Macro.escape(scope))
         )
       end
     end
   end
 
-  defp callback_def(4, :get!, behaviour) do
+  defp callback_def(4, :get!, behaviour, _scope) do
     args = Macro.generate_arguments(3, behaviour)
     opts = Macro.var(:opts, behaviour)
 
@@ -178,7 +229,7 @@ defmodule Core.Cache.ReadRepo do
     end
   end
 
-  defp callback_def(arity, name, behaviour) do
+  defp callback_def(arity, name, behaviour, _scope) do
     args = Macro.generate_arguments(arity - 1, behaviour)
     opts = Macro.var(:opts, behaviour)
 

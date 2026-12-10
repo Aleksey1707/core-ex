@@ -379,9 +379,15 @@
   `throw` и `exit` долетают тем же видом со стектрейсом, недоступный кеш читается мимо кеша
   с исходом `:cache_error`, исходы уходят в `Core.Cache.Telemetry`. Конфиг — app-env
   потребителя: `config :project, <ReadRepo>.Cached, store: <ReadRepo>.Pg, ttl_ms: 300_000`
-  (читает `Core.Config.cache!/1`; `ttl_ms` обязателен). Инвалидация в этом билдере не
-  объявляется. Было: рукописный `<ReadRepo>.Cached` с `Cachex` и своей разборкой ошибок →
-  стало: `use Core.Cache.ReadRepo, behaviour: <ReadRepo>`.
+  (читает `Core.Config.cache!/1`; `ttl_ms` обязателен). Гонку инвалидации закрывают
+  маркерные поколения: в том же кеше лежат токены `{:epoch, Фасад}` и `{:gen, Фасад, id}`,
+  значение несёт `{epoch, gen, value}` и сверяется с текущими маркерами на попадании и
+  после промаха; несовпадение — повтор чтения, второе — прямой store без записи.
+  `invalidate/1` гасит id во всех ACL-скоупах (значения скоупов доживают до TTL, но
+  недоступны), `invalidate_all/0` — весь кеш; обе — `Core.Result.unit()`, незапущенный
+  кеш — `:ok`. Необязательная опция `scope: {Модуль, :function}` входит в ключ
+  `{Фасад, id, scope}`. Было: рукописный `<ReadRepo>.Cached` с `Cachex` и своей разборкой
+  ошибок → стало: `use Core.Cache.ReadRepo, behaviour: <ReadRepo>`.
 
 - **`Core.Mq.Stream.Reader`: старт `{:stored, :first | :next | :last}`.** Сохранённый offset
   продолжает чтение с `offset + 1`, а без него подписка идёт с запасной позиции; `:stored`
