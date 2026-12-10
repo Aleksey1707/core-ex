@@ -21,6 +21,10 @@ defmodule Core.ConfigTest do
     @moduledoc false
   end
 
+  defmodule CacheFacade do
+    @moduledoc false
+  end
+
   setup do
     saved = Application.get_all_env(:core)
 
@@ -112,6 +116,44 @@ defmodule Core.ConfigTest do
 
       assert_raise CompileError, ~r/реализация Core\.NoSuchRepo недоступна/, fn ->
         compile_repo!(NoConfiguredImpl, Behaviour)
+      end
+    end
+  end
+
+  describe "cache!/1" do
+    test "читает store и ttl_ms из app-env потребителя под модулем фасада" do
+      Application.put_env(:core, CacheFacade, store: Core.TestRepo, ttl_ms: 1_000)
+
+      assert Config.cache!(CacheFacade) == [store: Core.TestRepo, ttl_ms: 1_000]
+    end
+
+    test "без ключа — ArgumentError с формой конфигурации" do
+      Application.delete_env(:core, CacheFacade)
+
+      assert_raise ArgumentError, ~r/не задан `config :core, Core\.ConfigTest\.CacheFacade, store:/, fn ->
+        Config.cache!(CacheFacade)
+      end
+    end
+
+    test "store не модуль — ArgumentError" do
+      Application.put_env(:core, CacheFacade, store: "Core.TestRepo", ttl_ms: 1_000)
+
+      assert_raise ArgumentError, ~r/store:.*модуль/, fn -> Config.cache!(CacheFacade) end
+    end
+
+    test "ttl_ms не задан — ArgumentError" do
+      Application.put_env(:core, CacheFacade, store: Core.TestRepo)
+
+      assert_raise ArgumentError, ~r/ttl_ms:.*положительное целое/, fn ->
+        Config.cache!(CacheFacade)
+      end
+    end
+
+    test "ttl_ms не положителен — ArgumentError" do
+      Application.put_env(:core, CacheFacade, store: Core.TestRepo, ttl_ms: 0)
+
+      assert_raise ArgumentError, ~r/ttl_ms:.*положительное целое/, fn ->
+        Config.cache!(CacheFacade)
       end
     end
   end

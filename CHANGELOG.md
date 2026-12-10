@@ -370,6 +370,19 @@
 
 ### Новое
 
+- **Фасад кеша read-модели — `use Core.Cache.ReadRepo`.** Одна строка объявляет
+  `<ReadRepo>.Cached`: фасад реализует behaviour `<ReadRepo>`, поэтому подмена реализации
+  в `Core.Config.repo!/1` не меняет usecases. Через кеш идёт только `get/4` при
+  `version == :current` и `opts` из безопасного списка (`:store`, `:timeout`, `:log`,
+  `:telemetry_options`); `%Version{}`, прочие методы и опции, меняющие данные (`prefix:`),
+  делегируются в store. `not_found` и любая `{:error, _}` store не кешируются, исключение,
+  `throw` и `exit` долетают тем же видом со стектрейсом, недоступный кеш читается мимо кеша
+  с исходом `:cache_error`, исходы уходят в `Core.Cache.Telemetry`. Конфиг — app-env
+  потребителя: `config :project, <ReadRepo>.Cached, store: <ReadRepo>.Pg, ttl_ms: 300_000`
+  (читает `Core.Config.cache!/1`; `ttl_ms` обязателен). Инвалидация в этом билдере не
+  объявляется. Было: рукописный `<ReadRepo>.Cached` с `Cachex` и своей разборкой ошибок →
+  стало: `use Core.Cache.ReadRepo, behaviour: <ReadRepo>`.
+
 - **`Core.Mq.Stream.Reader`: старт `{:stored, :first | :next | :last}`.** Сохранённый offset
   продолжает чтение с `offset + 1`, а без него подписка идёт с запасной позиции; `:stored`
   остаётся синонимом `{:stored, :first}`, обратная совместимость не меняется. Запасная позиция
@@ -783,6 +796,14 @@
   плюс ручная сверка по `CHANGELOG.md`. Правка кода потребителя не требуется.
 
 ### Изменения контракта макросов
+
+- **Cachex — optional-зависимость; `Core.Cache.ensure_available!/0`.** `{:cachex, "~> 4.1",
+  optional: true}` добавлен в `mix.exs`; `use Core.Cache.ReadRepo` на Cachex при компиляции не
+  ссылается, модуль, зовущий Cachex, собран под `if Code.ensure_loaded?(Cachex)`, поэтому
+  `make compile-no-optional` зелёный. Потребитель, объявивший фасад, добавляет `cachex` в свои
+  `deps`; без клиента фасад компилируется и читает store мимо кеша. `Core.Cache.ensure_available!/0`
+  поверх `Core.Mq.Client.ensure_available!/1` различает «клиента нет в сборке» и «библиотека
+  собрана без него» — звать на старте дерева кеша или из `start/2`.
 
 - **`__core_payload_role__/0` — порождаемая интроспекция роли нагрузки.**
   `use Core.Es.Event.Payload` и `use Core.Es.ValueChanged` объявляют атрибут роли и порождают

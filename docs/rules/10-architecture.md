@@ -27,6 +27,7 @@
 | Реализации репозиториев и портов (доменных, `Outbox.Repo`, `Es.Personal.KeyStore`) | конвенция `<Behaviour>.Pg`; ключ конфигурации — только при подмене |
 | OTP-процессы и деревья (`Outbox.Supervisor`, `Mq.Stream.*`, `PubSub.MqSubscriberReliable`) | `opts` от supervisor'а потребителя |
 | Макросы (`Repo.Pg`, `Repo.Pg.Schema`, `Repo.Pg.StateStored`, `Es.Aggregate.Repo.Pg`, `Es.Outbox`, `Es.Projection`, `Prim.DateTime`, `Prim.Date`) | `use`-опция (`repo:`, `codec:`, `tz:`), без неё — `Core.Config` в рантайме |
+| Кеш read-модели (`store:`, `ttl_ms:`) | `Core.Config.cache!/1` — app-env потребителя под модулем фасада `<ReadRepo>.Cached` |
 | PromEx-плагины | списки процессов / размеров — MFA-провайдер в `opts` плагина |
 
 **Контроль — линтер, а не компилятор** (boundary здесь бесполезен: приложение одно).
@@ -44,8 +45,8 @@ AST `lib/**/*.ex` и проверяет три правила:
 (`Mq.Stream.Credentials.from_env/2`): имя даёт вызывающий, библиотека его не знает.
 
 Доступ к app-env потребителя по имени, известному самой библиотеке, живёт только
-в `Core.Config` (`repo!/1`; ADR-0006, `DEBT.md`) — правило 3 и есть машинная форма
-этого инварианта.
+в `Core.Config` (`repo!/1`; `cache!/1` — модуль фасада кеша read-модели; ADR-0006, `DEBT.md`) —
+правило 3 и есть машинная форма этого инварианта.
 
 ## Компиляция не имеет права требовать конфиг потребителя
 
@@ -94,6 +95,11 @@ config :core, Core.Es.Personal.KeyStore.Pg,
   keks: %{1 => "<base64 32 байт>"},
   current_kek: 1,
   index_secret: "<base64 32 байт>"
+
+# кеш read-модели: app-env потребителя под модулем фасада, читает Core.Config.cache!/1
+config :project, <ReadRepo>.Cached,
+  store: <ReadRepo>.Pg,  # модуль read-репозитория
+  ttl_ms: 300_000        # обязателен: положительное целое, без дефолта
 ```
 
 Реализации репозиториев и порта хранилища ключей в контракт не входят: `Core.Config.repo!/1`,
@@ -103,6 +109,12 @@ config :core, Core.Es.Personal.KeyStore.Pg,
 в рантайме, а конфигурацию встроенной реализации она читает при обращении: сборка KEK не требует.
 Форму KEK и секрета индекса проверяет `Core.Es.Personal.KeyStore.Pg.ensure_configured!/0`
 (`23-personal-data.md`, «KEK и секрет индекса»).
+
+Конфигурацию кеша read-модели (`store:`, `ttl_ms:`) читает `Core.Config.cache!/1` из app-env
+потребителя под модулем фасада `<ReadRepo>.Cached`; `ttl_ms` обязателен и без дефолта, форма
+проверяется при каждом чтении. Это второй после `repo!/1` доступ к app-env по имени, известному
+библиотеке; он остаётся внутри `Core.Config` (правило 3) и читается в рантайме, поэтому подмена
+store и TTL не требует пересборки.
 
 Полное описание, включая обязанности потребителя, — в `README.md`.
 `Core.Config.validate!/0` проверяет контракт на старте приложения.
@@ -136,6 +148,13 @@ config :core, Core.Es.Personal.KeyStore.Pg,
 - инвариант «библиотека собирается без клиентов» держится на сборке без них: собственные
   тесты библиотеки его не ловят, в них оба клиента есть всегда. Тот же приём —
   у `ecto_sql` (`if Code.ensure_loaded?(Postgrex) do` вокруг `Ecto.Adapters.Postgres.Connection`).
+
+Кеш read-модели — тот же optional-клиент: `{:cachex, "~> 4.1", optional: true}`. Макрос
+`use Core.Cache.ReadRepo` на Cachex при компиляции не ссылается, модуль, который зовёт Cachex
+(`Core.Cache.ReadRepo.Cache`), собран под `if Code.ensure_loaded?(Cachex)`, а доступность
+проверяет `Core.Cache.ensure_available!/0` поверх `Core.Mq.Client.ensure_available!/1`
+(`dep: :cachex`, `requirement: "~> 4.1"`). Без клиента фасад компилируется и читает store мимо
+кеша с исходом `:cache_error`.
 
 Проверяется: `make compile-no-optional` (`mix compile --no-optional-deps
 --warnings-as-errors`, часть `make`).

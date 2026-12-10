@@ -134,6 +134,40 @@ defmodule Core.Config do
   end
 
   @doc """
+  Конфигурация кеша read-модели: app-env потребителя под модулем фасада `<ReadRepo>.Cached`.
+
+      config :project, <ReadRepo>.Cached,
+        store: <ReadRepo>.Pg,
+        ttl_ms: 300_000
+
+  `store:` — модуль read-репозитория, `ttl_ms:` — положительное целое без дефолта. Читается
+  в рантайме, на каждом обращении фасада: подмена реализации и TTL не требуют пересборки.
+  Нарушение формы — `ArgumentError`.
+  """
+  @spec cache!(module()) :: keyword()
+
+  def cache!(facade) when is_atom(facade) do
+    app = otp_app()
+    config = cache_config!(app, facade)
+    store = Keyword.get(config, :store)
+    ttl_ms = Keyword.get(config, :ttl_ms)
+
+    unless is_atom(store) and not is_nil(store) do
+      raise ArgumentError,
+            "Core.Config: `config #{inspect(app)}, #{inspect(facade)}, store:` — " <>
+              "ожидается модуль, получено #{inspect(store)}"
+    end
+
+    unless is_integer(ttl_ms) and ttl_ms > 0 do
+      raise ArgumentError,
+            "Core.Config: `config #{inspect(app)}, #{inspect(facade)}, ttl_ms:` — " <>
+              "ожидается положительное целое, получено #{inspect(ttl_ms)}"
+    end
+
+    [store: store, ttl_ms: ttl_ms]
+  end
+
+  @doc """
   Реализация репозитория outbox: по той же конвенции, что и `repo!/1`, — `Core.Outbox.Repo.Pg`.
 
   Резолвится в рантайме, а не на компиляции: ключ читают и PromEx-плагин, и mix-задача,
@@ -231,6 +265,29 @@ defmodule Core.Config do
   # реализация компилируется позже call site, и атома её имени ещё может не быть.
   # credo:disable-for-next-line Credo.Check.Warning.UnsafeToAtom
   defp default_repo(behaviour), do: Module.concat(behaviour, Pg)
+
+  defp cache_config!(app, facade) do
+    case Application.fetch_env(app, facade) do
+      {:ok, config} when is_list(config) ->
+        if Keyword.keyword?(config) do
+          config
+        else
+          raise ArgumentError,
+                "Core.Config: `config #{inspect(app)}, #{inspect(facade)}` — " <>
+                  "ожидается keyword, получено #{inspect(config)}"
+        end
+
+      {:ok, other} ->
+        raise ArgumentError,
+              "Core.Config: `config #{inspect(app)}, #{inspect(facade)}` — " <>
+                "ожидается keyword, получено #{inspect(other)}"
+
+      :error ->
+        raise ArgumentError,
+              "Core.Config: не задан `config #{inspect(app)}, #{inspect(facade)}, " <>
+                "store: ..., ttl_ms: ...`"
+    end
+  end
 
   defp fetch!(key) do
     case Application.fetch_env(@app, key) do
