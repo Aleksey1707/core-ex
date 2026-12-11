@@ -5,29 +5,33 @@ defmodule Project.Domain.Inventory.Item.Errors do
 
   require Error
 
+  @ns :inventory
+
   @doc "Пространство кодов ошибок контекста."
   @spec ns() :: atom()
 
-  def ns, do: :inventory
+  def ns, do: @ns
 
-  @doc "Позиция не найдена."
-  @spec domain(module(), :not_found, term()) :: Error.t()
+  @doc "Доменная ошибка каталога; `message` заменяет текст по умолчанию."
+  @spec domain(module(), atom(), term()) :: Error.t()
+  @spec domain(module(), atom(), term(), String.t() | nil) :: Error.t()
 
-  def domain(module, :not_found = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Позиция не найдена", detail: detail)
+  def domain(module, code, detail, message \\ nil)
 
-  @spec domain(module(), :version_mismatch, term()) :: Error.t()
+  def domain(module, :not_found = code, detail, message),
+    do: domain_error(module, code, detail, message || "Позиция не найдена")
 
-  def domain(module, :version_mismatch = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Версия позиции не совпадает", detail: detail)
+  def domain(module, :version_mismatch = code, detail, message),
+    do: domain_error(module, code, detail, message || "Версия позиции не совпадает")
 
-  @spec domain(module(), :incomplete_result, term()) :: Error.t()
+  def domain(module, :incomplete_result = code, detail, message),
+    do: domain_error(module, code, detail, message || "Не удалось прочитать все позиции")
 
-  def domain(module, :incomplete_result = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Не удалось прочитать все позиции", detail: detail)
+  def domain(module, :no_ids = code, detail, message),
+    do: domain_error(module, code, detail, message || "Список идентификаторов пуст")
 
-  @spec domain(module(), :no_ids, term()) :: Error.t()
+  # ---
 
-  def domain(module, :no_ids = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Список идентификаторов пуст", detail: detail)
+  defp domain_error(module, code, detail, message),
+    do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
 end

@@ -5,19 +5,27 @@ defmodule Project.Authz.Errors do
 
   require Error
 
+  @ns :authz
+
   @doc "Пространство кодов ошибок порта."
   @spec ns() :: atom()
 
-  def ns, do: :authz
+  def ns, do: @ns
 
-  @doc "Нет права на операцию пространства."
-  @spec domain(module(), :access_denied, term()) :: Error.t()
+  @doc "Доменная ошибка каталога; `message` заменяет текст по умолчанию."
+  @spec domain(module(), atom(), term()) :: Error.t()
+  @spec domain(module(), atom(), term(), String.t() | nil) :: Error.t()
 
-  def domain(module, :access_denied = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Доступ запрещён", detail: detail)
+  def domain(module, code, detail, message \\ nil)
 
-  @spec domain(module(), :unauthorized, term()) :: Error.t()
+  def domain(module, :access_denied = code, detail, message),
+    do: domain_error(module, code, detail, message || "Доступ запрещён")
 
-  def domain(module, :unauthorized = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Учётная запись не авторизована", detail: detail)
+  def domain(module, :unauthorized = code, detail, message),
+    do: domain_error(module, code, detail, message || "Учётная запись не авторизована")
+
+  # ---
+
+  defp domain_error(module, code, detail, message),
+    do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
 end

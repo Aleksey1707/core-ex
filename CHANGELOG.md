@@ -900,7 +900,7 @@
   клоза принимает `message` и использует `message || "текст"`; один `@doc` и `@spec` на арность,
   `@ns` — атрибут, `Error.domain` и `Error.app` зовёт только приватный helper (`domain_error/4`,
   `app_error/4`, `app_error/3`), прикладные ошибки — `app/3` с модулем-источником и `app/2` без;
-  `@type code` и catch-all MUST NOT. Reference `Orders.Errors` переведён на эту форму; сборка
+  `@type code` и catch-all MUST NOT. Каталоги reference переведены на эту форму; сборка
   продолжает звать `domain/3`, а пропущенный код остаётся `FunctionClauseError`. Правка
   потребителя: клозы `domain/3` дополнить аргументом `message` и текстом по умолчанию, добавить
   default head `domain/4` и оставить один `@doc` / `@spec` на арность; коды, `ns` и поведение не
