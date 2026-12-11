@@ -17,10 +17,10 @@ defmodule Project.Domain.Orders.Index.Projection do
 
   @impl true
   def project(%Event.Placed{payload: %Event.Placed.Payload{item: item}} = event),
-    do: upsert(event, item)
+    do: upsert(event, item, [:version, :item, :status])
 
   def project(%Event.ItemChanged{payload: %Event.ItemChanged.Payload{item: item}} = event),
-    do: upsert(event, item)
+    do: upsert(event, item, [:version, :item])
 
   @impl true
   def clear do
@@ -30,7 +30,7 @@ defmodule Project.Domain.Orders.Index.Projection do
 
   # ---
 
-  defp upsert(event, item) do
+  defp upsert(event, item, replace) do
     codec = Config.codec()
 
     row = %{
@@ -42,7 +42,7 @@ defmodule Project.Domain.Orders.Index.Projection do
 
     {1, nil} =
       Config.dao().insert_all(Schema, [row],
-        on_conflict: {:replace, [:version, :item, :status]},
+        on_conflict: {:replace, replace},
         conflict_target: [:id]
       )
 

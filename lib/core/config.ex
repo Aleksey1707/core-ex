@@ -152,17 +152,11 @@ defmodule Core.Config do
     store = Keyword.get(config, :store)
     ttl_ms = Keyword.get(config, :ttl_ms)
 
-    unless is_atom(store) and not is_nil(store) do
-      raise ArgumentError,
-            "Core.Config: `config #{inspect(app)}, #{inspect(facade)}, store:` — " <>
-              "ожидается модуль, получено #{inspect(store)}"
-    end
+    unless is_atom(store) and store != nil,
+      do: cache_error!(app, facade, ", store:", "ожидается модуль, получено #{inspect(store)}")
 
-    unless is_integer(ttl_ms) and ttl_ms > 0 do
-      raise ArgumentError,
-            "Core.Config: `config #{inspect(app)}, #{inspect(facade)}, ttl_ms:` — " <>
-              "ожидается положительное целое, получено #{inspect(ttl_ms)}"
-    end
+    unless is_integer(ttl_ms) and ttl_ms > 0,
+      do: cache_error!(app, facade, ", ttl_ms:", "ожидается положительное целое, получено #{inspect(ttl_ms)}")
 
     [store: store, ttl_ms: ttl_ms]
   end
@@ -268,25 +262,21 @@ defmodule Core.Config do
 
   defp cache_config!(app, facade) do
     case Application.fetch_env(app, facade) do
-      {:ok, config} when is_list(config) ->
-        if Keyword.keyword?(config) do
-          config
-        else
-          raise ArgumentError,
-                "Core.Config: `config #{inspect(app)}, #{inspect(facade)}` — " <>
-                  "ожидается keyword, получено #{inspect(config)}"
-        end
-
-      {:ok, other} ->
-        raise ArgumentError,
-              "Core.Config: `config #{inspect(app)}, #{inspect(facade)}` — " <>
-                "ожидается keyword, получено #{inspect(other)}"
+      {:ok, config} ->
+        if is_list(config) and Keyword.keyword?(config),
+          do: config,
+          else: cache_error!(app, facade, "", "ожидается keyword, получено #{inspect(config)}")
 
       :error ->
         raise ArgumentError,
               "Core.Config: не задан `config #{inspect(app)}, #{inspect(facade)}, " <>
                 "store: ..., ttl_ms: ...`"
     end
+  end
+
+  defp cache_error!(app, facade, suffix, detail) do
+    raise ArgumentError,
+          "Core.Config: `config #{inspect(app)}, #{inspect(facade)}#{suffix}` — #{detail}"
   end
 
   defp fetch!(key) do

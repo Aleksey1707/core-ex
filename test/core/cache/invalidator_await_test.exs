@@ -67,6 +67,18 @@ defmodule Core.Cache.InvalidatorAwaitTest do
       end
     end
 
+    test "id: :aggregate с policy: :all — CompileError, а не инвалидация без ожидания" do
+      assert_raise CompileError, ~r/Cache\.Invalidator: topics: id: только у топика с policy: :id/, fn ->
+        compile("""
+          use Core.Cache.Invalidator,
+            cache: #{inspect(Cached)},
+            topics: [
+              {#{inspect(Account.Outbox)}, policy: :all, id: :aggregate, await: #{inspect(@projection)}}
+            ]
+        """)
+      end
+    end
+
     test "await: при id: :string у топика-модуля — CompileError" do
       assert_raise CompileError, ~r/Cache\.Invalidator: topics: await: только у топика с policy: :id/, fn ->
         compile("""

@@ -372,6 +372,7 @@ Fallback-контроллер состав сам не собирает: он о
 | `Core.Security.Secret` | `:secret` | `:app` | `:encrypt_failed`, `:decrypt_failed` |
 | `Core.Repo.Pg` | `:repo` | `:app` | `:write_failed` |
 | `Core.Cache.ReadRepo` | `:cache` | `:app` | `:invalidate_failed`, `:invalidate_all_failed`, `:cache_operation_failed` |
+| `Core.Cache.Invalidator` | `:cache` | `:app` | `:await_failed` |
 | `Core.Codec.Plugin.Fields` (модуль ошибки — тип плагина по полям или модуль нагрузки события) | `:codec` | `:domain` | `:invalid_value`, `:sealed_personal_value` |
 | `Core.Codec.Plugin.Variants` (модуль ошибки — семейство или тип варианта) | `:codec` | `:domain` | `:invalid_value`, `:unknown_tag` |
 | `Core.Es.Event.Payload` (модуль ошибки — модуль нагрузки события) | `:codec` | `:domain` | `:invalid_value`, `:sealed_personal_value` |

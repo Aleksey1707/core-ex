@@ -219,12 +219,15 @@ defmodule Core.Cache.ReadRepo do
     args = Macro.generate_arguments(3, behaviour)
     opts = Macro.var(:opts, behaviour)
 
-    quote do
+    quote generated: true do
       @doc "Прочитать сущность; при ошибке — raise, как `get!/4` store."
-      @spec get!(term(), Core.Version.expected(), Core.Context.t(), keyword()) :: term()
+      @spec get!(term(), Core.Version.expected(), Core.Context.t(), keyword()) :: struct()
 
       def get!(unquote_splicing(args), unquote(opts) \\ []) when is_list(unquote(opts)) do
-        Core.Result.unwrap!(get(unquote_splicing(args), unquote(opts)))
+        case get(unquote_splicing(args), unquote(opts)) do
+          {:ok, value} -> value
+          {:error, %Core.Error{} = error} -> raise Core.Exc, error
+        end
       end
     end
   end

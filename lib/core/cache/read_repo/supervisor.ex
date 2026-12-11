@@ -79,19 +79,7 @@ defmodule Core.Cache.ReadRepo.Supervisor do
   `instance:` по умолчанию — `node()`; без распределённого Erlang она обязательна. Символы вне
   `^[a-zA-Z0-9._-]+$` в `instance:` заменяются на `_`.
 
-  ## Тумблеры
-
-  `enabled:` — корень: `false` — дерево не стартует (`:ignore`, `info`). `invalidator.enabled:` —
-  подчинённый тумблер: кеш остаётся и работает на одном TTL, подписчиков и читателей нет.
-
-  ## Опции
-
-  Неизвестная опция, отсутствие обязательной и значение не той формы — `ArgumentError` при любом
-  `enabled:`. При `enabled: true` дополнительно проверяются клиент Cachex, конфигурация фасада
-  (`Core.Config.cache!/1`), реализация behaviour фасада store и топики инвалидатора; при
-  включённом инвалидаторе — клиент RabbitMQ Stream и идентичность экземпляра.
-
-  #{Core.Options.docs(@tree_opts_schema)}
+  Тумблеры и опции — `start_link/1`.
   """
 
   use Supervisor
@@ -147,6 +135,16 @@ defmodule Core.Cache.ReadRepo.Supervisor do
   @opts_schema @tree_opts_schema
   @doc """
   Запустить дерево кеша; `:ignore` — корень отключён.
+
+  ## Тумблеры
+
+  `enabled:` — корень: `false` — дерево не стартует (`:ignore`, `info`). `invalidator.enabled:` —
+  подчинённый тумблер: кеш остаётся и работает на одном TTL, подписчиков и читателей нет.
+
+  Неизвестная опция, отсутствие обязательной и значение не той формы — `ArgumentError` при любом
+  `enabled:`. При `enabled: true` дополнительно проверяются клиент Cachex, конфигурация фасада
+  (`Core.Config.cache!/1`), реализация behaviour фасада store и топики инвалидатора; при
+  включённом инвалидаторе — клиент RabbitMQ Stream и идентичность экземпляра.
 
   ## Опции
 

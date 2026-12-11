@@ -14,8 +14,8 @@ defmodule Project.Domain.Orders.Index.CacheTest do
   alias Core.Outbox.Test, as: OutboxTest
   alias Core.Version
   alias Project.Domain.Orders.Order
-  alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
   alias Project.Domain.Orders.Index
+  alias Project.Infra.DAO
 
   require Core.Config
 
@@ -52,25 +52,41 @@ defmodule Project.Domain.Orders.Index.CacheTest do
     assert @read_repo == @cache
 
     assert {:ok, {:projected, ^id, %Version{value: 1}}} =
-             OrderUsecases.place(id, order_item("Виджет"), context, wait: 5_000)
+             Order.Client.Usecases.place(id, order_item("Виджет"), context, wait: 5_000)
 
     assert :ok = Index.Projection.await(Order, id, 5_000)
 
-    assert {:ok, %Index.View{item: "Виджет", version: 1}} = @cache.get(id, :current, context)
+    assert {:ok, %Index.View{item: "Виджет", version: 1, status: "placed"}} =
+             @cache.get(id, :current, context)
+
     assert_receive {:cache_request, :miss}
 
-    assert {:ok, %Index.View{item: "Виджет"}} = @cache.get(id, :current, context)
+    assert {:ok, %Index.View{item: "Виджет", status: "placed"}} = @cache.get(id, :current, context)
     assert_receive {:cache_request, :hit}
 
-    assert {:ok, {:projected, ^id, %Version{value: 2}}} =
-             OrderUsecases.change_item(id, order_item("Гаджет"), context, wait: 5_000)
+    # ItemChanged меняет позицию и версию, но не сбрасывает статус, записанный read-моделью.
+    id_binary = Ecto.UUID.dump!(Core.Prim.unwrap(id))
 
-    assert {:ok, %Index.View{item: "Виджет", version: 1}} = @cache.get(id, :current, context)
+    %{num_rows: 1} =
+      DAO.query!("UPDATE order_index SET status = 'confirmed' WHERE id = $1", [id_binary])
+
+    :ok = @cache.invalidate_all()
+
+    assert {:ok, %Index.View{item: "Виджет", status: "confirmed"}} = @cache.get(id, :current, context)
+    assert_receive {:cache_request, :miss}
+
+    assert {:ok, {:projected, ^id, %Version{value: 2}}} =
+             Order.Client.Usecases.change_item(id, order_item("Гаджет"), context, wait: 5_000)
+
+    assert {:ok, %Index.View{item: "Виджет", version: 1, status: "confirmed"}} =
+             @cache.get(id, :current, context)
 
     :ok = OutboxTest.drain(invalidator_subscribers(), context_factory: &Project.ContextFactory.system/0)
 
     assert OutboxTest.dead_letters(self()) == []
-    assert {:ok, %Index.View{item: "Гаджет", version: 2}} = @cache.get(id, :current, context)
+
+    assert {:ok, %Index.View{item: "Гаджет", version: 2, status: "confirmed"}} =
+             @cache.get(id, :current, context)
   end
 
   defp invalidator_subscribers do

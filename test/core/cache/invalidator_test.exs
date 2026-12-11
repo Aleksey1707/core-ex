@@ -6,7 +6,7 @@ defmodule Core.Cache.InvalidatorTest do
   import ExUnit.CaptureLog
 
   alias Core.Cache.Telemetry
-  alias Core.CacheInvalidatorFixture, as: Fixture
+  alias Core.CacheInvalidatorFixture
   alias Core.CacheReadRepoFixture.Cached
   alias Core.CacheReadRepoFixture.Store
   alias Core.CacheReadRepoFixture.View
@@ -29,7 +29,7 @@ defmodule Core.Cache.InvalidatorTest do
 
     on_exit(fn ->
       Store.delete_handler()
-      Fixture.FailingCache.delete_handler()
+      CacheInvalidatorFixture.FailingCache.delete_handler()
       restore_env(Cached, previous)
     end)
 
@@ -49,7 +49,7 @@ defmodule Core.Cache.InvalidatorTest do
       write!(Account.Repo.Pg, id, [rename("Новое")])
       attach()
 
-      assert :ok = Test.drain(subscribers(Fixture.ByID))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.ByID))
 
       assert %View{name: "view-2"} = read(id)
       assert :atomics.get(counter, 1) == 2
@@ -65,7 +65,7 @@ defmodule Core.Cache.InvalidatorTest do
       id = Account.ID.new()
       append_raw!("accounts", "account.unknown", Account.ID.value(id), %{"payload" => true})
 
-      log = capture_log(fn -> :ok = Test.drain(subscribers(Fixture.ByID)) end)
+      log = capture_log(fn -> :ok = Test.drain(subscribers(CacheInvalidatorFixture.ByID)) end)
 
       assert log == ""
       refute_receive {:telemetry, _event, _measurements, _metadata}
@@ -78,13 +78,13 @@ defmodule Core.Cache.InvalidatorTest do
       assert %View{name: "view-1"} = read(id)
 
       append_raw!("accounts", "account.opened.v1", Account.ID.value(id), %{})
-      :ok = Test.drain(subscribers(Fixture.Subset))
+      :ok = Test.drain(subscribers(CacheInvalidatorFixture.Subset))
 
       assert %View{name: "view-1"} = read(id)
       assert :atomics.get(counter, 1) == 1
 
       append_raw!("accounts", "account.renamed", Account.ID.value(id), %{})
-      :ok = Test.drain(subscribers(Fixture.Subset))
+      :ok = Test.drain(subscribers(CacheInvalidatorFixture.Subset))
 
       assert %View{name: "view-2"} = read(id)
       assert :atomics.get(counter, 1) == 2
@@ -98,7 +98,7 @@ defmodule Core.Cache.InvalidatorTest do
       # Нагрузка старого конверта не разбирается: читаются только заголовки.
       append_raw!("accounts", "account.opened.v1", Account.ID.value(id), %{})
 
-      assert :ok = Test.drain(subscribers(Fixture.ByID))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.ByID))
       assert %View{name: "view-2"} = read(id)
       assert :atomics.get(counter, 1) == 2
     end
@@ -111,7 +111,7 @@ defmodule Core.Cache.InvalidatorTest do
 
       append_raw!("accounts", "account.renamed", Account.ID.value(first), %{})
 
-      assert :ok = Test.drain(subscribers(Fixture.All))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.All))
       assert %View{name: "view-3"} = read(first)
       assert %View{name: "view-4"} = read(second)
       assert :atomics.get(counter, 1) == 4
@@ -127,7 +127,7 @@ defmodule Core.Cache.InvalidatorTest do
 
       append_raw!("accounts", "account.renamed", "not-an-id", %{})
 
-      log = capture_log(fn -> :ok = Test.drain(subscribers(Fixture.ByID)) end)
+      log = capture_log(fn -> :ok = Test.drain(subscribers(CacheInvalidatorFixture.ByID)) end)
 
       assert log =~ "broken_id"
       assert %View{name: "view-2"} = read(id)
@@ -146,7 +146,7 @@ defmodule Core.Cache.InvalidatorTest do
 
       append_raw!("accounts", "account.renamed", "not-an-id", %{})
 
-      log = capture_log(fn -> :ok = Test.drain(subscribers(Fixture.Skipping)) end)
+      log = capture_log(fn -> :ok = Test.drain(subscribers(CacheInvalidatorFixture.Skipping)) end)
 
       assert log =~ "broken_id"
       assert %View{name: "view-1"} = read(id)
@@ -169,13 +169,13 @@ defmodule Core.Cache.InvalidatorTest do
       assert %View{name: "view-2"} = read(other)
 
       write!(Account.Repo.Pg, account_id, [rename("Новое")])
-      assert :ok = Test.drain(subscribers(Fixture.TwoTopics))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.TwoTopics))
 
       assert %View{name: "view-3"} = read(account_id)
       assert %View{name: "view-2"} = read(other)
 
       append_raw!("itineraries", "itinerary.planned", "route-1", %{})
-      assert :ok = Test.drain(subscribers(Fixture.TwoTopics))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.TwoTopics))
 
       assert %View{name: "view-4"} = read(other)
       assert %View{name: "view-5"} = read(account_id)
@@ -189,7 +189,7 @@ defmodule Core.Cache.InvalidatorTest do
       assert %View{name: "view-1"} = read("acc-1")
 
       append_raw!("accounts", "account.renamed", "acc-1", %{})
-      assert :ok = Test.drain(subscribers(Fixture.StringTopic))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.StringTopic))
 
       assert %View{name: "view-2"} = read("acc-1")
       assert :atomics.get(counter, 1) == 2
@@ -200,7 +200,7 @@ defmodule Core.Cache.InvalidatorTest do
       assert %View{name: "view-1"} = read({:custom, "acc-1"})
 
       append_raw!("accounts", "account.renamed", "acc-1", %{})
-      assert :ok = Test.drain(subscribers(Fixture.StringByFunction))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.StringByFunction))
 
       assert %View{name: "view-2"} = read({:custom, "acc-1"})
       assert :atomics.get(counter, 1) == 2
@@ -213,7 +213,7 @@ defmodule Core.Cache.InvalidatorTest do
       write!(Account.Repo.Pg, id, [open()])
       test = self()
 
-      Fixture.FailingCache.put_handler(fn call ->
+      CacheInvalidatorFixture.FailingCache.put_handler(fn call ->
         send(test, {:cache_call, call})
 
         case call do
@@ -224,7 +224,7 @@ defmodule Core.Cache.InvalidatorTest do
 
       attach()
 
-      assert :ok = Test.drain(subscribers(Fixture.Failing))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.Failing))
 
       assert_received {:cache_call, {:invalidate, ^id}}
       assert_received {:cache_call, :invalidate_all}
@@ -232,11 +232,11 @@ defmodule Core.Cache.InvalidatorTest do
 
       assert_receive {:telemetry, _event, %{count: 1}, %{cache: cache, result: :cleared}}
 
-      assert cache == Fixture.FailingCache.cache_name()
+      assert cache == CacheInvalidatorFixture.FailingCache.cache_name()
     end
 
     test "отказали и invalidate/1, и invalidate_all/0 — {:error, %Error{}}" do
-      Fixture.FailingCache.put_handler(fn
+      CacheInvalidatorFixture.FailingCache.put_handler(fn
         {:invalidate, _id} -> {:error, failure()}
         :invalidate_all -> {:error, failure()}
       end)
@@ -244,7 +244,7 @@ defmodule Core.Cache.InvalidatorTest do
       append_raw!("accounts", "account.renamed", Account.ID.value(Account.ID.new()), %{})
 
       subscriber =
-        Fixture.Failing
+        CacheInvalidatorFixture.Failing
         |> subscribers()
         |> hd()
         |> Keyword.put(:max_attempts, 1)
@@ -259,25 +259,25 @@ defmodule Core.Cache.InvalidatorTest do
       id = Account.ID.new()
       write!(Account.Repo.Pg, id, [open()])
 
-      assert :ok = Test.drain(subscribers(Fixture.ByID))
+      assert :ok = Test.drain(subscribers(CacheInvalidatorFixture.ByID))
       assert Test.dead_letters(self()) == []
     end
   end
 
   describe "сгенерированные функции" do
     test "cache/0, topics/0 и from_message/1; тело не читается" do
-      assert Fixture.ByID.cache() == Cached
-      assert Fixture.ByID.topics() == [{"accounts", [policy: :id]}]
+      assert CacheInvalidatorFixture.ByID.cache() == Cached
+      assert CacheInvalidatorFixture.ByID.topics() == [{"accounts", [policy: :id]}]
 
       message = message("accounts", "account.renamed", "acc-1", "not-a-json")
-      assert {:ok, ^message} = Fixture.ByID.from_message(message)
+      assert {:ok, ^message} = CacheInvalidatorFixture.ByID.from_message(message)
     end
 
     test "все сгенерированные функции переопределяемы" do
-      assert Fixture.Overridden.topics() == [{"override", [policy: :all]}]
+      assert CacheInvalidatorFixture.Overridden.topics() == [{"override", [policy: :all]}]
 
       message = message("accounts", "account.renamed", "acc-1")
-      assert {:skip, :overridden} = Fixture.Overridden.on_message(message, nil, Context.new())
+      assert {:skip, :overridden} = CacheInvalidatorFixture.Overridden.on_message(message, nil, Context.new())
     end
   end
 

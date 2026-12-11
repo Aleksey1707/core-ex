@@ -297,20 +297,21 @@ MUST собирать одна функция приложения из `config/
   `config :project, Core.Cache.ReadRepo.Supervisor`: её же принимают `watch_list/1` и
   `stream_readers/1` дерева. Список и тумблеры второй сборкой в PromEx или `caches/0` MUST NOT.
 - `watch_list/1` и `stream_readers/1` дерева фильтруют элементы обоими тумблерами: у выключенного
-  корня — пусто, у выключенного инвалидатора — только Cachex. Имена кешей для провайдера размеров
+  корня — пусто; у выключенного инвалидатора `watch_list/1` оставляет Cachex, а `stream_readers/1`
+  пуст. Имена кешей для провайдера размеров
   отдаёт `caches/0` контекста из `cache/0` фасада; у выключенного корня — пусто.
 
 ```elixir
 # lib/project/domain/<bc>/supervision.ex — объявления контекста для корня
-alias Core.Cache.ReadRepo.Supervisor, as: CacheSupervisor
+alias Core.Cache.ReadRepo
 
-def children, do: [{CacheSupervisor, cache_opts()}]
-def watch_list, do: CacheSupervisor.watch_list(cache_opts())
-def stream_readers, do: CacheSupervisor.stream_readers(cache_opts())
+def children, do: [{ReadRepo.Supervisor, cache_opts()}]
+def watch_list, do: ReadRepo.Supervisor.watch_list(cache_opts())
+def stream_readers, do: ReadRepo.Supervisor.stream_readers(cache_opts())
 def caches, do: if(cache_opts()[:enabled], do: [<ReadModel>.ReadRepo.Cached.cache()], else: [])
 
 # config/runtime.exs: cache_opts/0 читает один ключ — он же уходит в дерево и в наблюдение
-def cache_opts, do: Application.fetch_env!(:project, CacheSupervisor)
+def cache_opts, do: Application.fetch_env!(:project, ReadRepo.Supervisor)
 ```
 
 ### Подчинённый тумблер
@@ -397,19 +398,19 @@ lib/project_ingest/<source>/supervisor.ex
 ```elixir
 # lib/project/domain/orders/supervision.ex — объявления контекста для корня
 defmodule Project.Domain.Orders.Supervision do
-  alias Core.Cache.ReadRepo.Supervisor, as: CacheSupervisor
+  alias Core.Cache.ReadRepo
   alias Project.Domain.Orders.Order
 
   def projections, do: [Order.Projection, <ReadModel>.Projection]
   def processes, do: [Order.Process]
-  def children, do: [<Component>.Supervisor, {CacheSupervisor, cache_opts()}]
+  def children, do: [<Component>.Supervisor, {ReadRepo.Supervisor, cache_opts()}]
 
   def watch_list,
-    do: <Component>.Supervisor.watch_list() ++ CacheSupervisor.watch_list(cache_opts())
+    do: <Component>.Supervisor.watch_list() ++ ReadRepo.Supervisor.watch_list(cache_opts())
 
   # если в контексте есть дерево подписчиков — его читатели для Core.Mq.PromEx
   def stream_readers,
-    do: <Component>.Supervisor.stream_readers() ++ CacheSupervisor.stream_readers(cache_opts())
+    do: <Component>.Supervisor.stream_readers() ++ ReadRepo.Supervisor.stream_readers(cache_opts())
 
   def kafka_readers, do: <Component>.Supervisor.kafka_readers()
   def dlq_readers, do: <Component>.Supervisor.dlq_readers()
@@ -417,7 +418,7 @@ defmodule Project.Domain.Orders.Supervision do
   # провайдер sizes: Core.Cache.PromEx; у выключенного дерева — пусто
   def caches, do: if(cache_opts()[:enabled], do: [<ReadModel>.ReadRepo.Cached.cache()], else: [])
 
-  defp cache_opts, do: Application.fetch_env!(:project, CacheSupervisor)
+  defp cache_opts, do: Application.fetch_env!(:project, ReadRepo.Supervisor)
 end
 
 # lib/project_app.ex — корень: контексты в порядке зависимостей

@@ -30,7 +30,7 @@
      «Кеш»); доставку инвалидатору — `Core.Outbox.Test.drain/2` тем же обработчиком. Гонку чтения
      с инвалидацией и passthrough исключений store тестами потребителя не дублировать.
   Исходы обращений и счётчик `requests_total` не меняются; добавляются событие
-  `[:cache, :invalidation]`, счётчик `invalidations_total` и алерт `CacheInvalidationsBrokenId`
+  `[:cache, :invalidation]`, счётчик `invalidations_total` и алерт `CacheBrokenInvalidationId`
   (`docs/rules/app/21-observability.md`). Решение и цена — ADR-0109.
 
 - **Тегированная форма union — ключ содержимого `content` вместо `fields`.** `dump` пишет
@@ -412,7 +412,8 @@
   TTL. `start_link/1` проверяет опции при любом `enabled:` (`ArgumentError`), а при включённом
   корне — клиент Cachex, `Core.Config.cache!/1`, behaviour store и совпадение `cache()`
   инвалидатора с фасадом; `watch_list/1` и `stream_readers/1` отдают процессы дерева с учётом
-  обоих тумблеров. Было: рукописный `<ReadRepo>.Supervisor` → стало:
+  обоих тумблеров: с выключенным инвалидатором `watch_list/1` оставляет Cachex, а
+  `stream_readers/1` пуст. Было: рукописный `<ReadRepo>.Supervisor` → стало:
   `{Core.Cache.ReadRepo.Supervisor, enabled: true, cache: <Cached>, name: <Cache>,
   invalidator: [module: <Invalidator>, enabled: true, subscriber_name: "…", instance: …,
   reader: [connection: …], subscriber: […]]}`.
@@ -450,8 +451,9 @@
   чекпоинт проекции догнал последнее событие потока, — иначе промах сразу после инвалидации
   прочитал бы старую строку и закешировал её на весь TTL. Ожидание ограничено
   `await_timeout_ms:` (по умолчанию 5 000 мс); его отказ (`:projection_timeout`,
-  `:projection_rebuilding`) — `{:error, %Error{}}` с ошибкой ожидания в cause, без инвалидации и
-  события `[:cache, :invalidation]`, подписчик повторяет сообщение.
+  `:projection_rebuilding`) — `{:error, %Error{kind: :app, ns: :cache, code: :await_failed}}` с
+  ошибкой ожидания в cause, без инвалидации и события `[:cache, :invalidation]`, подписчик
+  повторяет сообщение.
   Незапущенный кеш — `:ok`. Исход инвалидации — новое событие `[:cache, :invalidation]`
   (`:invalidated` | `:cleared` | `:broken_id`) и счётчик `Core.Cache.PromEx`
   `invalidations_total` с метками `cache` и `result`; прямой вызов `invalidate/1` из usecase

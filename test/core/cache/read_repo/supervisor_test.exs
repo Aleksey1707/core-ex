@@ -4,7 +4,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
 
   import ExUnit.CaptureLog
 
-  alias Core.Cache.ReadRepo.Supervisor, as: CacheTree
+  alias Core.Cache.ReadRepo
   alias Core.CacheInvalidatorAwaitFixture.Awaiting
   alias Core.CacheInvalidatorFixture.ByID
   alias Core.CacheInvalidatorFixture.TwoTopics
@@ -84,7 +84,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
 
       log =
         capture_info(fn ->
-          assert :ignore = CacheTree.start_link(opts)
+          assert :ignore = ReadRepo.Supervisor.start_link(opts)
         end)
 
       assert log =~ "дерево кеша: отключено"
@@ -111,8 +111,8 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
     end
 
     test "child_spec: id — name: дерева, по умолчанию модуль фасада" do
-      assert %{id: @tree, type: :supervisor} = CacheTree.child_spec(tree_opts())
-      assert %{id: Cached, type: :supervisor} = CacheTree.child_spec(Keyword.delete(tree_opts(), :name))
+      assert %{id: @tree, type: :supervisor} = ReadRepo.Supervisor.child_spec(tree_opts())
+      assert %{id: Cached, type: :supervisor} = ReadRepo.Supervisor.child_spec(Keyword.delete(tree_opts(), :name))
     end
   end
 
@@ -139,14 +139,14 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
         start_tree!(opts)
         assert cursor(opts, "accounts") == "#{@subscriber_name}.#{sanitize(node())}"
       else
-        assert_raise ArgumentError, ~r/instance/, fn -> CacheTree.start_link(opts) end
+        assert_raise ArgumentError, ~r/instance/, fn -> ReadRepo.Supervisor.start_link(opts) end
       end
     end
 
     test "курсор длиннее Core.Mq.SubscriberName — ArgumentError" do
       opts = tree_opts(invalidator: [instance: String.duplicate("i", 200)])
 
-      assert_raise ArgumentError, ~r/SubscriberName/, fn -> CacheTree.start_link(opts) end
+      assert_raise ArgumentError, ~r/SubscriberName/, fn -> ReadRepo.Supervisor.start_link(opts) end
     end
   end
 
@@ -156,15 +156,15 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
         opts = Keyword.put(tree_opts(), :enabled, enabled)
 
         assert_raise ArgumentError, ~r/required :cache option not found/, fn ->
-          CacheTree.start_link(Keyword.delete(opts, :cache))
+          ReadRepo.Supervisor.start_link(Keyword.delete(opts, :cache))
         end
 
         assert_raise ArgumentError, ~r/unknown options \[:other\]/, fn ->
-          CacheTree.start_link(Keyword.put(opts, :other, true))
+          ReadRepo.Supervisor.start_link(Keyword.put(opts, :other, true))
         end
 
         assert_raise ArgumentError, ~r/invalid value for :cache option: ожидается модуль/, fn ->
-          CacheTree.start_link(Keyword.put(opts, :cache, "cache"))
+          ReadRepo.Supervisor.start_link(Keyword.put(opts, :cache, "cache"))
         end
       end
     end
@@ -173,7 +173,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
       opts = Keyword.put(tree_opts(), :name, "not-an-atom")
 
       assert_raise ArgumentError, ~r/invalid value for :name option/, fn ->
-        CacheTree.start_link(opts)
+        ReadRepo.Supervisor.start_link(opts)
       end
     end
 
@@ -185,7 +185,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
             {tree_opts(invalidator: [subscriber_name: ""]), ~r/subscriber_name/},
             {tree_opts(invalidator: [unknown: 1]), ~r/unknown options \[:unknown\]/}
           ] do
-        assert_raise ArgumentError, expected, fn -> CacheTree.start_link(opts) end
+        assert_raise ArgumentError, expected, fn -> ReadRepo.Supervisor.start_link(opts) end
       end
     end
 
@@ -194,7 +194,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
         opts = tree_opts(invalidator: [reader: [{key, :x}]])
 
         assert_raise ArgumentError, ~r/reader.*без :#{key}/, fn ->
-          CacheTree.start_link(opts)
+          ReadRepo.Supervisor.start_link(opts)
         end
       end
     end
@@ -205,7 +205,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
         opts = tree_opts(invalidator: [subscriber: [{key, :x}]])
 
         assert_raise ArgumentError, ~r/subscriber.*без :#{key}/, fn ->
-          CacheTree.start_link(opts)
+          ReadRepo.Supervisor.start_link(opts)
         end
       end
     end
@@ -213,31 +213,31 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
     test "при enabled: true — ttl_ms фасада задан и положителен" do
       Application.put_env(:core, Cached, store: Store)
 
-      assert_raise ArgumentError, ~r/ttl_ms/, fn -> CacheTree.start_link(tree_opts()) end
+      assert_raise ArgumentError, ~r/ttl_ms/, fn -> ReadRepo.Supervisor.start_link(tree_opts()) end
 
       Application.put_env(:core, Cached, store: Store, ttl_ms: 0)
 
-      assert_raise ArgumentError, ~r/ttl_ms/, fn -> CacheTree.start_link(tree_opts()) end
+      assert_raise ArgumentError, ~r/ttl_ms/, fn -> ReadRepo.Supervisor.start_link(tree_opts()) end
     end
 
     test "при enabled: true — store реализует behaviour фасада" do
       Application.put_env(:core, Cached, store: Core.CacheReadRepoFixture.AltStore, ttl_ms: @ttl_ms)
 
-      assert_raise ArgumentError, ~r/AltStore.*get!/, fn -> CacheTree.start_link(tree_opts()) end
+      assert_raise ArgumentError, ~r/AltStore.*get!/, fn -> ReadRepo.Supervisor.start_link(tree_opts()) end
     end
 
     test "при enabled: true — cache() инвалидатора совпадает с фасадом" do
       opts = tree_opts(invalidator: [module: ForeignCache])
 
       assert_raise ArgumentError, ~r/cache\(\) инвалидатора/, fn ->
-        CacheTree.start_link(opts)
+        ReadRepo.Supervisor.start_link(opts)
       end
     end
 
     test "при enabled: true — топики инвалидатора не пусты" do
       opts = tree_opts(invalidator: [module: EmptyTopics])
 
-      assert_raise ArgumentError, ~r/топик/, fn -> CacheTree.start_link(opts) end
+      assert_raise ArgumentError, ~r/топик/, fn -> ReadRepo.Supervisor.start_link(opts) end
     end
 
     test "при enabled: false — модуль и топики инвалидатора не читаются" do
@@ -245,7 +245,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
         tree_opts(invalidator: [module: __MODULE__.MissingInvalidator, enabled: false, instance: nil])
         |> Keyword.put(:enabled, false)
 
-      assert :ignore = CacheTree.start_link(opts)
+      assert :ignore = ReadRepo.Supervisor.start_link(opts)
     end
   end
 
@@ -254,7 +254,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
       opts = tree_opts()
       start_tree!(opts)
 
-      assert CacheTree.watch_list(opts) == [
+      assert ReadRepo.Supervisor.watch_list(opts) == [
                %{component: "cache:#{inspect(Cached)}", name: Cached.cache()},
                %{
                  component: "mq_reader:#{inspect(Cached)}:accounts",
@@ -270,7 +270,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
     test "инвалидатор выключен: остаётся Cachex" do
       opts = tree_opts(invalidator: [enabled: false])
 
-      assert CacheTree.watch_list(opts) == [
+      assert ReadRepo.Supervisor.watch_list(opts) == [
                %{component: "cache:#{inspect(Cached)}", name: Cached.cache()}
              ]
     end
@@ -278,7 +278,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
     test "корень выключен: пусто при обоих тумблерах инвалидатора" do
       for enabled <- [true, false] do
         opts = tree_opts(invalidator: [enabled: enabled]) |> Keyword.put(:enabled, false)
-        assert CacheTree.watch_list(opts) == []
+        assert ReadRepo.Supervisor.watch_list(opts) == []
       end
     end
   end
@@ -287,15 +287,15 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
     test "читатели всех топиков под меткой mq_reader" do
       opts = tree_opts(invalidator: [module: TwoTopics])
 
-      assert CacheTree.stream_readers(opts) == [
+      assert ReadRepo.Supervisor.stream_readers(opts) == [
                reader_item(opts, "accounts"),
                reader_item(opts, "itineraries")
              ]
     end
 
     test "инвалидатор или корень выключен: пусто" do
-      assert CacheTree.stream_readers(tree_opts(invalidator: [enabled: false])) == []
-      assert CacheTree.stream_readers(tree_opts() |> Keyword.put(:enabled, false)) == []
+      assert ReadRepo.Supervisor.stream_readers(tree_opts(invalidator: [enabled: false])) == []
+      assert ReadRepo.Supervisor.stream_readers(tree_opts() |> Keyword.put(:enabled, false)) == []
     end
   end
 
@@ -320,7 +320,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
   end
 
   defp start_tree!(opts) do
-    {:ok, pid} = start_supervised({CacheTree, opts})
+    {:ok, pid} = start_supervised({ReadRepo.Supervisor, opts})
     pid
   end
 
@@ -333,7 +333,7 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
 
   defp reader_name(opts, topic) do
     opts
-    |> CacheTree.stream_readers()
+    |> ReadRepo.Supervisor.stream_readers()
     |> Enum.find(&String.ends_with?(&1.component, ":#{topic}"))
     |> Map.fetch!(:name)
   end
@@ -363,12 +363,12 @@ defmodule Core.Cache.ReadRepo.SupervisorTest do
   end
 
   defp capture_info(fun) do
-    Logger.put_module_level(CacheTree, :info)
+    Logger.put_module_level(ReadRepo.Supervisor, :info)
 
     try do
       capture_log(fun)
     after
-      Logger.delete_module_level(CacheTree)
+      Logger.delete_module_level(ReadRepo.Supervisor)
     end
   end
 

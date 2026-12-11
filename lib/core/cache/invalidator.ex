@@ -27,13 +27,13 @@ defmodule Core.Cache.Invalidator do
     - `id:` — `:aggregate` (по умолчанию у топика-модуля: Prim ID агрегата из кодека семейства,
       `new/1` от заголовка `aggr_id`), `:string` (значение заголовка как есть) или
       `{Модуль, :функция}` с результатом `{:ok, id} | :error`; у строкового топика при
-      `policy: :id` обязательна;
+      `policy: :id` обязательна; при `policy: :all` — `CompileError`;
     - `events:` — `:all` (по умолчанию у топика-модуля: теги кодека семейства и ключи
       `__es_upcasts__/0`) или `{Кодек, :функция}` с подмножеством wire-тегов; у строкового
       топика обязательна. Список строк тегов запрещён, тег вне кодека — `CompileError`;
     - `await:` — модуль проекции, необязательная. Допустима только у топика-модуля с
-      `id: :aggregate`, и агрегат топика должен быть среди агрегатов `await` проекции, иначе
-      `CompileError`.
+      `policy: :id` и `id: :aggregate`, и агрегат топика должен быть среди агрегатов `await`
+      проекции, иначе `CompileError`.
   - `on_invalid_id:` — политика битого `aggr_id`: `:invalidate_all` (по умолчанию) или `:skip`.
   - `await_timeout_ms:` — предел ожидания проекции, положительное целое, по умолчанию 5 000 мс.
     Значение — компромисс между свежестью и задержкой подписчика: пачка проекции после commit
@@ -175,7 +175,7 @@ defmodule Core.Cache.Invalidator do
       topic: source.topic(),
       policy: policy,
       id: id,
-      await: await!(opts, :module, id, codec),
+      await: await!(opts, :module, policy, id, codec),
       events: events!(opts, :module, allowed) |> Enum.sort()
     }
   end
@@ -220,6 +220,7 @@ defmodule Core.Cache.Invalidator do
   defp id!(opts, kind, policy, codec) do
     case Keyword.fetch(opts, :id) do
       :error -> default_id(policy, kind, codec)
+      {:ok, _id} when policy == :all -> reject_topic(:id, "только у топика с policy: :id")
       {:ok, id} -> id_value!(id, kind, codec)
     end
   end
@@ -256,14 +257,14 @@ defmodule Core.Cache.Invalidator do
     end
   end
 
-  defp await!(opts, :module, id, codec) do
+  defp await!(opts, :module, policy, id, codec) do
     case Keyword.fetch(opts, :await) do
       :error -> nil
-      {:ok, projection} -> await_projection!(projection, id, codec)
+      {:ok, projection} -> await_projection!(projection, policy, id, codec)
     end
   end
 
-  defp await_projection!(projection, id, codec) do
+  defp await_projection!(projection, policy, id, codec) do
     projection =
       Helper.Opts.module!([await: projection], :await, "#{@label}: topics", exports: [__es_projection__: 0])
 
@@ -272,6 +273,9 @@ defmodule Core.Cache.Invalidator do
     awaited = projected_aggregates(projection.__es_projection__().streams)
 
     cond do
+      policy != :id ->
+        reject_topic(:await, "только у топика с policy: :id (политика :all гасит кеш целиком)")
+
       not match?({:aggregate, _}, id) ->
         reject_topic(
           :await,
@@ -398,15 +402,15 @@ defmodule Core.Cache.Invalidator do
 
     case Enum.find(topics, &(tag in &1.events)) do
       nil -> {:skip, :irrelevant_event}
-      topic -> invalidate(topic, message, config)
+      topic -> invalidate_topic(topic, message, config)
     end
   end
 
   # ---
 
-  defp invalidate(%{policy: :all}, _message, %{cache: cache}), do: clear(cache)
+  defp invalidate_topic(%{policy: :all}, _message, %{cache: cache}), do: clear(cache)
 
-  defp invalidate(%{policy: :id} = topic, message, config) do
+  defp invalidate_topic(%{policy: :id} = topic, message, config) do
     case parse_id(topic.id, message) do
       {:ok, id} ->
         await_and_invalidate(topic, id, config)
@@ -438,17 +442,8 @@ defmodule Core.Cache.Invalidator do
   end
 
   defp clear(cache) do
-    case perform_clear(cache) do
-      :ok -> success(cache, :cleared)
-      {:error, %Core.Error{}} = error -> error
-    end
-  end
-
-  defp perform_clear(cache) do
-    case cache.invalidate_all() do
-      :ok -> :ok
-      {:error, %Core.Error{}} = error -> error
-    end
+    with :ok <- cache.invalidate_all(),
+         do: success(cache, :cleared)
   end
 
   defp await_failed(%Error{} = error) do
@@ -468,10 +463,8 @@ defmodule Core.Cache.Invalidator do
 
     case on_invalid_id do
       :invalidate_all ->
-        case perform_clear(cache) do
-          :ok -> :ok
-          {:error, %Core.Error{}} = error -> error
-        end
+        with :ok <- cache.invalidate_all(),
+             do: :ok
 
       :skip ->
         {:skip, :invalid_aggregate_id}

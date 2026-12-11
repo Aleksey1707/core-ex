@@ -860,13 +860,16 @@ defmodule ReferenceCheck do
     alias Core.Outbox.Test
     alias Core.Version
     alias Project.Domain.Orders.Order
-    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
 
     cache = Index.ReadRepo.Cached
     handler = "reference-check-cache"
 
     # Проекция индекса ни одной командой не ожидается: первую строку читает сценарий.
     :ok = Index.Projection.await(Order, id, 5_000)
+
+    # ItemChanged не должен сбрасывать статус, записанный read-моделью, — выставляем отличный.
+    id_binary = Ecto.UUID.dump!(Core.Prim.unwrap(id))
+    %{num_rows: 1} = DAO.query!("UPDATE order_index SET status = 'confirmed' WHERE id = $1", [id_binary])
     :ok = cache.invalidate_all()
 
     :ok =
@@ -880,10 +883,10 @@ defmodule ReferenceCheck do
     started = System.monotonic_time(:millisecond)
 
     try do
-      {:ok, %Index.View{item: "Виджет", version: 1}} = cache.get(id, :current, context)
+      {:ok, %Index.View{item: "Виджет", version: 1, status: "confirmed"}} = cache.get(id, :current, context)
       await_cache_event!(Core.Cache.Telemetry.request_event(), :miss)
 
-      {:ok, %Index.View{item: "Виджет"}} = cache.get(id, :current, context)
+      {:ok, %Index.View{item: "Виджет", status: "confirmed"}} = cache.get(id, :current, context)
       await_cache_event!(Core.Cache.Telemetry.request_event(), :hit)
 
       assert_equal!(
@@ -893,9 +896,11 @@ defmodule ReferenceCheck do
       )
 
       {:ok, {:projected, ^id, %Version{value: 2}}} =
-        OrderUsecases.change_item(id, Order.Item.new!("Гаджет"), context, wait: 5_000)
+        Order.Client.Usecases.change_item(id, Order.Item.new!("Гаджет"), context, wait: 5_000)
 
-      {:ok, %Index.View{item: "Виджет", version: 1}} = cache.get(id, :current, context)
+      {:ok, %Index.View{item: "Виджет", version: 1, status: "confirmed"}} =
+        cache.get(id, :current, context)
+
       await_cache_event!(Core.Cache.Telemetry.request_event(), :hit)
 
       :ok = Test.drain(invalidator_subscribers(), context_factory: &Project.ContextFactory.system/0)
@@ -903,7 +908,9 @@ defmodule ReferenceCheck do
       assert_equal!(Test.dead_letters(self()), [], "мёртвых писем инвалидатора нет")
       await_cache_event!(Core.Cache.Telemetry.invalidation_event(), :invalidated)
 
-      {:ok, %Index.View{item: "Гаджет", version: 2}} = cache.get(id, :current, context)
+      {:ok, %Index.View{item: "Гаджет", version: 2, status: "confirmed"}} =
+        cache.get(id, :current, context)
+
       await_cache_event!(Core.Cache.Telemetry.request_event(), :miss)
     after
       :telemetry.detach(handler)

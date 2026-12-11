@@ -16,7 +16,7 @@ defmodule Core.Cache.ReadRepo.Runtime do
   @spec get(module(), term(), Core.Version.expected(), Core.Context.t(), keyword(), {module(), atom()} | nil) ::
           Core.Result.t()
 
-  def get(facade, id, version, context, opts, scope_fun \\ nil) do
+  def get(facade, id, version, context, opts, scope_fun) do
     config = Config.cache!(facade)
     {store, store_opts} = store(config, opts)
 

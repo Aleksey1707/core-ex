@@ -84,6 +84,16 @@ defmodule Core.Cache.InvalidatorCompileTest do
     end
   end
 
+  test "id: при policy: :all — CompileError" do
+    assert_raise CompileError, ~r/Cache\.Invalidator: topics: id: только у топика с policy: :id/, fn ->
+      compile("""
+        use Core.Cache.Invalidator,
+          cache: #{inspect(Cached)},
+          topics: [{#{@outbox}, policy: :all, id: :aggregate}]
+      """)
+    end
+  end
+
   test "строки тегов вместо {Кодек, :функция} — CompileError" do
     assert_raise CompileError, ~r/Cache\.Invalidator: topics: events: строки тегов запрещены/, fn ->
       compile("""
