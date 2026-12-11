@@ -54,18 +54,71 @@ def ns, do: :account
 
 ## Каталоги агрегатов
 
-Каталог — `Project.Domain.<BC>.<Aggregate>.Errors` с `ns/0` и `domain/3` (с ним его зовёт проверка
-сборки); `domain/4` MAY — текст на call site. Отдельной нормы пути у него нет: путь следует из имени
+Каталог — `Project.Domain.<BC>.<Aggregate>.Errors` у агрегата, `<Owner>.Errors` — у владельца без
+агрегата (`12-errors.md`, «Словарь `ns`»). Отдельной нормы пути у него нет: путь следует из имени
 (`10-architecture.md`, «Раскладка») — `lib/project/domain/<bc>/<aggregate>/errors.ex`, в каталоге
 агрегата. Какие коды в нём проверяет сборка репозитория и почему catch-all MUST NOT —
 `deps/core/docs/rules/12-errors.md`, «Каталог агрегата (`<Aggregate>.Errors`)».
 
-- клозы объявляются pattern-matching по коду, без `@type code`;
-- клоза собирает ошибку без повтора атома кода:
-  `def domain(module, :not_found = code, detail)` →
-  `Error.domain(module, code: code, ns: ns(), message: "…", detail: detail)`;
-- `module` приходит аргументом (`__MODULE__` вызывающего); текст по умолчанию задаёт клоза
-  `domain/3`, разный текст для одного кода передаёт `domain/4` на call site;
+Каталог с доменными кодами MUST объявлять `domain/3` и `domain/4`. `domain/4` — default head
+`def domain(module, code, detail, message \\ nil)`, а не отдельная клоза `domain/3`, которая
+делегирует в `domain/4`: арности раскрывает заголовок, клозы идут по коду.
+
+```elixir
+@ns :orders
+
+@doc "Доменная ошибка каталога; `message` заменяет текст по умолчанию."
+@spec domain(module(), atom(), term()) :: Error.t()
+@spec domain(module(), atom(), term(), String.t() | nil) :: Error.t()
+
+def domain(module, code, detail, message \\ nil)
+
+def domain(module, :not_found = code, detail, message),
+  do: domain_error(module, code, detail, message || "Запись не найдена")
+
+@doc "Прикладная ошибка с модулем-источником."
+@spec app(module(), atom(), term()) :: Error.t()
+
+def app(module, :cycle_failed = code, detail),
+  do: app_error(module, code, detail, "Цикл не разорван")
+
+@doc "Прикладная ошибка без модуля-источника."
+@spec app(atom(), term()) :: Error.t()
+
+def app(:no_route = code, detail),
+  do: app_error(code, detail, "Маршрут не найден")
+
+# ---
+
+defp domain_error(module, code, detail, message),
+  do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
+
+defp app_error(module, code, detail, message),
+  do: Error.app(module, code: code, ns: @ns, message: message, detail: detail)
+
+defp app_error(code, detail, message),
+  do: Error.app(code: code, ns: @ns, message: message, detail: detail)
+```
+
+- каждая клоза `domain` принимает `message` и подставляет текст по умолчанию через
+  `message || "текст"`: `nil` включает текст клозы, а `""` его не заменяет и отклоняется
+  `Error.domain` как ошибка программиста;
+- `domain/4` заменяет только `message`; `code`, `ns` и `detail` прежние. Текст по умолчанию
+  стабилен после первого релиза (`00-index.md`, «Первый релиз»): уточнение контекста передаётся
+  `domain/4` на call site, а не правкой клозы;
+- клозы объявляются pattern-matching по коду, без catch-all: пропущенный код даёт
+  `FunctionClauseError`, и проверка сборки находит его как раньше; `detail` принимает `nil`;
+- `@type code` MUST NOT: в `@spec` код — `atom()`, перечень кодов задают клозы;
+- один `@doc` и один `@spec` на арность; per-code `@doc` и `@spec` MUST NOT: описание относится
+  ко всей функции, а не к одному коду;
+- `@ns` — атрибут модуля; `ns/0` возвращает его;
+- `Error.domain` и `Error.app` вызывает только приватный helper после `# ---`: `domain_error/4`
+  передаёт `code`, `ns: @ns`, `message` и `detail`; `app_error/4` — с модулем-источником,
+  `app_error/3` — без. Helper заводится под коды, которые каталог объявляет;
+- прикладные ошибки: `app/3` — есть модуль-источник, `app/2` — нет; текст задаёт клоза,
+  `app/4` MUST NOT;
+- `module` приходит аргументом (`__MODULE__` вызывающего);
+- сборка зовёт `domain/3`: default head передаёт `nil`, и клоза берёт текст по умолчанию;
 - возврат — `%Error{}`; обёртку `{:error, _}` оставляет вызывающий;
 - repo-коды живут в том же каталоге и подключаются `use Repo.Pg, errors: <Aggregate>.Errors`
   через родителя агрегата, не через leaf-алиас `Errors` (`deps/core/docs/rules/20-agreements.md`,

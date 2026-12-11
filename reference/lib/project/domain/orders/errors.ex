@@ -5,34 +5,36 @@ defmodule Project.Domain.Orders.Errors do
 
   require Error
 
+  @ns :orders
+
   @doc "Пространство кодов ошибок контекста."
   @spec ns() :: atom()
 
-  def ns, do: :orders
+  def ns, do: @ns
 
-  @doc "Агрегат не найден."
-  @spec domain(module(), :not_found, term()) :: Error.t()
+  @doc "Доменная ошибка каталога; `message` заменяет текст по умолчанию."
+  @spec domain(module(), atom(), term()) :: Error.t()
+  @spec domain(module(), atom(), term(), String.t() | nil) :: Error.t()
 
-  def domain(module, :not_found = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Запись не найдена", detail: detail)
+  def domain(module, code, detail, message \\ nil)
 
-  @spec domain(module(), :already_exists, term()) :: Error.t()
+  def domain(module, :not_found = code, detail, message),
+    do: domain_error(module, code, detail, message || "Запись не найдена")
 
-  def domain(module, :already_exists = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Запись уже заведена", detail: detail)
+  def domain(module, :already_exists = code, detail, message),
+    do: domain_error(module, code, detail, message || "Запись уже заведена")
 
-  @spec domain(module(), :version_mismatch, term()) :: Error.t()
+  def domain(module, :version_mismatch = code, detail, message),
+    do: domain_error(module, code, detail, message || "Версия записи не совпадает")
 
-  def domain(module, :version_mismatch = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Версия записи не совпадает", detail: detail)
+  def domain(module, :incomplete_result = code, detail, message),
+    do: domain_error(module, code, detail, message || "Не удалось прочитать все записи")
 
-  @spec domain(module(), :incomplete_result, term()) :: Error.t()
+  def domain(module, :no_ids = code, detail, message),
+    do: domain_error(module, code, detail, message || "Список идентификаторов пуст")
 
-  def domain(module, :incomplete_result = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Не удалось прочитать все записи", detail: detail)
+  # ---
 
-  @spec domain(module(), :no_ids, term()) :: Error.t()
-
-  def domain(module, :no_ids = code, detail),
-    do: Error.domain(module, code: code, ns: ns(), message: "Список идентификаторов пуст", detail: detail)
+  defp domain_error(module, code, detail, message),
+    do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
 end

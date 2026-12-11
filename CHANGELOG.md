@@ -894,6 +894,18 @@
   `{:ok, {Mod.fun(...), id, version}}` → стало
   `with {:ok, version} <- ..., x = Mod.fun(...), do: {:ok, {x, id, version}}`.
 
+- **Норма app-яруса: форма каталога ошибок.** `docs/rules/app/12-errors.md`, «Каталоги агрегатов»:
+  каталог с доменными кодами MUST объявлять `domain/3` и `domain/4`; `domain/4` — default head
+  `def domain(module, code, detail, message \\ nil)`, а не делегирующая клоза `domain/3`. Каждая
+  клоза принимает `message` и использует `message || "текст"`; один `@doc` и `@spec` на арность,
+  `@ns` — атрибут, `Error.domain` и `Error.app` зовёт только приватный helper (`domain_error/4`,
+  `app_error/4`, `app_error/3`), прикладные ошибки — `app/3` с модулем-источником и `app/2` без;
+  `@type code` и catch-all MUST NOT. Reference `Orders.Errors` переведён на эту форму; сборка
+  продолжает звать `domain/3`, а пропущенный код остаётся `FunctionClauseError`. Правка
+  потребителя: клозы `domain/3` дополнить аргументом `message` и текстом по умолчанию, добавить
+  default head `domain/4` и оставить один `@doc` / `@spec` на арность; коды, `ns` и поведение не
+  меняются.
+
 ### Изменения контракта макросов
 
 - **Cachex — optional-зависимость; `Core.Cache.ensure_available!/0`.** `{:cachex, "~> 4.1",
