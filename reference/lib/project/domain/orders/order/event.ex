@@ -1,10 +1,10 @@
 defmodule Project.Domain.Orders.Order.Event do
   @moduledoc "События заказа."
 
-  alias Project.Domain.Orders.ActorID
   alias Project.Domain.Orders.Order
   alias Project.Domain.Orders.Order.Event.ItemChanged
   alias Project.Domain.Orders.Order.Event.Placed
+  alias Project.Domain.Orders.Values.ActorID
 
   use Core.Es.Event.Family,
     aggregate: Order,

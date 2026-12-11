@@ -8,10 +8,10 @@ defmodule Project.Domain.Orders.OrderTest do
   alias Core.Error
   alias Core.Es
   alias Core.Version
-  alias Project.Domain.Orders.ActorID
   alias Project.Domain.Orders.Order
   alias Project.Domain.Orders.Order.Cmd
   alias Project.Domain.Orders.Order.Event
+  alias Project.Domain.Orders.Values.ActorID
 
   setup do
     %{id: Order.ID.new(), by: ActorID.new(), at: Es.Event.At.now!()}

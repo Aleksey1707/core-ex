@@ -2,8 +2,8 @@ defmodule Project.Domain.Orders.Order.Cmd.Place do
   @moduledoc "Оформить заказ с одной позицией."
 
   alias Core.Es
-  alias Project.Domain.Orders.ActorID
   alias Project.Domain.Orders.Order
+  alias Project.Domain.Orders.Values.ActorID
 
   use Core.Es.Cmd
 

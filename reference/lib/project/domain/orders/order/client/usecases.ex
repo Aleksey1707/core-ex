@@ -13,9 +13,9 @@ defmodule Project.Domain.Orders.Order.Client.Usecases do
   alias Core.Es
   alias Core.Result
   alias Core.Version
-  alias Project.Domain.Orders.ActorID
   alias Project.Domain.Orders.Order
   alias Project.Domain.Orders.Order.Cmd
+  alias Project.Domain.Orders.Values.ActorID
 
   require Core.Config
 

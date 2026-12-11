@@ -14,10 +14,24 @@ defmodule Project.Domain.Orders.Order do
   alias Project.Domain.Orders.Order.Event
   alias Project.Domain.Orders.Order.ID
   alias Project.Domain.Orders.Order.Item
-  alias Project.Domain.Orders.Order.Status
 
   use Core.Es.Aggregate,
     event_codec: Project.Domain.Orders.Order.Event.Codec
+
+  defmodule Status do
+    @moduledoc """
+    Статус заказа
+
+    | Значение | Описание |
+    |---|---|
+    | `:placed` | заказ оформлен |
+    | `:shipped` | заказ отгружен |
+    """
+
+    use Core.Enum,
+      name: "Статус заказа",
+      values: ~w(placed shipped)a
+  end
 
   use Core.Struct,
     fields: [

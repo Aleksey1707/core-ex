@@ -1,4 +1,4 @@
-defmodule Project.Domain.Orders.ActorID do
+defmodule Project.Domain.Orders.Values.ActorID do
   @moduledoc "Автор команд заказов: учётной модели у reference нет, значение выдаёт usecase."
 
   use Core.Prim.UUID,
