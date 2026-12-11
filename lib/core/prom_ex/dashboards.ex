@@ -790,9 +790,20 @@ defmodule Core.PromEx.Dashboards do
     "sortBy" => "Max",
     "sortDesc" => true
   }
-  @state_legend %{"displayMode" => "list", "placement" => "right", "calcs" => []}
-  @state_tooltip %{"mode" => "multi", "hideZeros" => true}
-  @variable %{"multi" => true, "includeAll" => true, "allValue" => ".*"}
+  @state_legend %{
+    "displayMode" => "list",
+    "placement" => "right",
+    "calcs" => []
+  }
+  @state_tooltip %{
+    "mode" => "multi",
+    "hideZeros" => true
+  }
+  @variable %{
+    "multi" => true,
+    "includeAll" => true,
+    "allValue" => ".*"
+  }
 
   @opts_schema [
     fixed_labels: [

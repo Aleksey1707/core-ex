@@ -68,7 +68,11 @@ defmodule Core.Outbox.Test do
                       )
   @batch_size Outbox.BatchSize.new!(100)
   @lock_duration Outbox.LockDuration.new!(60)
-  @cursor %{position: 0, attempts: 0, error: nil}
+  @cursor %{
+    position: 0,
+    attempts: 0,
+    error: nil
+  }
   @settle_timeout_ms 5_000
   @settle_poll_ms 10
   @call_timeout_ms 5_000

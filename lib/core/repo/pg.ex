@@ -88,7 +88,12 @@ defmodule Core.Repo.Pg do
   # Ecto кладёт в ошибку changeset не тип ограничения, а его error_type
   # (`Ecto.Changeset.add_constraint/7`): у `foreign_key_constraint/3` это `:foreign`,
   # у остальных совпадает с типом. Маппинг нормализуется к error_type на этапе компиляции.
-  @error_types %{unique: :unique, foreign_key: :foreign, check: :check, exclusion: :exclusion}
+  @error_types %{
+    unique: :unique,
+    foreign_key: :foreign,
+    check: :check,
+    exclusion: :exclusion
+  }
   @insert_many_chunk_size 500
 
   # ===== объявление =====

@@ -3,7 +3,11 @@ defmodule Core.Otel.LogFilterTest do
 
   alias Core.Otel
 
-  @event %{level: :info, meta: %{application: :core}, msg: {:string, "сообщение создано"}}
+  @event %{
+    level: :info,
+    meta: %{application: :core},
+    msg: {:string, "сообщение создано"}
+  }
 
   test "внутри span'а в metadata появляются trace_id и span_id" do
     event = Otel.span("cmd", fn -> Otel.LogFilter.filter(@event, []) end)

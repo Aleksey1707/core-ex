@@ -195,6 +195,8 @@
           #   CredoChecks.UseOpts — 20-agreements.md («Опции `use`»), scripts/credo_checks.exs
           #   CredoChecks.OptsSchema — 20-agreements.md («Схема опций функции»), scripts/credo_checks.exs
           #   CredoChecks.UseOptsPerLine — 20-agreements.md («Стиль кодирования»), scripts/credo_checks.exs
+          #   CredoChecks.ConstantMapPerLine — 20-agreements.md («Стиль кодирования»),
+          #     scripts/credo_checks.exs
           #   CredoChecks.EnumValuesTable — 11-domain.md («Описание значений в `@moduledoc`»),
           #     scripts/credo_checks.exs
           #   CredoChecks.ShortDo — 20-agreements.md («`do:`-форма»), scripts/credo_checks.exs
@@ -217,6 +219,7 @@
           {CredoChecks.UseOpts, [files: %{included: ["lib/"]}]},
           {CredoChecks.OptsSchema, [files: %{included: ["lib/"]}]},
           {CredoChecks.UseOptsPerLine, []},
+          {CredoChecks.ConstantMapPerLine, [files: %{included: ["lib/", "test/", "scripts/"]}]},
           {CredoChecks.EnumValuesTable, [files: %{included: ["lib/", "test/support/"]}]},
           # `do:`-форма — 20-agreements.md, «`do:`-форма»; `@shortdoc` — «`@shortdoc`, `@deprecated`,
           # `@since`».
@@ -275,6 +278,7 @@
       checks: %{
         enabled: [
           {CredoChecks.UseOptsPerLine, []},
+          {CredoChecks.ConstantMapPerLine, []},
           {CredoChecks.EnumValuesTable, []}
         ]
       }

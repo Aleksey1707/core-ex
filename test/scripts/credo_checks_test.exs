@@ -506,6 +506,162 @@ defmodule CredoChecks.UseOptsPerLineTest do
   end
 end
 
+defmodule CredoChecks.ConstantMapPerLineTest do
+  use Credo.Test.Case, async: true
+
+  alias CredoChecks.ConstantMapPerLine
+
+  setup_all do
+    {:ok, _apps} = Application.ensure_all_started(:credo)
+    :ok
+  end
+
+  test "две пары карты-константы в строке — нарушение" do
+    """
+    defmodule A do
+      @tag_by_mod %{Event.Placed => "order.placed", Event.ItemChanged => "order.item_changed"}
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 2
+      assert issue.trigger == "@tag_by_mod"
+      assert issue.message =~ "каждая пара"
+      assert issue.message =~ "docs/rules/20-agreements.md"
+    end)
+  end
+
+  test "пары на разных строках, но две на одной — нарушение" do
+    """
+    defmodule A do
+      @config %{
+        a: 1, b: 2,
+        c: 3
+      }
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> assert_issue(fn issue -> assert issue.line_no == 2 end)
+  end
+
+  test "одна пара и пустая карта — без нарушений" do
+    """
+    defmodule A do
+      @tag %{Event.Placed => "order.placed"}
+      @empty %{}
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> refute_issues()
+  end
+
+  test "многострочная карта по паре на строке — без нарушений" do
+    """
+    defmodule A do
+      @tag_by_mod %{
+        Event.Placed => "order.placed",
+        Event.ItemChanged => "order.item_changed"
+      }
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> refute_issues()
+  end
+
+  test "вложенная карта в значении пары — вне области" do
+    """
+    defmodule A do
+      @config %{
+        nested: %{a: 1, b: 2},
+        other: 3
+      }
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> refute_issues()
+  end
+
+  test "типы, спецификации и обратные вызовы — вне области" do
+    """
+    defmodule A do
+      @type config :: %{a: 1, b: 2}
+      @typep configp :: %{a: 1, b: 2}
+      @opaque configo :: %{a: 1, b: 2}
+      @spec run(%{a: 1, b: 2}) :: :ok
+      @callback run(%{a: 1, b: 2}) :: :ok
+
+      def run(_config), do: :ok
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> refute_issues()
+  end
+
+  test "структура, pattern-карта, карта в списке и keyword-списке — вне области" do
+    """
+    defmodule A do
+      @opts %Options{a: 1, b: 2}
+      @all [%{a: 1, b: 2}, %{c: 3, d: 4}]
+      @keyword [one: %{a: 1, b: 2}, two: %{c: 3, d: 4}]
+
+      def pick(%{a: a, b: b}), do: {a, b}
+
+      def match(map) do
+        case map do
+          %{c: c, d: d} -> {c, d}
+        end
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> refute_issues()
+  end
+
+  test "карта в for — вне области" do
+    """
+    defmodule A do
+      @all for name <- ~w(a b)a, into: %{}, do: {name, %{a: 1, b: 2}}
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> refute_issues()
+  end
+
+  test "карта-update — не литерал, вне области" do
+    """
+    defmodule A do
+      @base %{
+        a: 0,
+        b: 0
+      }
+
+      @config %{@base | a: 1, b: 2}
+    end
+    """
+    |> to_source_file()
+    |> run_check(ConstantMapPerLine)
+    |> refute_issues()
+  end
+
+  test ".credo.exs: default — lib, test, scripts; consumer — все файлы фикстуры" do
+    {config, _binding} = Code.eval_file(Path.expand("../../.credo.exs", __DIR__))
+
+    default = Enum.find(config.configs, &(&1.name == "default"))
+    consumer = Enum.find(config.configs, &(&1.name == "consumer"))
+
+    assert {ConstantMapPerLine, [files: %{included: ["lib/", "test/", "scripts/"]}]} in default.checks.enabled
+    assert {ConstantMapPerLine, []} in consumer.checks.enabled
+  end
+end
+
 defmodule CredoChecks.EnumValuesTableTest do
   use Credo.Test.Case,
     async: true

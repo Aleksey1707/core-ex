@@ -1191,6 +1191,29 @@ with {:ok, version} <- Order.Process.execute(id, :current, command, context),
      do: {:ok, {awaited, id, version}}
 ```
 
+### Карты-константы
+
+Область — литеральная карта, которая является непосредственным значением атрибута модуля. С более
+чем одной парой каждая пара MUST стоять на отдельной строке: карта читается как таблица. Одна пара
+MAY оставаться в строке атрибута; `mix format` карту не разбивает.
+
+- `@type` / `@typep` / `@opaque` / `@spec` / `@callback` — вне нормы.
+- Структуры `%Mod{...}`, pattern-карты, карты внутри списков, keyword-списков и `for` — вне нормы.
+- Вложенные карты значения не обходятся: проверяется только непосредственное значение атрибута.
+
+```elixir
+# плохо — реестр тегов одной строкой
+@tag_by_mod %{Event.Placed => "order.placed", Event.ItemChanged => "order.item_changed"}
+
+# хорошо — каждая пара на своей строке
+@tag_by_mod %{
+  Event.Placed => "order.placed",
+  Event.ItemChanged => "order.item_changed"
+}
+```
+
+Проверяется: `mix credo --strict` (`CredoChecks.ConstantMapPerLine`, `scripts/credo_checks.exs`).
+
 ## Связанные правила
 
 - Архитектура и границы библиотеки — `10-architecture.md`

@@ -5,8 +5,16 @@ defmodule Core.Es.Event.TagsCaseTest do
   alias Core.Es.Event.TagsCaseTest.Order
   alias Core.Es.Event.TagsCaseTest.Parcel
 
-  @order %{codec: Order, type: "order", tags: ~w(order.created order.item.added)}
-  @parcel %{codec: Parcel, type: "parcel", tags: ~w(parcel.registered)}
+  @order %{
+    codec: Order,
+    type: "order",
+    tags: ~w(order.created order.item.added)
+  }
+  @parcel %{
+    codec: Parcel,
+    type: "parcel",
+    tags: ~w(parcel.registered)
+  }
 
   describe "опции" do
     test "otp_app: не атом и не список — CompileError" do

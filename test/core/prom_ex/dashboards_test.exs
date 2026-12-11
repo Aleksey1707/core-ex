@@ -274,8 +274,15 @@ defmodule Core.PromEx.DashboardsTest do
     "sortDesc" => true
   }
   @down_expr ~s(1 - my_app_prom_ex_workers_up{component=~"$component"})
-  @state_legend %{"displayMode" => "list", "placement" => "right", "calcs" => []}
-  @state_tooltip %{"mode" => "multi", "hideZeros" => true}
+  @state_legend %{
+    "displayMode" => "list",
+    "placement" => "right",
+    "calcs" => []
+  }
+  @state_tooltip %{
+    "mode" => "multi",
+    "hideZeros" => true
+  }
 
   describe "form_violations/3" do
     test "сводка с фиксированной меткой и legendFormat — норма" do

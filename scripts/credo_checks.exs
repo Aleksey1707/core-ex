@@ -7,6 +7,9 @@
 #
 # `OptsSchema` — опции функции читает схема: `docs/rules/20-agreements.md`, «Схема опций функции».
 #
+# `ConstantMapPerLine` — пары карты-константы построчно: `docs/rules/20-agreements.md`,
+# «Стиль кодирования».
+#
 # `ShortDo` — `do:`-форма у `if`/`unless`/`with`: `docs/rules/20-agreements.md`, «`do:`-форма».
 #
 # `Shortdoc` — `@shortdoc` у Mix tasks: `docs/rules/20-agreements.md`, «`@shortdoc`, `@deprecated`, `@since`».
@@ -544,6 +547,79 @@ defmodule CredoChecks.UseOptsPerLine do
     format_issue(ctx,
       message: "опции use — каждая на отдельной строке, не в строке use",
       trigger: "use",
+      line_no: meta[:line],
+      column: meta[:column]
+    )
+  end
+end
+
+defmodule CredoChecks.ConstantMapPerLine do
+  @moduledoc false
+
+  use Credo.Check,
+    base_priority: :high,
+    category: :readability,
+    explanations: [
+      check: """
+      Литеральная карта — непосредственное значение атрибута модуля — с более чем одной парой
+      стоит по паре на строке (`docs/rules/20-agreements.md`, «Карты-константы»): карта читается
+      как таблица. Одна пара MAY стоять в строке атрибута. Вне области `@type` / `@typep` /
+      `@opaque` / `@spec` / `@callback`, структуры `%Mod{...}`, pattern-карты и карты внутри
+      списков, keyword-списков и `for`.
+      """
+    ]
+
+  @typespecs ~w(type typep opaque spec callback)a
+
+  @impl true
+  def run(%SourceFile{} = source_file, params) do
+    ctx = Context.build(source_file, params, __MODULE__)
+
+    {:ok, ast} =
+      source_file
+      |> SourceFile.source()
+      |> Code.string_to_quoted(columns: true, literal_encoder: &{:ok, {:__block__, &2, [&1]}})
+
+    {_ast, issues} = Macro.prewalk(ast, [], &walk(&1, &2, ctx))
+    Enum.reverse(issues)
+  end
+
+  # ---
+
+  defp walk({:@, _meta, [{name, _name_meta, [value]}]} = node, issues, ctx) when name not in @typespecs do
+    case literal_map(value) do
+      {map_meta, pairs} ->
+        if shared_line?(pairs), do: {node, [issue(ctx, name, map_meta) | issues]}, else: {node, issues}
+
+      :not_map ->
+        {node, issues}
+    end
+  end
+
+  defp walk(node, issues, _ctx), do: {node, issues}
+
+  # Только непосредственное значение атрибута: вложенные карты и карты в списках не обходятся.
+  defp literal_map({:%{}, meta, pairs}) do
+    if length(pairs) > 1 and Enum.all?(pairs, &match?({_, _}, &1)), do: {meta, pairs}, else: :not_map
+  end
+
+  defp literal_map(_value), do: :not_map
+
+  # Пара стоит на строке своего ключа: с `literal_encoder` ключ несёт мету и в keyword-форме.
+  defp shared_line?(pairs) do
+    lines = Enum.map(pairs, fn {key, _value} -> key_line(key) end)
+    length(Enum.uniq(lines)) < length(lines)
+  end
+
+  defp key_line({_key, meta, _args}) when is_list(meta), do: meta[:line]
+  defp key_line(_key), do: nil
+
+  defp issue(ctx, name, meta) do
+    format_issue(ctx,
+      message:
+        "пары карты @#{name} — каждая пара на отдельной строке " <>
+          "(docs/rules/20-agreements.md, «Карты-константы»)",
+      trigger: "@#{name}",
       line_no: meta[:line],
       column: meta[:column]
     )

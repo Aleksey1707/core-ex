@@ -29,8 +29,18 @@ defmodule Core.Field.Meta do
     Core.Field.Meta.Subject
   ]
 
-  @field_keys %{optional: :optional?, wire: :wire, default: :default, personal: :personal, subject: :subject}
-  @strictness %{keep: 0, hide_value: 1, hide_all: 2}
+  @field_keys %{
+    optional: :optional?,
+    wire: :wire,
+    default: :default,
+    personal: :personal,
+    subject: :subject
+  }
+  @strictness %{
+    keep: 0,
+    hide_value: 1,
+    hide_all: 2
+  }
 
   # ===== реестр =====
 

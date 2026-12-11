@@ -21,7 +21,13 @@ defmodule LayoutLint do
   @publics ~w(def defmacro defguard defdelegate)a
   @privates ~w(defp defmacrop defguardp)a
   @attached ~w(@doc @spec @impl @deprecated @since)
-  @block_order %{doc: 0, deprecated: 1, since: 2, impl: 3, spec: 4}
+  @block_order %{
+    doc: 0,
+    deprecated: 1,
+    since: 2,
+    impl: 3,
+    spec: 4
+  }
   @block_kinds Map.keys(@block_order)
 
   @heredoc_open ~r/"""\s*$/
