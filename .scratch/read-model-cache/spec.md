@@ -1,7 +1,7 @@
 # Надёжный кеш read-модели в библиотеке
 
 Type: spec
-Status: ready-for-agent
+Status: resolved
 
 Термины — `CONTEXT.md`: «Read-модель», «ReadRepo (репозиторий чтения)», «Проекция», «Ожидание проекции»,
 «Запись outbox». Нормы — `docs/rules/app/16-caching.md`, `docs/rules/app/17-otp-concurrency.md`,
