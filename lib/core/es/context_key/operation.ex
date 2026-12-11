@@ -1,4 +1,4 @@
-defmodule Core.Context.Operation do
+defmodule Core.Es.ContextKey.Operation do
   @moduledoc """
   Операция в `%Context{}` — ключ `:operation_id`.
 

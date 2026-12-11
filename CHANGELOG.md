@@ -4,6 +4,24 @@
 
 ### Ломающие изменения контракта
 
+- **Аксессоры ключей конверта события — в namespace ES.** `Core.Context.Operation`,
+  `Core.Context.Session`, `Core.Context.Basis` → `Core.Es.ContextKey.Operation`,
+  `Core.Es.ContextKey.Session`, `Core.Es.ContextKey.Basis` (ADR-0111). Ключи `:operation_id`,
+  `:session_id`, `:basis_id`, конверт и `es_events` не меняются — миграции данных нет. Норма
+  формы — `docs/rules/11-domain.md`, «Context»: модуль с `use Core.Context.Accessor` называется
+  `<Владелец>.ContextKey.<Ключ>`. Правка потребителя:
+  - было: `Core.Context.Operation.put/2`, `Core.Context.Session.put/2`,
+    `Core.Context.Basis.find/1` → стало: `Core.Es.ContextKey.Operation.put/2`,
+    `Core.Es.ContextKey.Session.put/2`, `Core.Es.ContextKey.Basis.find/1`.
+  Форму проверяет правило `context-key` в `boundary_lint` (оба режима; только `lib/`).
+
+- **Прикладной аксессор контекста переезжает под `ContextKey`.** Норма общая для обоих ярусов
+  (`docs/rules/app/11-domain.md`, «Context»): `<Aggregate>.CurrentUser` →
+  `<Aggregate>.ContextKey.CurrentUser`, путь `<aggregate>/current_user.ex` →
+  `<aggregate>/context_key/current_user.ex`; `Project.Auth.CurrentUser` →
+  `Project.Auth.ContextKey.CurrentUser`. Ссылки `exports`, фабрики контекста и boundary
+  обновляются вместе с именем.
+
 - **Норма app-яруса: кеш read-модели собирается фасадом и деревом библиотеки.**
   `docs/rules/app/16-caching.md` больше не велит писать `.Cached`, `.Invalidator` и
   `<ReadRepo>.Supervisor` руками: новый кеш MUST объявлять `use Core.Cache.ReadRepo` и

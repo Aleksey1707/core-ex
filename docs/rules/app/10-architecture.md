@@ -137,6 +137,7 @@ lib/project/domain/<bc>/
     repo.ex, repo/pg.ex                    # репозиторий записи
     projection.ex, read_repo.ex, view.ex   # read-модель агрегата
     <name>.ex                              # воркер задачи, которую исполняет usecase агрегата
+    context_key/<key>.ex                   # аксессор ключа Context (use Core.Context.Accessor)
     <component>/                           # реакция, которая зовёт usecases агрегата
     usecases.ex                            # общее чтение нескольких акторов
     query.ex                               # чтение без проверки доступа: для usecases, не для входа

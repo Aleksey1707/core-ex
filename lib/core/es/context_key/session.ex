@@ -1,4 +1,4 @@
-defmodule Core.Context.Session do
+defmodule Core.Es.ContextKey.Session do
   @moduledoc """
   Сеанс инициатора в `%Context{}` — ключ `:session_id`.
 

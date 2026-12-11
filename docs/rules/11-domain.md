@@ -1059,13 +1059,23 @@ View — не домен: инвариантов не держит и мутац
 целиком уходит в crash-репорты OTP-процессов, а его значения чувствительны (`12-errors.md`).
 
 `Context.Accessor` — типизированный доступ к ключу (пример:
-`Project.Domain.<BC>.<Aggregate>.CurrentUser` с `use Core.Context.Accessor` → `:current_user_id`):
+`Project.Domain.<BC>.<Aggregate>.ContextKey.CurrentUser` с
+`use Core.Context.Accessor` → `:current_user_id`):
 
 - `key:` (обязательна) — атом ключа;
 - `type:` — модуль значения; спеки сужаются до `<Mod>.t()`, а `put/2` принимает только
   `%<Mod>{}`. Без `type:` значение остаётся `term()`;
 - сгенерированные `exists?/1`, `find/1`, `get/1`, `get!/1`, `put/2`, `delete/1` —
   `defoverridable`; макрос инжектирует `alias Core.Context` и `alias Core.Error`.
+
+Конкретный ключ библиотеки живёт в namespace подсистемы, которая его читает: модуль с
+`use Core.Context.Accessor` MUST называться `<Subsystem>.ContextKey.<Name>`, а у
+аккаунта-агрегата — `<Aggregate>.ContextKey.<Name>`. `Core.Context` и `Context.Accessor` — носитель
+и builder, своих ключей не заводят. У библиотеки владелец — подсистема
+(`Core.Es.ContextKey.{Operation,Session,Basis}` для ключей конверта); у приложения — подсистема
+`Project.Auth` или каталог агрегата учётной записи
+(`deps/core/docs/rules/app/11-domain.md`, «Context»). Проверяется: правило `context-key`
+(`scripts/boundary_lint.exs`) в `make boundary-check` и `make consumer-check`; только `lib/`.
 
 Позиция `%Context{}` в сигнатуре публичных usecase/repo-функций — `20-agreements.md`.
 

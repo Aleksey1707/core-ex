@@ -3,8 +3,12 @@ defmodule Core.Context do
   Сквозной контекст вызова: `%Context{data: map}`.
 
   Носитель того, что не является аргументом предметной операции: текущий пользователь
-  (`Project.Domain.<BC>.<Aggregate>.CurrentUser`), shadow copy (`Repo.Sc`) и подобное. Типизированный
+  (`Project.Domain.<BC>.<Aggregate>.ContextKey.CurrentUser`), shadow copy (`Repo.Sc`) и подобное. Типизированный
   доступ к ключу — через `Context.Accessor`.
+
+  Конкретный ключ библиотеки живёт в namespace подсистемы, которая его читает: ключи конверта —
+  `Core.Es.ContextKey.Operation`, `Core.Es.ContextKey.Session`, `Core.Es.ContextKey.Basis`
+  (`11-domain.md`, «Context»).
 
   Ключ — атом: словарь ключей закрыт кодом (`Context.Accessor`, `Repo.Sc`), а не приходит
   извне.

@@ -13,6 +13,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Step do
   alias Core.Context
   alias Core.Error
   alias Core.Es
+  alias Core.Es.ContextKey
   alias Core.Mq
   alias Core.Mq.Message
   alias Core.Otel
@@ -196,7 +197,7 @@ defmodule Core.PubSub.MqSubscriberReliable.Step do
   defp with_basis(context, %{"operation_id" => value}) when is_binary(value) do
     case Config.codec().load(Es.Event.OperationID, value) do
       {:ok, %Es.Event.OperationID{} = basis} ->
-        Context.Basis.put(context, basis)
+        ContextKey.Basis.put(context, basis)
 
       {:error, _reason} ->
         Logger.warning("pubsub reliable basis: заголовок operation_id не читается: value=#{inspect(value)}")

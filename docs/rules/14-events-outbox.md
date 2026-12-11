@@ -72,8 +72,8 @@ state-stored агрегата целиком — тем же `Core.Es.Transact.r
   `Core.Es.Store.append`, на каждом пути записи: репозиторий event-sourced агрегата, state-stored
   с событиями, уничтожение ключа субъекта. Новый путь записи MUST звать её там же: иначе запись
   outbox и строка хранилища разойдутся.
-- Источник — `%Context{}`: `Core.Context.Operation`, `Core.Context.Session`, `Core.Context.Basis`.
-  Значение из контекста имеет приоритет. Сеанс кладёт приложение
+- Источник — `%Context{}`: `Core.Es.ContextKey.Operation`, `Core.Es.ContextKey.Session`,
+  `Core.Es.ContextKey.Basis`. Значение из контекста имеет приоритет. Сеанс кладёт приложение
   (`deps/core/docs/rules/app/11-domain.md`, «Context»).
 - Без операции в контексте библиотека создаёт UUID v7 на внешнюю транзакцию `DAO`
   (`Core.Helper.AfterCommit.get_or_put_in_transaction/2`): события нескольких агрегатов одной
@@ -81,10 +81,11 @@ state-stored агрегата целиком — тем же `Core.Es.Transact.r
   операция на вызов. Наружу сгенерированный id не отдаётся; несколько транзакций одного действия —
   одна операция, только если usecase положил её в контекст.
 - Основание кладёт шаг обработки `MqSubscriberReliable`: значение заголовка `operation_id`
-  («Aggregate → Outbox.Record») становится `Core.Context.Basis` в контексте от `context_factory` до
-  `on_message`, и события, записанные обработчиком, получают `basis_id`. Обработчику для этого
-  ничего делать не нужно. Нет заголовка (внешний источник, старая запись outbox) — основания нет;
-  нечитаемое значение — `warning` в лог и обработка без основания.
+  («Aggregate → Outbox.Record») становится `Core.Es.ContextKey.Basis` в контексте от
+  `context_factory` до `on_message`, и события, записанные обработчиком, получают `basis_id`.
+  Обработчику для этого ничего делать не нужно. Нет заголовка (внешний источник, старая
+  запись outbox) — основания нет; нечитаемое значение — `warning` в лог и обработка без
+  основания.
 
 Проверяется: `test/core/es/operation_test.exs`; шаг подписчика —
 `test/core/pubsub/mq_subscriber_reliable/step_test.exs`, describe «основание».

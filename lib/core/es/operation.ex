@@ -1,6 +1,6 @@
 defmodule Core.Es.Operation do
   @moduledoc """
-  Операция, сеанс инициатора и основание событий записи (ADR-0081).
+  Операция, сеанс инициатора и основание событий записи (ADR-0081; аксессоры — ADR-0111).
 
   `stamp/2` проставляет их событиям до построения записей outbox и до `Core.Es.Store.append`, на
   всех путях записи: репозиторий event-sourced агрегата (`use Core.Es.Aggregate.Repo.Pg`),
@@ -9,9 +9,9 @@ defmodule Core.Es.Operation do
 
   | Поле | Источник |
   |---|---|
-  | `operation_id` | `Core.Context.Operation`; без него — операция внешней транзакции |
-  | `session_id` | `Core.Context.Session`; без него — `nil` |
-  | `basis_id` | `Core.Context.Basis`; без него — `nil` |
+  | `operation_id` | `Core.Es.ContextKey.Operation`; без него — операция внешней транзакции |
+  | `session_id` | `Core.Es.ContextKey.Session`; без него — `nil` |
+  | `basis_id` | `Core.Es.ContextKey.Basis`; без него — `nil` |
 
   Операция внешней транзакции — UUID v7, один на внешнюю транзакцию `DAO`: события нескольких
   агрегатов одной транзакции получают одну операцию. Сбрасывается на commit и rollback
@@ -21,15 +21,16 @@ defmodule Core.Es.Operation do
 
   alias Core.Context
   alias Core.Es
+  alias Core.Es.ContextKey
   alias Core.Helper.AfterCommit
 
   @doc "Проставить событиям операцию, сеанс инициатора и основание из `context`."
   @spec stamp([event], Context.t()) :: [event] when event: Es.Event.t()
 
   def stamp(events, %Context{} = context) when is_list(events) do
-    operation = Context.Operation.find(context) || generated()
-    session = Context.Session.find(context)
-    basis = Context.Basis.find(context)
+    operation = ContextKey.Operation.find(context) || generated()
+    session = ContextKey.Session.find(context)
+    basis = ContextKey.Basis.find(context)
 
     Enum.map(events, &%{&1 | operation_id: operation, session_id: session, basis_id: basis})
   end

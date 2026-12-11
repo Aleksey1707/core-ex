@@ -1,4 +1,4 @@
-defmodule Core.Context.Basis do
+defmodule Core.Es.ContextKey.Basis do
   @moduledoc """
   Основание в `%Context{}` — ключ `:basis_id`: операция события, на которое реагирует
   обработчик.

@@ -80,7 +80,7 @@ defmodule Core.Es.Event do
     Идентификатор сеанса инициатора
 
     Что считать сеансом, решает приложение: значение кладёт его web-слой
-    (`Core.Context.Session`), библиотека id сеанса не выпускает.
+    (`Core.Es.ContextKey.Session`), библиотека id сеанса не выпускает.
     """
 
     use Core.Prim.UUID,

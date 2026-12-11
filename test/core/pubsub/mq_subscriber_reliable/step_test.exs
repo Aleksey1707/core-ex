@@ -8,6 +8,7 @@ defmodule Core.PubSub.MqSubscriberReliable.StepTest do
   alias Core.Context
   alias Core.Error
   alias Core.Es
+  alias Core.Es.ContextKey
   alias Core.Mq
   alias Core.Mq.Message
   alias Core.Otel
@@ -254,7 +255,7 @@ defmodule Core.PubSub.MqSubscriberReliable.StepTest do
     parent = self()
 
     fn _m, _d, context ->
-      send(parent, {:basis, Context.Basis.find(context)})
+      send(parent, {:basis, ContextKey.Basis.find(context)})
       :ok
     end
   end
