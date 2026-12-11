@@ -23,6 +23,7 @@ defmodule BoundaryLint do
   @consumer_dirs ["lib"]
   @config "lib/core/config.ex"
   @architecture "docs/rules/10-architecture.md"
+  @domain "docs/rules/11-domain.md"
   @repos "deps/core/docs/rules/13-repos.md"
   @layout "deps/core/docs/rules/app/10-architecture.md"
   @module_path "module-path"
@@ -124,7 +125,9 @@ defmodule BoundaryLint do
        module_path_violations(ast, path, root) ++
        bc_root_violations(path, known) ++
        web_root_violations(ast, path, known) ++
-       entry_query_violations(ast, path, known) ++ projection_violations(ast, path, root))
+       entry_query_violations(ast, path, known) ++
+       projection_violations(ast, path, root) ++
+       context_key_violations(ast, path, mode))
     |> Enum.reject(&allowed?(&1, markers))
     |> Enum.uniq_by(&{&1.line, &1.text})
     |> Enum.sort_by(& &1.line)
@@ -349,6 +352,33 @@ defmodule BoundaryLint do
   defp module_file(name), do: Macro.underscore(name) <> ".ex"
 
   defp layout_err(path, line, message), do: violation(path, line, message, @module_path, @layout)
+
+  # ===== ключи контекста: аксессор живёт у владельца =====
+
+  # Модуль с `use Core.Context.Accessor` — аксессор ключа `%Context{}`; имя — форма
+  # `<Владелец>.ContextKey.<Ключ>` (`docs/rules/11-domain.md`, «Context»). Владельца линтер не
+  # угадывает: проверяется только форма, а владелец — подсистема или каталог агрегата. Дерево
+  # тестов не проверяется: норма — для `lib/`.
+  defp context_key_violations(ast, path, mode) do
+    if String.starts_with?(path, "lib/") do
+      doc = if mode == :consumer, do: "deps/core/docs/rules/11-domain.md", else: @domain
+
+      for %{name: name, parts: parts, line: line, uses: uses} <- modules(ast),
+          [:Core, :Context, :Accessor] in uses,
+          Enum.at(parts, -2) != :ContextKey do
+        violation(
+          path,
+          line,
+          "`#{name}` — аксессор ключа Context: имя `<Владелец>.ContextKey.<Ключ>`, " <>
+            "ключ живёт у подсистемы-владельца",
+          "context-key",
+          doc
+        )
+      end
+    else
+      []
+    end
+  end
 
   # ===== потребитель: модуль-оглавление — корень границы контекста =====
 

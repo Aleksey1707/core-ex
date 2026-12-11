@@ -714,6 +714,76 @@ defmodule BoundaryLintTest do
     assert out =~ "нарушений — 1"
   end
 
+  test "аксессор ключа Context вне ContextKey — context-key (library)", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/core/context/session.ex",
+      "defmodule Core.Context.Session do\n  use Core.Context.Accessor, key: :session_id\nend\n"
+    )
+
+    assert {out, 1} = lint_library(dir)
+    assert out =~ "lib/core/context/session.ex:1: "
+    assert out =~ "`Core.Context.Session` — аксессор ключа Context"
+    assert out =~ "правила — docs/rules/11-domain.md"
+  end
+
+  test "аксессор ключа Context под ContextKey — без нарушения (library)", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/core/es/context_key/session.ex",
+      "defmodule Core.Es.ContextKey.Session do\n  use Core.Context.Accessor, key: :session_id\nend\n"
+    )
+
+    assert {out, 0} = lint_library(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "аксессор ключа Context вне ContextKey — context-key (consumer), alias разрешается", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/my_app/current_user.ex",
+      "defmodule MyApp.CurrentUser do\n  alias Core.Context.Accessor\n  use Accessor, key: :current_user_id\nend\n"
+    )
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "lib/my_app/current_user.ex:1: "
+    assert out =~ "`MyApp.CurrentUser` — аксессор ключа Context"
+    assert out =~ "правила — deps/core/docs/rules/11-domain.md"
+  end
+
+  test "аксессор ключа Context под ContextKey — без нарушения (consumer)", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/my_app/context_key/current_user.ex",
+      "defmodule MyApp.ContextKey.CurrentUser do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
+    )
+
+    assert {_out, 0} = lint(dir)
+  end
+
+  test "аксессор ключа Context в test/ — context-key не проверяет", %{tmp_dir: dir} do
+    write(dir, "lib/my_app.ex", "defmodule MyApp do\nend\n")
+
+    write(
+      dir,
+      "test/my_app/current_user.exs",
+      "defmodule MyApp.CurrentUserTest do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
+    )
+
+    assert {_out, 0} = lint(dir)
+  end
+
+  test "context-key — маркер allow гасит нарушение", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/my_app/current_user.ex",
+      "# boundary-lint: allow context-key — DEBT.md, «Временный аксессор»\n" <>
+        "defmodule MyApp.CurrentUser do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
+    )
+
+    assert {_out, 0} = lint(dir)
+  end
+
   defp write(dir, path, source) do
     path = Path.join(dir, path)
     File.mkdir_p!(Path.dirname(path))
@@ -731,6 +801,10 @@ defmodule BoundaryLintTest do
   defp lint(dir, dirs \\ ["lib", "test"]) do
     File.mkdir_p!(Path.join(dir, "test"))
     System.cmd("elixir", [@script, "--consumer" | dirs], cd: dir, env: bare_env(), stderr_to_stdout: true)
+  end
+
+  defp lint_library(dir) do
+    System.cmd("elixir", [@script], cd: dir, env: bare_env(), stderr_to_stdout: true)
   end
 
   # Скрипту нужны только `elixir` в PATH и UTF-8 локаль: остальное окружение прогона не наследуется.
