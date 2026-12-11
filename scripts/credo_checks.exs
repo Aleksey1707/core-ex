@@ -619,7 +619,7 @@ defmodule CredoChecks.ConstantMapPerLine do
       message:
         "пары карты @#{name} — каждая пара на отдельной строке " <>
           "(docs/rules/20-agreements.md, «Карты-константы»)",
-      trigger: "@#{name}",
+      trigger: "%{",
       line_no: meta[:line],
       column: meta[:column]
     )

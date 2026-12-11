@@ -526,7 +526,7 @@ defmodule CredoChecks.ConstantMapPerLineTest do
     |> run_check(ConstantMapPerLine)
     |> assert_issue(fn issue ->
       assert issue.line_no == 2
-      assert issue.trigger == "@tag_by_mod"
+      assert issue.trigger == "%{"
       assert issue.message =~ "каждая пара"
       assert issue.message =~ "docs/rules/20-agreements.md"
     end)
