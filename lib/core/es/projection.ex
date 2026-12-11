@@ -1,7 +1,7 @@
 defmodule Core.Es.Projection do
   @moduledoc """
   Builder проекции (`use`), её behaviour, прогон одной пачки `run_once/2` и генерируемое ожидание
-  проекции после записи `await/3`.
+  проекции после записи: `await/3`, `await/4` и `awaited/3`, `awaited/4`.
 
       defmodule Project.Domain.<BC>.AccountList.Projection do
         alias Project.Domain.<BC>.Account
@@ -121,14 +121,21 @@ defmodule Core.Es.Projection do
   версии потока, в том числе ещё не записанное: следующее событие, которое запишет реакция другого
   контекста, когда его версия известна по модели агрегата (ADR-0080).
 
-  Usecase зовёт `await` по опции `wait:`, её ключ в схеме — `wait_option/0`.
+  `awaited(Agg, %Agg.ID{} = aggregate_id, wait)` и
+  `awaited(Agg, %Agg.ID{} = aggregate_id, %Core.Version{} = version, wait)` — те же ожидания по
+  опции `wait:`, сведённые к тегу результата команды: `:projected` — дождались, `:accepted` — не
+  ждали (`:none`) или не дождались (`:projection_timeout`, `:projection_rebuilding`). Это
+  документированный путь usecase; `await/3` и `await/4` остаются для query-пути и тестов.
+
+  Usecase зовёт `awaited` по опции `wait:`, её ключ в схеме — `wait_option/0`.
 
   Функции генерирует `use` — clause на каждый агрегат, чьи события есть в `events:`: голова —
   литерал агрегата (`__es_aggregate__/0` семейства) и закрытый struct его ID
-  (`__es_aggregate_id__/0` кодека), у `await/4` — и `%Core.Version{}`, результат сужен до
-  `:ok | {:error, %Core.Error{}}`. Агрегат не из `events:`, ID другого агрегата и невозможная
-  clause по результату — предупреждение при сборке вызывающего. Два владельца потока с общим ID в
-  `events:` собираются: clauses различаются агрегатом.
+  (`__es_aggregate_id__/0` кодека), у `await/4` и `awaited/4` — и `%Core.Version{}`; результат
+  `await` сужен до `:ok | {:error, %Core.Error{}}`, `awaited` — до `:projected | :accepted`.
+  Агрегат не из `events:`, ID другого агрегата и невозможная clause по результату —
+  предупреждение при сборке вызывающего. Два владельца потока с общим ID в `events:` собираются:
+  clauses различаются агрегатом.
 
   Цель `await/3` — позиция последнего события потока на момент вызова, `await/4` — позиция
   события версии `version`, даже если поток ушёл дальше:
@@ -202,8 +209,8 @@ defmodule Core.Es.Projection do
   `personal: false` или с обоими; `personal:` не `false` или без событий с полями `subject:`. При
   сборке модуля — нет `project/1` или `clear/0`.
 
-  Макрос занимает в вызывающем модуле имена `@es_projection`, `@es_use_line`, `await/3` и
-  функций-проверок, по одному на модуль `events:`.
+  Макрос занимает в вызывающем модуле имена `@es_projection`, `@es_use_line`, `await/3`,
+  `await/4`, `awaited/3`, `awaited/4` и функций-проверок, по одному на модуль `events:`.
   """
 
   alias Core.Error
@@ -237,6 +244,12 @@ defmodule Core.Es.Projection do
 
   @typedoc "Исход пачки."
   @type outcome :: :processed | :idle | :locked | :outdated | {:error, Error.t()}
+
+  @typedoc """
+  Исход ожидания проекции по `wait:`: `:projected` — дождались, `:accepted` — не ждали или не
+  дождались (`:projection_timeout`, `:projection_rebuilding`).
+  """
+  @type awaited :: :projected | :accepted
 
   @doc "Событие модуля из `events:` → read-модель."
   @callback project(event :: Es.Event.t()) :: Result.unit()
@@ -519,6 +532,27 @@ defmodule Core.Es.Projection do
               Core.Result.unit()
 
       unquote_splicing(Enum.map(aggregates, &await_version_clause/1))
+
+      @doc """
+      Дождаться проекции по `wait:` и свести исход к тегу результата команды: `:projected` —
+      дождались, `:accepted` — не ждали или не дождались (`:projection_timeout`,
+      `:projection_rebuilding`). Исходы `await/3` — `Core.Es.Projection`, «Ожидание».
+      """
+      @spec awaited(unquote(modules), unquote(ids), :none | pos_integer()) ::
+              Core.Es.Projection.awaited()
+
+      unquote_splicing(Enum.map(aggregates, &awaited_clause/1))
+
+      @doc """
+      Дождаться события версии `version` потока агрегата `aggregate_id` по `wait:` и свести исход
+      к тегу результата команды: `:projected` — дождались, `:accepted` — не ждали или не дождались
+      (`:projection_timeout`, `:projection_rebuilding`). Исходы `await/4` — `Core.Es.Projection`,
+      «Ожидание».
+      """
+      @spec awaited(unquote(modules), unquote(ids), Core.Version.t(), :none | pos_integer()) ::
+              Core.Es.Projection.awaited()
+
+      unquote_splicing(Enum.map(aggregates, &awaited_version_clause/1))
     end
   end
 
@@ -565,6 +599,28 @@ defmodule Core.Es.Projection do
           :ok -> :ok
           {:error, %Core.Error{} = error} -> {:error, error}
         end
+      end
+    end
+  end
+
+  defp awaited_clause({aggregate, id, _type}) do
+    quote generated: true do
+      def awaited(unquote(aggregate), %unquote(id){}, :none), do: :accepted
+
+      def awaited(unquote(aggregate), %unquote(id){} = aggregate_id, timeout)
+          when is_integer(timeout) and timeout > 0 do
+        Core.Es.Projection.awaited_outcome(await(unquote(aggregate), aggregate_id, timeout))
+      end
+    end
+  end
+
+  defp awaited_version_clause({aggregate, id, _type}) do
+    quote generated: true do
+      def awaited(unquote(aggregate), %unquote(id){}, %Core.Version{}, :none), do: :accepted
+
+      def awaited(unquote(aggregate), %unquote(id){} = aggregate_id, %Core.Version{} = version, timeout)
+          when is_integer(timeout) and timeout > 0 do
+        Core.Es.Projection.awaited_outcome(await(unquote(aggregate), aggregate_id, version, timeout))
       end
     end
   end
@@ -620,4 +676,10 @@ defmodule Core.Es.Projection do
       doc: "Сколько ждать проекцию, мс; `:none` — не ждать."
     ]
   end
+
+  @doc false
+  @spec awaited_outcome(Result.unit()) :: awaited()
+
+  def awaited_outcome(:ok), do: :projected
+  def awaited_outcome({:error, %Error{}}), do: :accepted
 end

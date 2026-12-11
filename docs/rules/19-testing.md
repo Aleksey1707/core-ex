@@ -393,11 +393,11 @@ assert :ok = Core.Es.Projection.Test.run_until_idle(Project.Domain.<BC>.Account.
 assert {:ok, %Account.View{status: :open}} = Account.ReadRepo.get(id, :current, context)
 ```
 
-Usecase с `Projection.await/3` тест MUST гонять на тестовом дереве `enabled: false`,
-`await: :inline` из `config/test.exs`: без него читателей нет, чекпоинт стоит и `await` не
-дождётся ничего, а с ним `await` прогоняет проекцию до `:idle` в процессе теста, как
-`run_until_idle`, и падает `RuntimeError` на `:locked`, `:outdated` и ошибке пачки. `await/4`
-без события версии после `:idle` отдаёт `:projection_timeout`: реакцию другого контекста тест
+Usecase с `Projection.awaited/3` тест MUST гонять на тестовом дереве `enabled: false`,
+`await: :inline` из `config/test.exs`: без него читателей нет, чекпоинт стоит и ожидание не
+дождётся ничего, а с ним ожидание прогоняет проекцию до `:idle` в процессе теста, как
+`run_until_idle`, и падает `RuntimeError` на `:locked`, `:outdated` и ошибке пачки. `awaited/4`
+без события версии после `:idle` отдаёт `:accepted`: реакцию другого контекста тест
 не исполняет (ADR-0080). Такой тест —
 тоже `ProjectTest.DataCase, async: false`. Ждать на живом дереве — подняв его своим `start_link`,
 правкой отметки или env приложения — потребитель MUST NOT: к ветке неготовой read-модели ведёт

@@ -145,14 +145,15 @@ end
 `enabled: false, await: :inline` — `deps/core/docs/rules/19-testing.md`, «Event-sourced
 агрегат», «Совместимость событий» и «Проекции».
 
-Ветку `:accepted` usecase с ожиданием (`:projection_timeout` / `:projection_rebuilding` →
-`{:accepted, id, version}`, `10-architecture.md`, «Usecases») приложение MUST проверять тестом
-usecase через `Core.Es.Projection.Test.with_rebuilding/2` в `ProjectTest.DataCase, async: false` —
-**одним** на модуль usecases, который ждёт проекцию: ветка живёт в его хелпере ожидания, и у
-каждого модуля она своя. Ответ 202 на `:accepted` у всех контроллеров один, и его покрывает тест
-хелпера `ProjectWeb.Accepted` как чистой функции: `ConnCase` ради ветки не нужен. Механика и запрет
-доводить тест до `:projection_timeout` — `deps/core/docs/rules/19-testing.md`, «Ветка неготовой
-read-модели».
+Ветку `:accepted` из ожидания (`:projection_timeout` / `:projection_rebuilding` →
+`{:accepted, id, version}`, `10-architecture.md`, «Usecases») покрывают тесты библиотеки:
+сгенерированный `awaited/3`/`awaited/4` сводит оба исхода к `:accepted`, и копировать эту проверку
+в каждый модуль usecases MUST NOT. Тест usecase приложения проверяет свой `wait:` — `:projected` с
+представлением и `:none` с `:accepted`; отказ чтения представления после commit — тоже `:accepted`,
+и он app-specific. Ответ 202 на `:accepted` у всех контроллеров один, и его покрывает тест хелпера
+`ProjectWeb.Accepted` как чистой функции: `ConnCase` ради ветки не нужен. Механика ветки неготовой
+read-модели (`Core.Es.Projection.Test.with_rebuilding/2`) остаётся для тестов, которым она нужна, —
+`deps/core/docs/rules/19-testing.md`, «Ветка неготовой read-модели».
 
 Тест хелпера MUST проходить три ветки `Prefer` (`15-web-api.md`, «Ожидание проекции»): без заголовка
 `wait/1` отдаёт предел хелпера, на `respond-async` — `:none`, на `wait=N` — урезанный таймаут;

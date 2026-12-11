@@ -207,13 +207,13 @@ notifications: [hostname: System.fetch_env!("DB_DIRECT_HOST"), port: 5432]
 ## Read-after-write
 
 Когда вызывающий сразу после команды читает read-модель, изменяющий usecase после commit ждёт
-проекцию — `Projection.await(Agg, %Agg.ID{} = aggregate_id, timeout)` у модуля своей проекции.
+проекцию — `Projection.awaited(Agg, %Agg.ID{} = aggregate_id, wait)` у модуля своей проекции.
 Цель — последнее событие потока агрегата на момент вызова; `Agg` — владелец потока, которого
 называет `aggregate:` семейства событий: event-sourced агрегат, state-stored сущность или
-`Core.Es.Personal`. `await/3` генерирует `use Core.Es.Projection` — clause на каждый агрегат, чьи
-события есть в `events:`: агрегат не из `events:`, ID другого агрегата и невозможная clause по
-результату — предупреждение при сборке. Два владельца потока с общим ID в `events:` собираются:
-clauses различаются агрегатом.
+`Core.Es.Personal`. `awaited/3` генерирует `use Core.Es.Projection` — clause на каждый агрегат,
+чьи события есть в `events:`: агрегат не из `events:`, ID другого агрегата и невозможная clause
+по результату — предупреждение при сборке. Два владельца потока с общим ID в `events:`
+собираются: clauses различаются агрегатом.
 Исходы, опрос и режим `:inline` тестового дерева — moduledoc `Core.Es.Projection`, «Ожидание»;
 место вызова — после commit, вне `Transact.run` (`20-agreements.md`, CQS); тест —
 `19-testing.md`, «Проекции». Реализацию `Core.Es.Projection.Await.run/6` (`@doc false`) звать
@@ -222,7 +222,10 @@ MUST NOT: модуль проекции и тип агрегата в ней —
 Готовность ждать задаёт вызывающий, а ждёт usecase: проекция — внутреннее устройство контекста и
 в его `exports` не входит, так что web и другой контекст её не видят. Изменяющий usecase
 event-sourced агрегата принимает `wait: :none | pos_integer()` — не ждать или ждать не дольше
-стольких мс, по умолчанию `:none` — и после commit, вне транзакции, зовёт `await/3` литерально.
+стольких мс, по умолчанию `:none` — и после commit, вне транзакции, зовёт `awaited/3` литерально:
+`awaited` — документированный путь команды, `await/3` остаётся для query-пути и тестов.
+Рукописная копия хелпера ожидания (`defp awaited/2` с разбором исходов) MUST NOT: та же политика
+уже сгенерирована, и копия разойдётся с ней при правке кодов.
 Ключ в схеме опций usecase (`20-agreements.md`, «Схема опций функции») —
 `Core.Es.Projection.wait_option/0`; своё описание ключа MUST NOT: копия расходится с контрактом.
 Возвраты по `wait:` — `deps/core/docs/rules/app/10-architecture.md`, «Usecases»; HTTP-граница
@@ -233,18 +236,17 @@ mix-таска) правило не различает.
 
 Ответить итогом реакции другого контекста MAY только тот usecase, который знает версию её события
 по модели агрегата: следующее событие после его записи пишет только реакция. Такой usecase ждёт
-событие этой версии — `Projection.await(Agg, %Agg.ID{} = id, %Core.Version{} = version, timeout)`,
-в том числе ещё не записанное. Условия — те же, что у `await/3`: только по `wait:`, после commit,
-литеральный вызов, ID сужен. Реакция не успела — тот же `:projection_timeout` и исход
-`:accepted`: отличить медленную реакцию от упавшей ожидание не может, это показывает трейс
-(ADR-0080).
+событие этой версии — `Projection.awaited(Agg, %Agg.ID{} = id, %Core.Version{} = version, wait)`,
+в том числе ещё не записанное. Условия — те же, что у `awaited/3`: только по `wait:`, после
+commit, литеральный вызов, ID сужен. Реакция не успела — тот же исход `:accepted`: отличить
+медленную реакцию от упавшей ожидание не может, это показывает трейс (ADR-0080).
 
 Тот же `wait:` MAY принимать запрос `Query`, который зовёт другой контекст: реакция на событие
 агрегата читает его read-модель только через экспортированный запрос, и ждать проекцию до чтения
 может только сам запрос (ADR-0047). Проверки доступа у `Query` нет — её сделал usecase
-вызывающего (ADR-0053). Запрос ждёт **до** чтения; не дождался — `{:error, %Error{}}` с
-кодом ожидания: записи у запроса нет, отдавать успехом нечего, а реакция по ошибке повторяет
-сообщение. Ожидание — чтение, и CQS запрос не нарушает.
+вызывающего (ADR-0053). Запрос ждёт **до** чтения литеральным `Projection.await/3`; не
+дождался — `{:error, %Error{}}` с кодом ожидания: записи у запроса нет, отдавать успехом нечего,
+а реакция по ошибке повторяет сообщение. Ожидание — чтение, и CQS запрос не нарушает.
 
 `:projected` читает представление тем же запросом, что отдаёт его актору (`get` актора или общий
 `<Aggregate>.Usecases.get`), а не ReadRepo напрямую: проверка доступа на чтение и ACL-фильтр
@@ -263,12 +265,12 @@ Read-модель, чьё View отдаётся после `await`, не кеш�
 
 - ID на месте вызова MUST быть сужен до `%Agg.ID{}` — паттерном в голове функции с вызовом или в
   `with`: ID из параметра без сужения сборка не сверяет, и ловится только агрегат не из `events:`.
-- Хелпер, который зовёт `projection.await(agg, id, timeout)` через модуль-переменную, MUST NOT:
-  сборка не проверяет ни агрегат, ни ID.
+- Хелпер, который зовёт `projection.awaited(agg, id, wait)` или `projection.await(agg, id, timeout)`
+  через модуль-переменную, MUST NOT: сборка не проверяет ни агрегат, ни ID.
 
 Проверяется: предупреждение при сборке вызывающего — агрегат не из `events:`, ID другого агрегата,
-невозможная clause по результату `await/3` и `await/4`, версия не `%Core.Version{}`, в том числе в
-хелпере ожидания usecase (`make consumer-check`).
+невозможная clause по результату `awaited/3` и `awaited/4`, у публичных `await/3` и `await/4` — те
+же проверки, версия не `%Core.Version{}` (`make consumer-check`).
 
 Сломанный быстрый путь ожидания — `LISTEN` через пулер, `notifications: false` на одной из
 нескольких нод — ошибкой не виден: ожидание доходит шагами страховки (ADR-0013). Слушатель ноды,
@@ -285,8 +287,9 @@ histogram_quantile(0.5, sum by (le, projection)
 ```
 
 `:projection_timeout` и `:projection_rebuilding` — не отказ команды: запись уже закоммичена.
-Повтор команды по ним MUST NOT — команда исполнится второй раз; usecase с `wait:` MUST отдавать по
-ним успех записи без представления — `{:accepted, id, version}`, а не ошибку.
+Повтор команды по ним MUST NOT — команда исполнится второй раз; `awaited/3` и `awaited/4` сводят
+оба исхода к `:accepted`, и usecase с `wait:` MUST отдавать по ним успех записи без
+представления — `{:accepted, id, version}`, а не ошибку.
 
 ```elixir
 # хорошо — Account.Query, его зовёт реакция другого контекста: ждёт до чтения
@@ -313,7 +316,7 @@ defp awaited_read(%Account.ID{} = id, timeout) when is_integer(timeout),
 with {:error, %Error{code: :projection_timeout}} <- open_and_await(id, params, context),
      do: open_and_await(id, params, context)
 
-# плохо — реализация ожидания мимо await/3: ID другого агрегата сборка не видит
+# плохо — реализация ожидания мимо awaited/3: ID другого агрегата сборка не видит
 Core.Es.Projection.Await.run(projection, projection.__es_projection__(), "account", order_id, :current, 5_000)
 
 # плохо — ожидание без `wait:`: вызывающий, которому read-модель не нужна, платит ожиданием
@@ -321,16 +324,26 @@ with {:ok, version} <- write(id, expected, context),
      :ok <- Account.Projection.await(Account, id, 5_000),
      do: {:ok, version}
 
+# плохо — рукописная копия политики ожидания: та же логика, что у сгенерированного awaited/3
+defp awaited(%Account.ID{}, :none), do: :accepted
+
+defp awaited(%Account.ID{} = id, timeout) when is_integer(timeout) do
+  case Account.Projection.await(Account, id, timeout) do
+    :ok -> :projected
+    {:error, %Error{code: code}} when code in ~w(projection_timeout projection_rebuilding)a -> :accepted
+  end
+end
+
 # плохо — ID параметром defp без сужения: ID другого агрегата сборка не видит
-defp awaited(id, timeout), do: Account.Projection.await(Account, id, timeout)
+defp awaited_for(id, wait), do: Account.Projection.awaited(Account, id, wait)
 
 # плохо — своё описание ключа: копия расходится с контрактом (`wait: 0` проходит)
 @opts_schema [wait: [type: {:or, [{:in, [:none]}, :non_neg_integer]}, default: :none, doc: "…"]]
 
-# хорошо — после commit ждёт по `wait:` (ключ — `wait_option/0`), ID сужен в голове хелпера, исход
-# ожидания — не ошибка
+# хорошо — после commit ждёт по `wait:` (ключ — `wait_option/0`), ID сужен в голове функции,
+# исход ожидания — не ошибка
 with {:ok, version} <- write(id, expected, context) do
-  case awaited(id, Keyword.fetch!(opts, :wait)) do
+  case Account.Projection.awaited(Account, id, Keyword.fetch!(opts, :wait)) do
     :projected -> projected(id, version, context)
     :accepted -> {:ok, {:accepted, id, version}}
   end
@@ -340,15 +353,6 @@ defp projected(%Account.ID{} = id, version, context) do
   case Account.Usecases.get(id, context) do
     {:ok, view} -> {:ok, {:projected, view}}
     {:error, _} -> {:ok, {:accepted, id, version}}
-  end
-end
-
-defp awaited(%Account.ID{}, :none), do: :accepted
-
-defp awaited(%Account.ID{} = id, timeout) when is_integer(timeout) do
-  case Account.Projection.await(Account, id, timeout) do
-    :ok -> :projected
-    {:error, %Error{code: code}} when code in ~w(projection_timeout projection_rebuilding)a -> :accepted
   end
 end
 ```

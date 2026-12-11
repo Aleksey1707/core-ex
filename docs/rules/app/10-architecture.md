@@ -749,8 +749,10 @@ Read-модель по назначению держит свои модули �
   повторный: шаги задачи MUST быть идемпотентны (ADR-0048).
 - Команда event-sourced агрегата MUST принимать `wait: :none | pos_integer()` последней опцией
   (`opts \\ []`, по умолчанию `:none`, ключ схемы — `Core.Es.Projection.wait_option/0`) и по ней
-  после commit, вне транзакции, ждать проекцию литеральным `Projection.await/3` —
-  `deps/core/docs/rules/22-projections.md`, «Read-after-write»:
+  после commit, вне транзакции, ждать проекцию литеральным `Projection.awaited/3`; исход
+  `:projection_timeout` или `:projection_rebuilding` сгенерированный хелпер сводит к
+  `:accepted`, рукописный разбор исходов MUST NOT — `deps/core/docs/rules/22-projections.md`,
+  «Read-after-write»:
   `Prefer` понимает каждая команда event-sourced агрегата (`15-web-api.md`, «Ожидание проекции»), а
   другой вызывающий, который после записи читает read-модель, — тем же `wait:`; вида вызывающего
   правило не различает. Команда агрегата без read-модели `wait:` не принимает: ждать нечего, и её
@@ -758,9 +760,10 @@ Read-модель по назначению держит свои модули �
 - Команда над несколькими event-sourced агрегатами ждёт проекцию того агрегата, чьё представление
   отдаёт, и называет его в `@doc`; в `{:accepted, id, version}` — его ID и версия.
 - Запрос `Query`, который зовёт другой контекст, MAY принимать тот же `wait:` и ждать проекцию
-  **до** чтения: реакция на событие агрегата другого контекста читает его read-модель
-  только этим запросом, а проекция и ReadRepo в `exports` не входят. Не дождался — ошибка ожидания,
-  а не устаревшее представление (`deps/core/docs/rules/22-projections.md`, «Read-after-write»).
+  **до** чтения литеральным `Projection.await/3`: реакция на событие агрегата другого контекста
+  читает его read-модель только этим запросом, а проекция и ReadRepo в `exports` не входят. Не
+  дождался — ошибка ожидания, а не устаревшее представление
+  (`deps/core/docs/rules/22-projections.md`, «Read-after-write»).
 - Чтение доменного состояния агрегата без отставания проекции (решение другого контекста по
   состоянию учётной записи) — read-модель без таблицы над write-репозиторием агрегата и её
   `<ReadModel>.Query` (`13-repos.md`, «Read-модель»), а не экспорт репозитория.
@@ -876,8 +879,8 @@ end
 
 ```elixir
 # event-sourced создание — исходы команды; запись — `get_decision` и `append` под
-# `Es.Transact.run` в `write_open/3`, хелперы `awaited/2` и `projected/3` —
-# `deps/core/docs/rules/22-projections.md`, «Read-after-write»
+# `Es.Transact.run` в `write_open/3`, `awaited/3` генерирует проекция, `projected/3` — чтение
+# представления после ожидания: `deps/core/docs/rules/22-projections.md`, «Read-after-write»
 @opts_schema [wait: Core.Es.Projection.wait_option()]
 @doc """
 Открыть счёт.
@@ -890,7 +893,7 @@ def open(%Agg.Name{} = name, %Context{} = context, opts \\ []) do
   with :ok <- check_user(~w(create)a, context),
        {:ok, by} <- CurrentUser.get(context),
        {:ok, {id, version}} <- write_open(name, by, context) do
-    case awaited(id, Keyword.fetch!(opts, :wait)) do
+    case Agg.Projection.awaited(Agg, id, Keyword.fetch!(opts, :wait)) do
       :projected -> projected(id, version, context)
       :accepted -> {:ok, {:accepted, id, version}}
     end

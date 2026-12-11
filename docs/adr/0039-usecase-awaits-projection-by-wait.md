@@ -1,5 +1,10 @@
 # Usecase ждёт проекцию по `wait:`, web выбирает только статус
 
+Частично заменён ADR-0110 (`0110-generated-projection-wait-outcome.md`): исход ожидания сводит
+сгенерированный `awaited/3`/`awaited/4`, а рукописный хелпер ожидания в usecase больше не пишется.
+Остальное решение — `wait:` у команды, исходы `:projected`/`:accepted`, почему ждёт usecase — в
+силе.
+
 Изменяющий usecase event-sourced агрегата принимает `wait: :none | pos_integer()` и после commit,
 вне транзакции, сам ждёт проекцию литеральным `Projection.await/3`. Дождавшись, команда отдаёт
 представление, создание — `{id, version}`; не дождавшись — `{:accepted, id, version}`.

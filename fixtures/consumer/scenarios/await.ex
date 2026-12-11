@@ -1,11 +1,13 @@
 defmodule ConsumerTest.Await do
-  @moduledoc "`Projection.await/3` и `await/4`: агрегат, ID, версия, результат; ожидание в usecase с `wait:`."
+  @moduledoc """
+  `Projection.await/3`, `await/4`, `awaited/3` и `awaited/4`: агрегат, ID, версия, результат;
+  ожидание в usecase с `wait:`.
+  """
 
   alias Consumer.Domain.Sales.Account
   alias Consumer.Domain.Sales.Order
   alias Consumer.Domain.Sales.Ping
   alias Consumer.Domain.Sales.Activity.Projection
-  alias Core.Error
   alias Core.Version
 
   # G4 — ID другого агрегата
@@ -47,20 +49,41 @@ defmodule ConsumerTest.Await do
     # expect: incompatible types given to Consumer.Domain.Sales.Activity.Projection.await/4
     do: Projection.await(Account, id, 2, 100)
 
-  # G4w — usecase заказа с `wait:`: хелпер ожидания скопирован у счёта, и агрегат в `await` — счёт
-  def g4w_wait_foreign_aggregate(%Order.ID{} = id, opts),
-    do: {:ok, {awaited(id, Keyword.get(opts, :wait, :none)), id}}
+  # G4w — usecase заказа с `wait:`: ID заказа в ожидании счёта
+  def g4w_wait_foreign_id(%Order.ID{} = id, opts),
+    # expect: incompatible types given to Consumer.Domain.Sales.Activity.Projection.awaited/3
+    do: {:ok, {Projection.awaited(Account, id, Keyword.get(opts, :wait, :none)), id}}
 
-  # ---
+  # G4wa — `awaited/3`: `:none` тоже сверяет агрегат, а его нет в `events:`
+  def g4wa_wait_foreign_aggregate(%Ping.ID{} = id),
+    # expect: incompatible types given to Consumer.Domain.Sales.Activity.Projection.awaited/3
+    do: Projection.awaited(Ping, id, :none)
 
-  defp awaited(%Order.ID{}, :none), do: :accepted
+  # G4wb — `awaited/3`: ID другого агрегата
+  def g4wb_wait_foreign_id(%Order.ID{} = id),
+    # expect: incompatible types given to Consumer.Domain.Sales.Activity.Projection.awaited/3
+    do: Projection.awaited(Account, id, 100)
 
-  defp awaited(%Order.ID{} = id, timeout) when is_integer(timeout) do
-    # expect: incompatible types given to Consumer.Domain.Sales.Activity.Projection.await/3
-    case Projection.await(Account, id, timeout) do
-      :ok -> :projected
-      {:error, %Error{code: code}} when code in ~w(projection_timeout projection_rebuilding)a -> :accepted
+  # G4wc — `awaited/3`: невозможная clause по результату
+  def g4wc_case_accepted(%Account.ID{} = id) do
+    case Projection.awaited(Account, id, 100) do
+      :projected -> :ok
+      # expect: the following clause will never match
+      {:ok, _} -> :ok
+      :accepted -> :error
     end
+  end
+
+  # G4wv — `awaited/4`: ID другого агрегата
+  def g4wv_wait_foreign_id(%Order.ID{} = id, %Version{} = version),
+    # expect: incompatible types given to Consumer.Domain.Sales.Activity.Projection.awaited/4
+    do: Projection.awaited(Account, id, version, 100)
+
+  # G4wg — `awaited/3` и `awaited/4`: агрегат и ID проекции — предупреждений нет
+  def g4wg_wait(%Account.ID{} = id, %Version{} = version, opts) do
+    wait = Keyword.get(opts, :wait, :none)
+
+    {:ok, {Projection.awaited(Account, id, wait), Projection.awaited(Account, id, version, wait)}}
   end
 end
 

@@ -30,9 +30,9 @@ Core.Cache.Invalidator` (инвалидатор) и `Core.Cache.ReadRepo.Supervi
 - Negative caching MUST NOT: `not_found` и любой `{:error, _}` от store в кеш не кладётся —
   иначе чтение сразу после создания зафиксирует отсутствие записи на весь TTL, и событийная
   инвалидация не поможет: события по несуществовавшему id не было.
-- Read-модель, чьё View отдаётся после `Projection.await/3` или `await/4` (`:projected` или
-  `Query` с `wait:`), MUST NOT кешироваться: событийная инвалидация идёт через очередь и не
-  обязана опережать `await`, поэтому GET клиента увидел бы снимок до инвалидации
+- Read-модель, чьё View отдаётся после `Projection.awaited/3`, `awaited/4` или `await/3`
+  (`:projected` или `Query` с `wait:`), MUST NOT кешироваться: событийная инвалидация идёт через
+  очередь и не обязана опережать ожидание, поэтому GET клиента увидел бы снимок до инвалидации
   (`deps/core/docs/rules/22-projections.md`, «Read-after-write»; `15-web-api.md`, «Ожидание
   проекции»). Исключение — read-модель на проекции, которую кешируют и чей инвалидатор сам
   ждёт проекцию (`await:` у топика): её View команды не отдают.
@@ -82,8 +82,8 @@ def scope(%Core.Context{} = context, _opts), do: context.actor_id
    уничтожения ключа до TTL (`deps/core/docs/rules/22-projections.md`, «Персональные данные»).
    Таблицы read-модели чистит проекция, кеш живёт до TTL (`23-personal-data.md`, «Usecase
    уничтожения»).
-8. Read-модель, чьё View отдаётся после `Projection.await/3` или `await/4` (`:projected` или
-   `Query` с `wait:`), не кешируется — MUST NOT.
+8. Read-модель, чьё View отдаётся после `Projection.awaited/3`, `awaited/4` или `await/3`
+   (`:projected` или `Query` с `wait:`), не кешируется — MUST NOT.
 9. Выгода доказана замером (`20-agreements.md`, «Решения о производительности»): сценарий
    `bench/<read_model>_cache_bench.exs` меряет чтение `.Pg`, попадание `.Cached` и промах
    `.Cached` с записью в кеш. По ним считается точка безубыточности — доля попаданий, ниже

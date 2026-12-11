@@ -194,17 +194,8 @@ defmodule Consumer.Domain.Sales.Account.Client.Usecases do
       end)
 
     with {:ok, version} <- written,
-         do: {:ok, {awaited(id, Keyword.fetch!(opts, :wait)), id, version}}
-  end
-
-  # ---
-
-  defp awaited(%Account.ID{}, :none), do: :accepted
-
-  defp awaited(%Account.ID{} = id, timeout) when is_integer(timeout) do
-    case Activity.Projection.await(Account, id, timeout) do
-      :ok -> :projected
-      {:error, %Error{code: code}} when code in ~w(projection_timeout projection_rebuilding)a -> :accepted
-    end
+         do:
+           {:ok,
+            {Activity.Projection.awaited(Account, id, Keyword.fetch!(opts, :wait)), id, version}}
   end
 end

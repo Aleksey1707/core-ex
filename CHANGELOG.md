@@ -399,6 +399,19 @@
 
 ### Новое
 
+- **Ожидание проекции по `wait:` — сгенерированные `awaited/3` и `awaited/4`.** `use
+  Core.Es.Projection` генерирует рядом с `await/3` и `await/4` хелперы, которые сводят исход
+  ожидания к тегу результата команды: `:projected` — проекция дождалась, `:accepted` — не ждали
+  (`:none`) или не дождались (`:projection_timeout`, `:projection_rebuilding`). Тип —
+  `Core.Es.Projection.awaited/0`. Рукописная копия `defp awaited/2` в usecase больше не нужна:
+  `docs/rules/22-projections.md` и `docs/rules/app/10-architecture.md` велят звать сгенерированный
+  хелпер, а `await/3` оставляет query-пути и тестам. Той же правкой сняты упоминания рукописного
+  ожидания как пути команды в `19-testing.md`, `20-agreements.md`, `app/16-caching.md`,
+  `app/19-testing.md` и `app/23-personal-data.md`. Правка потребителя: удалить приватный хелпер
+  и заменить вызов на `<Проекция>.awaited(Agg, id, Keyword.fetch!(opts, :wait))`; версионный —
+  `awaited(Agg, id, version, wait)`. Поведение и исходы команды не меняются, рукописный код
+  продолжает собираться. Решение — ADR-0110.
+
 - **Дерево кеша read-модели — `Core.Cache.ReadRepo.Supervisor`.** Один корень в
   `children/0` каталога read-модели поднимает Cachex фасада и подписчиков инвалидатора:
   `cache:` — фасад, `name:` — имя дерева (из него и топика строятся имена процессов),
