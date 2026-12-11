@@ -38,7 +38,8 @@ defmodule Project.Domain.Orders.Order.Client.Usecases do
     command = %Cmd.Place{item: item, by: ActorID.new(), at: Es.Event.At.now!()}
 
     with {:ok, version} <- Order.Process.execute(id, :current, command, context),
-         do: {:ok, {Order.Projection.awaited(Order, id, Keyword.fetch!(opts, :wait)), id, version}}
+         awaited = Order.Projection.awaited(Order, id, Keyword.fetch!(opts, :wait)),
+         do: {:ok, {awaited, id, version}}
   end
 
   @opts_schema [wait: Core.Es.Projection.wait_option()]
@@ -56,7 +57,8 @@ defmodule Project.Domain.Orders.Order.Client.Usecases do
     command = %Cmd.ChangeItem{item: item, by: ActorID.new(), at: Es.Event.At.now!()}
 
     with {:ok, version} <- Order.Process.execute(id, :current, command, context),
-         do: {:ok, {Order.Projection.awaited(Order, id, Keyword.fetch!(opts, :wait)), id, version}}
+         awaited = Order.Projection.awaited(Order, id, Keyword.fetch!(opts, :wait)),
+         do: {:ok, {awaited, id, version}}
   end
 
   @doc "Прочитать представление заказа через read-репозиторий."
