@@ -784,6 +784,24 @@ defmodule BoundaryLintTest do
     assert {_out, 0} = lint(dir)
   end
 
+  test "context-key — ContextKey без владельца", %{tmp_dir: dir} do
+    write(dir, "lib/context_key/x.ex", "defmodule ContextKey.X do\n  use Core.Context.Accessor, key: :x\nend\n")
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "`ContextKey.X` — аксессор ключа Context"
+  end
+
+  test "context-key — абсолютный путь к lib/ проверяется", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/my_app/current_user.ex",
+      "defmodule MyApp.CurrentUser do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
+    )
+
+    assert {out, 1} = lint(dir, [Path.join(dir, "lib")])
+    assert out =~ "`MyApp.CurrentUser` — аксессор ключа Context"
+  end
+
   defp write(dir, path, source) do
     path = Path.join(dir, path)
     File.mkdir_p!(Path.dirname(path))

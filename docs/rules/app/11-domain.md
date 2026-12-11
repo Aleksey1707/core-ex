@@ -283,8 +283,7 @@ App-код собирает контекст **только** через `Projec
 | `empty/0` | без `Sc` и без пользователя |
 
 Текущий пользователь адресуется аксессором (`use Core.Context.Accessor`), а не ключом map.
-Имя аксессора — `<Subsystem>.ContextKey.<Name>`, а у аккаунта-агрегата —
-`<Aggregate>.ContextKey.<Name>` (`deps/core/docs/rules/11-domain.md`, «Context»).
+Имя аксессора — по норме формы `ContextKey` (`deps/core/docs/rules/11-domain.md`, «Context»).
 Место аксессора MUST быть одним из двух. Если учётная запись — агрегат приложения, — каталог
 этого агрегата (`Project.Domain.<BC>.<Aggregate>.ContextKey.CurrentUser`), а не отдельная
 подсистема: его значение — ID этого агрегата, и прочие контексты ссылаются на него через `exports`

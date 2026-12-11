@@ -6,15 +6,16 @@
 #
 # Режим библиотеки проверяет главный инвариант «Core не знает потребителя»
 # (`docs/rules/10-architecture.md`), режим потребителя — что DI репозиториев (`Repo` и
-# `ReadRepo`) идёт через `Core.Config.repo!/1` (`docs/rules/13-repos.md`, «DI»), а в `lib/` —
-# что путь файла равен имени модуля, корень границы контекста — его модуль-оглавление с
-# `use Boundary`, а `Common` и срезов на уровне контекста нет (`docs/rules/app/10-architecture.md`,
-# «Раскладка»), проекция лежит в каталоге read-модели (`docs/rules/app/13-repos.md`), а корень web
-# состоит из поверхностей и модулей своей таблицы (`docs/rules/app/15-web-api.md`), а точка входа
-# не ссылается на `Query` контекста (`docs/rules/app/10-architecture.md`, «Usecases»). Направления
-# между контекстами держит Boundary при сборке, а не линтер. Норму ввела библиотека, поэтому
-# инструмент живёт здесь: потребитель зовёт скрипт из `deps/core/scripts/`, и путь правил в его
-# сообщениях — от корня потребителя.
+# `ReadRepo`) идёт через `Core.Config.repo!/1` (`docs/rules/13-repos.md`, «DI»); оба режима —
+# что аксессор ключа Context назван `<Владелец>.ContextKey.<Ключ>` (`docs/rules/11-domain.md`,
+# «Context»), а в `lib/` — что путь файла равен имени модуля, корень границы контекста — его
+# модуль-оглавление с `use Boundary`, а `Common` и срезов на уровне контекста нет
+# (`docs/rules/app/10-architecture.md`, «Раскладка»), проекция лежит в каталоге read-модели
+# (`docs/rules/app/13-repos.md`), а корень web состоит из поверхностей и модулей своей таблицы
+# (`docs/rules/app/15-web-api.md`), а точка входа не ссылается на `Query` контекста
+# (`docs/rules/app/10-architecture.md`, «Usecases»). Направления между контекстами держит Boundary
+# при сборке, а не линтер. Норму ввела библиотека, поэтому инструмент живёт здесь: потребитель
+# зовёт скрипт из `deps/core/scripts/`, и путь правил в его сообщениях — от корня потребителя.
 
 defmodule BoundaryLint do
   @moduledoc false
@@ -127,7 +128,7 @@ defmodule BoundaryLint do
        web_root_violations(ast, path, known) ++
        entry_query_violations(ast, path, known) ++
        projection_violations(ast, path, root) ++
-       context_key_violations(ast, path, mode))
+       context_key_violations(ast, path, mode, root))
     |> Enum.reject(&allowed?(&1, markers))
     |> Enum.uniq_by(&{&1.line, &1.text})
     |> Enum.sort_by(& &1.line)
@@ -359,13 +360,13 @@ defmodule BoundaryLint do
   # `<Владелец>.ContextKey.<Ключ>` (`docs/rules/11-domain.md`, «Context»). Владельца линтер не
   # угадывает: проверяется только форма, а владелец — подсистема или каталог агрегата. Дерево
   # тестов не проверяется: норма — для `lib/`.
-  defp context_key_violations(ast, path, mode) do
-    if String.starts_with?(path, "lib/") do
+  defp context_key_violations(ast, path, mode, root) do
+    if context_key_scope?(path, mode, root) do
       doc = if mode == :consumer, do: "deps/core/docs/rules/11-domain.md", else: @domain
 
       for %{name: name, parts: parts, line: line, uses: uses} <- modules(ast),
           [:Core, :Context, :Accessor] in uses,
-          Enum.at(parts, -2) != :ContextKey do
+          not context_key_name?(parts) do
         violation(
           path,
           line,
@@ -379,6 +380,16 @@ defmodule BoundaryLint do
       []
     end
   end
+
+  # В библиотеке все файлы — `lib/`; у потребителя — только каталог, который обходится как `lib`
+  # (`layout_root/2`), включая абсолютный путь.
+  defp context_key_scope?(_path, :library, _root), do: true
+  defp context_key_scope?(_path, :consumer, nil), do: false
+
+  defp context_key_scope?(path, :consumer, root),
+    do: String.starts_with?(Path.expand(path), Path.expand(root) <> "/")
+
+  defp context_key_name?(parts), do: length(parts) >= 3 and Enum.at(parts, -2) == :ContextKey
 
   # ===== потребитель: модуль-оглавление — корень границы контекста =====
 

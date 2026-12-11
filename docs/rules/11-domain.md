@@ -1068,14 +1068,15 @@ View — не домен: инвариантов не держит и мутац
 - сгенерированные `exists?/1`, `find/1`, `get/1`, `get!/1`, `put/2`, `delete/1` —
   `defoverridable`; макрос инжектирует `alias Core.Context` и `alias Core.Error`.
 
-Конкретный ключ библиотеки живёт в namespace подсистемы, которая его читает: модуль с
+Конкретный ключ контекста живёт в namespace владельца: модуль с
 `use Core.Context.Accessor` MUST называться `<Subsystem>.ContextKey.<Name>`, а у
 аккаунта-агрегата — `<Aggregate>.ContextKey.<Name>`. `Core.Context` и `Context.Accessor` — носитель
 и builder, своих ключей не заводят. У библиотеки владелец — подсистема
 (`Core.Es.ContextKey.{Operation,Session,Basis}` для ключей конверта); у приложения — подсистема
 `Project.Auth` или каталог агрегата учётной записи
 (`deps/core/docs/rules/app/11-domain.md`, «Context»). Проверяется: правило `context-key`
-(`scripts/boundary_lint.exs`) в `make boundary-check` и `make consumer-check`; только `lib/`.
+(`scripts/boundary_lint.exs`): в библиотеке — `make boundary-check`, у потребителя —
+`boundary-check` (`boundary_lint --consumer`); только `lib/`.
 
 Позиция `%Context{}` в сигнатуре публичных usecase/repo-функций — `20-agreements.md`.
 

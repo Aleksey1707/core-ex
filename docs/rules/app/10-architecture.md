@@ -357,6 +357,7 @@ defmodule Project.Domain.<BC>.<Aggregate>.Repo do
 | `projection-layout` | проекция не ровно `<BC>.<ReadModel>.Projection`, отдельный модуль записи `*.Projector` под `ReadRepo` (`13-repos.md`, «Проекции read-модели») |
 | `web-root` | модуль в корне `ProjectWeb` вне таблицы и не поверхность (`15-web-api.md`, «Раскладка») |
 | `entry-query` | точка входа (`ProjectWeb`, `ProjectIngest`, `ProjectApp`, `Mix.Tasks`) ссылается на `Project.Domain.**.Query` («Usecases») |
+| `context-key` | модуль с `use Core.Context.Accessor` не под `<Владелец>.ContextKey.<Ключ>` («Context») |
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` (шаг `boundary-check`,
 `20-agreements.md`) — правила таблицы, только `lib/`.

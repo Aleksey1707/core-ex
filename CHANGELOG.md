@@ -14,6 +14,7 @@
     `Core.Context.Basis.find/1` → стало: `Core.Es.ContextKey.Operation.put/2`,
     `Core.Es.ContextKey.Session.put/2`, `Core.Es.ContextKey.Basis.find/1`.
   Форму проверяет правило `context-key` в `boundary_lint` (оба режима; только `lib/`).
+  Отступление гасит маркер `context-key` со ссылкой на `DEBT.md`.
 
 - **Прикладной аксессор контекста переезжает под `ContextKey`.** Норма общая для обоих ярусов
   (`docs/rules/app/11-domain.md`, «Context»): `<Aggregate>.CurrentUser` →
