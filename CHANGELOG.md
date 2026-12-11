@@ -4,6 +4,35 @@
 
 ### Ломающие изменения контракта
 
+- **Норма app-яруса: кеш read-модели собирается фасадом и деревом библиотеки.**
+  `docs/rules/app/16-caching.md` больше не велит писать `.Cached`, `.Invalidator` и
+  `<ReadRepo>.Supervisor` руками: новый кеш MUST объявлять `use Core.Cache.ReadRepo` и
+  `use Core.Cache.Invalidator`, а дерево `Core.Cache.ReadRepo.Supervisor` ставить в `children/0`
+  контекста (`docs/rules/app/17-otp-concurrency.md`). Набор событий топика выводится из кодека
+  семейства (`types/0` плюс ключи `__es_upcasts__/0`), локальный список строк и
+  `<Aggregate>.Event.names()` MUST NOT; битый `aggr_id` по умолчанию сбрасывает кеш целиком;
+  `invalidate/1` делает недоступными все ACL-скоупы id, а не «удаляет ключи»; read-модель на
+  проекции объявляет `await:` топика. Рукописный кеш SHOULD мигрировать при следующем касании.
+  Правка потребителя:
+  1. `<ReadRepo>.Cached` → `use Core.Cache.ReadRepo, behaviour: <ReadRepo>` (`scope:` — если
+     ACL-скоуп входил в ключ). Свои ключи, `Cachex.fetch`, разбор ошибок и эмиссию событий
+     `requests_total` удалить.
+  2. `<ReadRepo>.Invalidator` → `use Core.Cache.Invalidator, cache: <Cached>, topics: [...]`;
+     локальный список тегов и `<Aggregate>.Event.names()` удалить; у read-модели на проекции
+     добавить топику `await: <Проекция>`.
+  3. `<ReadRepo>.Supervisor` удалить; в `children/0` контекста — один корень
+     `{Core.Cache.ReadRepo.Supervisor, cache_opts()}`. `watch_list/0` и `stream_readers/0`
+     собирать функциями дерева, `caches/0` — из `cache/0` фасада. Читатель инвалидатора — только
+     `Core.Mq.Stream.Reader` (Kafka-инвалидатор невозможен), `instance:` курсора — из окружения.
+  4. Ключи `store:` и `ttl_ms:` остаются как были; тумблеры переезжают в `config/runtime.exs`
+     (`CACHE_ENABLED`, `CACHE_INVALIDATOR_ENABLED`), в prod оба включены.
+  5. Контрактный тест behaviour гонять на `.Pg` и `.Cached` (`docs/rules/app/19-testing.md`,
+     «Кеш»); доставку инвалидатору — `Core.Outbox.Test.drain/2` тем же обработчиком. Гонку чтения
+     с инвалидацией и passthrough исключений store тестами потребителя не дублировать.
+  Исходы обращений и счётчик `requests_total` не меняются; добавляются событие
+  `[:cache, :invalidation]`, счётчик `invalidations_total` и алерт `CacheInvalidationsBrokenId`
+  (`docs/rules/app/21-observability.md`). Решение и цена — ADR-0109.
+
 - **Тегированная форма union — ключ содержимого `content` вместо `fields`.** `dump` пишет
   `%{"type" => тег, "content" => содержимое}`, `load` читает только `content`; запись с
   `fields` — `:invalid_value`. Ключ был частью wire с 0.13.0 (`Core.Codec.Plugin, variants:`);

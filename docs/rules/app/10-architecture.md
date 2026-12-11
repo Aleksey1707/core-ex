@@ -381,8 +381,15 @@ defmodule Project.Domain.<BC>.<Aggregate>.Repo do
   `optional: true`, и без записи в `deps` адаптеров `Core.Mq.*` просто нет. После добавления или
   удаления клиента — `mix deps.compile core --force`, иначе адаптер останется в том состоянии, в
   каком его собрали.
-- Ключи под `:project` — только подмена конвенции `<Behaviour>.Pg` (`13-repos.md`), выбор
-  реализации порта (см. «Проверка доступа») и настройки подсистем самого приложения.
+- Кеш read-модели MUST объявлять `store:` и `ttl_ms:` под модулем фасада (`16-caching.md`,
+  «Конфигурация»); форму читает `Core.Config.cache!/1` на старте дерева. Cachex — такой же
+  optional-клиент: приложение без него собирается, а кеш читает store мимо кеша. После добавления
+  или удаления Cachex — `mix deps.compile core --force`. В prod тумблеры `CACHE_ENABLED` и
+  `CACHE_INVALIDATOR_ENABLED` MUST быть включены, и выкатка сверяет их значение: выключенный корень
+  оставляет все чтения в store, выключенный инвалидатор — устаревшее значение до TTL.
+- Ключи под `:project` — только подмена конвенции `<Behaviour>.Pg` (`13-repos.md`), опции кеша
+  (`store:`, `ttl_ms:`, тумблеры дерева), выбор реализации порта (см. «Проверка доступа») и
+  настройки подсистем самого приложения.
 - Ключ `config :core, Core.Security.Secret` и проверка `Core.Security.Secret.ensure_configured!/0` —
   только приложению, использующему `Core.Security.Secret`: приложение без него секрет не
   настраивает и проверку не зовёт.
@@ -410,8 +417,8 @@ Core.Security.Secret.ensure_configured!()
 | Файл | Что в нём |
 |---|---|
 | `config.exs` | `compile_env` и DI-подмены: `config :core` (`otp_app`, `telemetry_prefix`), подмена `<Behaviour>.Pg` (`13-repos.md`, «DI»), `.Cached` и TTL кеша (`16-caching.md`, «Конфигурация»), реализация и реестр порта `Project.Authz` (см. «Проверка доступа»), автостарт `oban_met` (`21-observability.md`, «Oban Web») |
-| `runtime.exs` | env и тумблеры: `OUTBOX_*` (`14-events-outbox.md`, «Конфигурация»), тумблеры поддеревьев и опции процессов, `ES_PROJECTIONS_*` (`17-otp-concurrency.md`), тумблер инвалидатора кеша (`16-caching.md`) |
-| `test.exs` | тестовый overlay: очередь выключена (`14-events-outbox.md`), кеш на `.Pg` (`16-caching.md`), тестовый plug HTTP-клиентов (`19-testing.md`, «Внешние зависимости»), мок порта `Project.Authz` (`19-testing.md`, «Проверка доступа»), служебные эндпоинты и PromEx выключены (`21-observability.md`, «Служебный эндпоинт», «Сервер метрик») |
+| `runtime.exs` | env и тумблеры: `OUTBOX_*` (`14-events-outbox.md`, «Конфигурация»), тумблеры поддеревьев и опции процессов, `ES_PROJECTIONS_*` (`17-otp-concurrency.md`), тумблеры кеша `CACHE_ENABLED` и инвалидатора `CACHE_INVALIDATOR_ENABLED` (`16-caching.md`, «Конфигурация») |
+| `test.exs` | тестовый overlay: очередь выключена (`14-events-outbox.md`), кеш на `.Pg`, инвалидатор выключен (`16-caching.md`), тестовый plug HTTP-клиентов (`19-testing.md`, «Внешние зависимости»), мок порта `Project.Authz` (`19-testing.md`, «Проверка доступа»), служебные эндпоинты и PromEx выключены (`21-observability.md`, «Служебный эндпоинт», «Сервер метрик») |
 | `dev.exs`, `prod.exs` | настройки окружения без секретов и env: уровень логов, `debug_errors`, `force_ssl` |
 
 Секреты площадок и чтение env в `dev.exs` / `prod.exs` MUST NOT, их место — `runtime.exs`:

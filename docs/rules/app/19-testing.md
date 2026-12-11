@@ -224,6 +224,36 @@ read-модели».
 - Презентер, который что-то не отдаёт наружу (ключ хранилища, внутренний идентификатор), MUST
   иметь тест именно на это (`12-errors.md`).
 
+## Кеш
+
+- Контрактный тест behaviour MUST гоняться и на `.Pg`, и на `.Cached`: подмена реализации не
+  меняет контракт read-репозитория (`16-caching.md`). Публичного кейса кеша библиотека не даёт —
+  набор остаётся нормой потребителя (`deps/core/docs/rules/19-testing.md`).
+- `.Cached` проверяется на поднятом дереве кеша библиотеки (`17-otp-concurrency.md`, «Дерево кеша
+  read-модели»); подмена store на дублёра — опцией вызова `store:`, а не второй конфигурацией.
+- Инвалидатор в тестах гоняется тем же обработчиком, что в проде: список для
+  `Core.Outbox.Test.drain/2` собирается из `topics/0`, `from_message/1` и `on_message/3`, а не
+  переписывается тестом. Инвалидатор при этом выключен подчинённым тумблером дерева.
+- Гонку «чтение до инвалидации» и исходы исключений store тест потребителя MUST NOT дублировать:
+  их держит библиотека. Проверяется поведение через публичный API: промах → попадание → событие →
+  свежее значение.
+
+```elixir
+# хорошо — тот же обработчик, что в проде; инвалидатор выключен подчинённым тумблером
+subscribers =
+  Enum.map(<ReadModel>.ReadRepo.Invalidator.topics(), fn {topic, _opts} ->
+    [
+      name: <ReadModel>.ReadRepo.Invalidator,
+      topic: topic,
+      from_message: &<ReadModel>.ReadRepo.Invalidator.from_message/1,
+      on_message: &<ReadModel>.ReadRepo.Invalidator.on_message/3
+    ]
+  end)
+
+:ok = Core.Outbox.Test.drain(subscribers, context_factory: &Project.ContextFactory.system/0)
+assert Core.Outbox.Test.dead_letters(self()) == []
+```
+
 ## Внешние зависимости
 
 - HTTP-клиенты — через тестовый plug из `config/test.exs`; живые вызовы MUST NOT.

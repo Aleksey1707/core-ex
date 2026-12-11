@@ -36,6 +36,11 @@ OTel-метрики библиотека **не** вводит: дублиров
 не эмитит: исход считает только инвалидатор. Оба события собирает `Core.Cache.PromEx` —
 счётчики `requests_total` и `invalidations_total` с метками `cache` и `result`.
 
+Выключенный подчинённым тумблером инвалидатор не эмитит `[:cache, :invalidation]`; исчезновение
+серии — конфигурация, а не сбой, и кеш живёт на TTL (`deps/core/docs/rules/app/16-caching.md`,
+«Конфигурация»). Исходы обращения `:expired` фасад не эмитит: Cachex не отличает истёкший ключ
+от отсутствующего, и в `requests_total` его серии нет.
+
 Логи в OTLP не уходят: экспортёр логов для BEAM не выпущен в hex (`otel_log_handler`
 лежит в `opentelemetry_experimental` без экспортёра). Пока это так, логи остаются
 текстом в stdout, а связь с трейсом даёт `trace_id` в metadata.
@@ -376,6 +381,7 @@ Core.Otel.set_attributes(%{"client.id" => InCodec.dump(client.id)})
 | `WorkerMailboxHigh` | `project_prom_ex_workers_message_queue_len > <порог>`, `for: <порог>` | mailbox процесса растёт быстрее, чем он обрабатывает сообщения (`17-otp-concurrency.md`, «Mailbox и backpressure») |
 | `CacheUnavailable` | `sum by (cache) (increase(project_prom_ex_cache_requests_total{result="cache_error"}[5m])) > 0 or sum by (cache) (project_prom_ex_cache_requests_total{result="cache_error"} unless last_over_time(project_prom_ex_cache_requests_total{result="cache_error"}[5m] offset 5m)) > 0` | процесс кеша недоступен, чтение идёт мимо кеша в store |
 | `CacheStoreErrors` | `sum by (cache) (increase(project_prom_ex_cache_requests_total{result="store_error"}[5m])) > 0 or sum by (cache) (project_prom_ex_cache_requests_total{result="store_error"} unless last_over_time(project_prom_ex_cache_requests_total{result="store_error"}[5m] offset 5m)) > 0` | отказывает store за кешем, а не кеш: сброс кеша не поможет |
+| `CacheInvalidationsBrokenId` | `sum by (cache) (increase(project_prom_ex_cache_invalidations_total{result="broken_id"}[5m])) > 0 or sum by (cache) (project_prom_ex_cache_invalidations_total{result="broken_id"} unless last_over_time(project_prom_ex_cache_invalidations_total{result="broken_id"}[5m] offset 5m)) > 0` | инвалидатор получил запись outbox без разбираемого `aggr_id`: при `on_invalid_id: :invalidate_all` кеш сброшен целиком, при `:skip` запись могла остаться устаревшей до TTL (`deps/core/docs/rules/app/16-caching.md`, «Инвалидатор») |
 | `PromExCollectFailing` | `sum by (instance, collector) (increase({__name__=~"project_prom_ex_.+_collect_errors_total"}[5m])) > 0`, `for: <порог>` | сбор polling-группы `collector` отказывает (`Core.PromEx.Safe`): её gauge'и застыли на последнем значении, и алерты на них недостоверны |
 | `EsKeyReservationUnresolved` | `sum by (scope) (increase(project_prom_ex_es_key_reservation_total{result="unresolved"}[5m])) > 0 or sum by (scope) (project_prom_ex_es_key_reservation_total{result="unresolved"} unless last_over_time(project_prom_ex_es_key_reservation_total{result="unresolved"}[5m] offset 5m)) > 0` | резерв ключа области `scope` не разрешился после повтора (`:reservation_unresolved`): конкурентная запись в области сверх ожидаемой (`13-repos.md`, «Резервы ключей») |
 | `EsPersonalUnreadable` | `sum(increase(project_prom_ex_es_personal_open_total{outcome="unreadable"}[5m])) > 0 or sum(project_prom_ex_es_personal_open_total{outcome="unreadable"} unless last_over_time(project_prom_ex_es_personal_open_total{outcome="unreadable"}[5m] offset 5m)) > 0` | ПДн-значение не открылось, событие нечитаемо (`:unreadable_personal_value`): потеряно хранилище ключей, база восстановлена из старой копии без поздних ключей или KEK не тот, которым обёрнуты ключи. Уничтожение так не выглядит — уничтоженное значение идёт в `outcome="destroyed"` |

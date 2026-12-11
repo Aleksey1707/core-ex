@@ -68,12 +68,15 @@ Read-модель — единица раскладки чтения: View, Read
   read_repo.ex                                 # read behaviour (only: :read, view:)
   read_repo/pg{,/schema.ex}                    # своя read-only схема (to_view/1)
   read_repo/pg/specs.ex                        # фрагменты запросов read-пути («Specs»)
-  read_repo/{cached,invalidator,supervisor}.ex # опционально: кеш (16-caching.md)
+  read_repo/{cached,invalidator}.ex             # опционально: кеш (16-caching.md), дерево — библиотеки
   projection.ex                                # use Core.Es.Projection, если таблицы пишет проекция
 ```
 
 - Имя read-модели — по назначению (`Backlog`, `Delivery`); по умолчанию — имя агрегата, и тогда
   каталог общий с агрегатом: `<aggregate>/view.ex` рядом с `repo.ex`.
+- Кеш read-модели — `read_repo/cached.ex` и `read_repo/invalidator.ex`; своего `supervisor.ex`
+  у него MUST NOT: дерево `Core.Cache.ReadRepo.Supervisor` ставится в `children/0` контекста
+  (`16-caching.md`, `17-otp-concurrency.md`).
 - Строка read-модели — один агрегат (его id и `version`), а поля других агрегатов в ней — копии,
   которые проекция берёт из их событий: такая read-модель лежит у этого агрегата, даже если её
   проекция слушает события нескольких. Своё имя и свой каталог нужны, когда строка не равна
@@ -626,7 +629,8 @@ end
 
 У read-репозитория **свои** `Specs` — `read_repo/pg/specs.ex`: фрагменты запросов строятся над
 его собственной схемой («Read-модель»). У event-sourced агрегата write-Specs нет — строки
-состояния нет, и `Specs` есть только у read-пути.
+состояния нет, и `Specs` есть только у read-пути. Кеширующий фасад `.Cached` своих Specs не имеет:
+он делегирует в `.Pg` и запросов не собирает (`16-caching.md`).
 
 - Фрагменты, общие для write- и read-пути, MAY выноситься в одно место и композироваться
   `Specs` обоих путей, а не копироваться: копия разошлась бы с оригиналом на первой же правке

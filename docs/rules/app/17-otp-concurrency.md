@@ -262,10 +262,11 @@ end
 Компонент, который целиком — готовое дерево Core с тумблером (`enabled:` → `:ignore` с `info`) и
 `watch_list/1`, MAY стоять в `Application` без своего корня: корень повторил бы тумблер и
 `watch_list`, которые у дерева уже есть. Таковы `Core.Es.Projection.Supervisor`,
-`Core.Outbox.Supervisor` и `<Aggregate>.Process`. Опции и тумблер MUST собирать одна функция
-приложения из `config/runtime.exs` — `projection_opts/0`, `outbox_opts/0`, `process_opts/1` корня
-(«Проекции и процессы агрегата», «Очередь outbox»), — а `watch_list/1` дерева MUST входить в
-склейку («Наблюдение за процессами»).
+`Core.Outbox.Supervisor`, `Core.Cache.ReadRepo.Supervisor` и `<Aggregate>.Process`. Опции и тумблер
+MUST собирать одна функция приложения из `config/runtime.exs` — `projection_opts/0`,
+`outbox_opts/0`, `cache_opts/0`, `process_opts/1` корня («Проекции и процессы агрегата»,
+«Очередь outbox», «Дерево кеша read-модели»), — а `watch_list/1` дерева MUST входить в склейку
+(«Наблюдение за процессами»).
 
 Дерево сторонней библиотеки без этих контрактов (`Oban`) — разделяемая инфраструктура: оно
 включается своими опциями (`queues:`, `plugins:`, `testing:`), а его супервизор перечисляет
@@ -274,14 +275,52 @@ end
 - Тестовый дублёр процесса (хранилище в памяти вместо внешнего) стоит в дереве тем же ребёнком и
   под тем же тумблером, что и реализация, которую он заменяет.
 
+### Дерево кеша read-модели
+
+Дерево кеша — один корень `Core.Cache.ReadRepo.Supervisor` в `children/0` каталога read-модели:
+сначала Cachex под именем `cache/0` фасада, затем подписчики инвалидатора. Свой супервизор кеша
+(`<ReadRepo>.Supervisor`), свой Cachex и свой инвалидатор MUST NOT: порядок детей, проверки старта,
+курсор и имена процессов держит библиотека (`16-caching.md`, «Фасад кеша»).
+
+- Читатель каждого топика инвалидатора — всегда `Core.Mq.Stream.Reader`: выбора модуля читателя у
+  дерева нет, поэтому инвалидатор на Kafka невозможен по построению. Kafka-читатель берёт аренду
+  на одну ноду, и кеши остальных нод остались бы без инвалидаций.
+- Курсор — `"<subscriber_name>.<instance>"`: свой у каждого экземпляра, поэтому переподключение
+  одной ноды не продолжает с offset, сохранённого другой. Новый экземпляр подписывается с
+  `{:stored, :next}` — с конца топика, а не с истории; окно до первого commit закрывает TTL.
+  `instance:` MUST задаваться окружением (`POD_NAME`, `HOSTNAME`): без распределённого Erlang
+  `node()` у всех нод — `nonode@nohost`, и опция обязательна (`ArgumentError`).
+- `enabled:` — корень: `false` — дерево не стартует (`:ignore`, `info`), чтения идут в store, как
+  без кеша. `invalidator.enabled:` — подчинённый тумблер: Cachex остаётся, инвалидации нет, кеш
+  живёт на одном TTL. В prod оба MUST быть включены (`16-caching.md`, «Конфигурация»).
+- Опции и тумблеры MUST собирать одна функция приложения — `cache_opts/0` из
+  `config :project, Core.Cache.ReadRepo.Supervisor`: её же принимают `watch_list/1` и
+  `stream_readers/1` дерева. Список и тумблеры второй сборкой в PromEx или `caches/0` MUST NOT.
+- `watch_list/1` и `stream_readers/1` дерева фильтруют элементы обоими тумблерами: у выключенного
+  корня — пусто, у выключенного инвалидатора — только Cachex. Имена кешей для провайдера размеров
+  отдаёт `caches/0` контекста из `cache/0` фасада; у выключенного корня — пусто.
+
+```elixir
+# lib/project/domain/<bc>/supervision.ex — объявления контекста для корня
+alias Core.Cache.ReadRepo.Supervisor, as: CacheSupervisor
+
+def children, do: [{CacheSupervisor, cache_opts()}]
+def watch_list, do: CacheSupervisor.watch_list(cache_opts())
+def stream_readers, do: CacheSupervisor.stream_readers(cache_opts())
+def caches, do: if(cache_opts()[:enabled], do: [<ReadModel>.ReadRepo.Cached.cache()], else: [])
+
+# config/runtime.exs: cache_opts/0 читает один ключ — он же уходит в дерево и в наблюдение
+def cache_opts, do: Application.fetch_env!(:project, CacheSupervisor)
+```
+
 ### Подчинённый тумблер
 
 Часть компонента, без которой он работает в ослабленном режиме, MAY иметь свой тумблер внутри
 корня: кеш read-модели без инвалидатора работает на одном TTL (`16-caching.md`). Корень
-остаётся один: кеш стоит всегда, дереву подписчиков передаётся `enabled:` подчинённого тумблера.
-Элементы подчинённой части в `watch_list/0` и `stream_readers/0` корня фильтруются подчинённым
-тумблером, элементы кеша — только тумблером корня. Процессы, которые нельзя выключить
-независимо, — одна часть без своего тумблера.
+остаётся один — дерево `Core.Cache.ReadRepo.Supervisor`, — а его Cachex стоит всегда: подписчикам
+передаётся `enabled:` подчинённого тумблера. Элементы подчинённой части в `watch_list/0` и
+`stream_readers/0` корня фильтруются подчинённым тумблером, элементы кеша — только тумблером корня.
+Процессы, которые нельзя выключить независимо, — одна часть без своего тумблера.
 
 ### Место компонента
 
@@ -294,7 +333,7 @@ end
 |---|---|
 | реакция на доменное событие — подписчик топика своего приложения, зовёт usecases одного агрегата | реагирующий контекст, каталог агрегата, чей usecase зовёт: `lib/project/domain/<bc>/<aggregate>/<component>/` |
 | реакция, которая зовёт usecases нескольких агрегатов | реагирующий контекст, `lib/project/domain/<bc>/reactions/<component>/` |
-| кеш read-модели и его инвалидатор | каталог read-модели, `<read_model>/read_repo/supervisor.ex` (`16-caching.md`) |
+| кеш read-модели | дерево библиотеки в каталоге read-модели: фасад и инвалидатор — `<read_model>/read_repo/{cached,invalidator}.ex`; своего `supervisor.ex` нет (`16-caching.md`) |
 | вход внешней системы: подписчик её брокера, разбор её формата, DLQ отклонённого | граница входа `ProjectIngest`, `lib/project_ingest/<source>/` (`10-architecture.md`, «Boundary») |
 | usecases не зовёт: клиент внешнего сервиса, реестр, техническое состояние без версии и событий (сессии, журнал прогонов) | подсистема `Project.<Subsystem>` — своя граница (`10-architecture.md`, «Состав контекста») |
 | очередь outbox | своего каталога нет: дерево `Core.Outbox.Supervisor` в `ProjectApp.Application` («Очередь outbox») |
@@ -337,7 +376,7 @@ lib/project_ingest/<source>/supervisor.ex
 | `children/0` | корни компонентов контекста в порядке старта | `start/2` («Дерево процессов») |
 | `watch_list/0` | `watch_list/0` тех же корней | `watch_list/0` корня («Наблюдение за процессами») |
 | `stream_readers/0`, `kafka_readers/0`, `dlq_readers/0` | читатели деревьев подписчиков контекста | провайдеры `stream_readers:`, `kafka_readers:` и `dlq_readers:` плагина `Core.Mq.PromEx` |
-| `caches/0` | имена Cachex кешей контекста под наблюдением (`[atom()]`) | провайдер `sizes:` плагина `Core.Cache.PromEx`: `Cachex.size/1` на каждое имя, метка `cache` — имя |
+| `caches/0` | имена Cachex кешей контекста под наблюдением (`[atom()]`, `cache/0` фасада) | провайдер `sizes:` плагина `Core.Cache.PromEx`: `Cachex.size/1` на каждое имя, метка `cache` — имя |
 
 - Контекст MUST объявлять четыре первые функции, а `stream_readers/0`, `kafka_readers/0`,
   `dlq_readers/0` и `caches/0` — если приложение подключает плагин с этим провайдером; пустая
@@ -358,17 +397,27 @@ lib/project_ingest/<source>/supervisor.ex
 ```elixir
 # lib/project/domain/orders/supervision.ex — объявления контекста для корня
 defmodule Project.Domain.Orders.Supervision do
+  alias Core.Cache.ReadRepo.Supervisor, as: CacheSupervisor
   alias Project.Domain.Orders.Order
 
   def projections, do: [Order.Projection, <ReadModel>.Projection]
   def processes, do: [Order.Process]
-  def children, do: [<Component>.Supervisor, <ReadModel>.ReadRepo.Supervisor]
-  def watch_list, do: <Component>.Supervisor.watch_list() ++ <ReadModel>.ReadRepo.Supervisor.watch_list()
+  def children, do: [<Component>.Supervisor, {CacheSupervisor, cache_opts()}]
+
+  def watch_list,
+    do: <Component>.Supervisor.watch_list() ++ CacheSupervisor.watch_list(cache_opts())
 
   # если в контексте есть дерево подписчиков — его читатели для Core.Mq.PromEx
-  def stream_readers, do: <Component>.Supervisor.stream_readers()
+  def stream_readers,
+    do: <Component>.Supervisor.stream_readers() ++ CacheSupervisor.stream_readers(cache_opts())
+
   def kafka_readers, do: <Component>.Supervisor.kafka_readers()
   def dlq_readers, do: <Component>.Supervisor.dlq_readers()
+
+  # провайдер sizes: Core.Cache.PromEx; у выключенного дерева — пусто
+  def caches, do: if(cache_opts()[:enabled], do: [<ReadModel>.ReadRepo.Cached.cache()], else: [])
+
+  defp cache_opts, do: Application.fetch_env!(:project, CacheSupervisor)
 end
 
 # lib/project_app.ex — корень: контексты в порядке зависимостей
