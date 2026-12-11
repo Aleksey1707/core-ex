@@ -14,19 +14,28 @@ consumer-конфиг; тесты — в `test/scripts/credo_checks_test.exs` (p
 
 **Blocked by:** 02
 
-**Status:** pending
+**Status:** resolved
 
-- [ ] `docs/rules/20-agreements.md`, «Стиль кодирования»: подраздел «Карты-константы» с областью,
+- [x] `docs/rules/20-agreements.md`, «Стиль кодирования»: подраздел «Карты-константы» с областью,
       исключениями и примером плохо / хорошо.
-- [ ] `CredoChecks.ConstantMapPerLine` в `scripts/credo_checks.exs`: обход значений атрибутов
+- [x] `CredoChecks.ConstantMapPerLine` в `scripts/credo_checks.exs`: обход значений атрибутов
       модуля, отбрасывание перечисленных видов, предупреждение о литеральной карте с более чем
       одной парой на одной строке.
-- [ ] Подключение в `.credo.exs`: default-конфиг и consumer-конфиг; `requires:` не меняется.
-- [ ] Тесты в `test/scripts/credo_checks_test.exs`: положительный случай и отрицательные (одна пара,
+- [x] Подключение в `.credo.exs`: default-конфиг и consumer-конфиг; `requires:` не меняется.
+- [x] Тесты в `test/scripts/credo_checks_test.exs`: положительный случай и отрицательные (одна пара,
       многострочная карта, `@type`, `%Mod{...}`, pattern-карта, карта в списке, карта в `for`),
       конфигурация `files:`.
-- [ ] Шесть карт разбиты по парам на строки; `@standard`-список в `PromEx.Dashboards` не задет.
-- [ ] Запись в `CHANGELOG.md` тем же коммитом.
-- [ ] `make` и `make consumer-check` зелёные.
+- [x] Карты области разбиты по парам на строки (шесть из спеки плюс найденные проверкой);
+      `@standard`-список в `PromEx.Dashboards` не задет.
+- [x] Запись в `CHANGELOG.md` тем же коммитом.
+- [x] `make` и `make consumer-check` зелёные.
 
 ## Answer
+
+Норма в `docs/rules/20-agreements.md`, «Стиль кодирования» (подраздел «Карты-константы»);
+`CredoChecks.ConstantMapPerLine` в `scripts/credo_checks.exs`, включена в default- и
+consumer-конфиг, покрыта тестами. Разбиты карты области: шесть из спеки и дополнительные
+прямые карты-атрибуты, которые нашла проверка (`Field.Meta`, `Repo.Pg`, `Outbox.Test`,
+`PromEx.Dashboards` и их тест, `layout_lint`); карты в списках, включая `@standard`, не
+затронуты. Проверки: `make`, `make consumer-check`. Коммит `71a31381`; позиция trigger
+исправлена в `79a7ef06`.

@@ -1,7 +1,7 @@
 # Правила оформления кода: составной возврат, каталог ошибок, карты-константы, размещение Prim
 
 Type: spec
-Status: ready-for-agent
+Status: resolved
 
 Нормы — `20-agreements.md`, `app/12-errors.md`, `app/11-domain.md`. Термины — `CONTEXT.md`
 («Prim», «Enum», «Context», «Результат», «Каталог агрегата», «Значение без владельца»).

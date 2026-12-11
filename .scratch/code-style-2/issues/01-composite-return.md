@@ -12,14 +12,19 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `docs/rules/20-agreements.md`, «Стиль кодирования»: подраздел «Составной возврат» с
+- [x] `docs/rules/20-agreements.md`, «Стиль кодирования»: подраздел «Составной возврат» с
       модальностью MUST, границей («вызов MAY остаться в возврате, только если он — всё
       возвращаемое значение») и примером плохо / хорошо.
-- [ ] Reference `Order.Client.Usecases.place/4` и `change_item/4` переписаны; `Order.Process.execute/4`,
+- [x] Reference `Order.Client.Usecases.place/4` и `change_item/4` переписаны; `Order.Process.execute/4`,
       `Order.Projection.awaited/3`, тип результата и порядок вызовов не меняются.
-- [ ] Запись в `CHANGELOG.md` (раздел «Не выпущено») тем же коммитом.
-- [ ] `make` и `make reference-check` зелёные.
+- [x] Запись в `CHANGELOG.md` (раздел «Не выпущено») тем же коммитом.
+- [x] `make` и `make reference-check` зелёные.
 
 ## Answer
+
+Норма в `docs/rules/20-agreements.md`, «Стиль кодирования» (подраздел «Составной возврат»);
+`Order.Client.Usecases.place/4` и `change_item/4` переведены на `awaited = ...` в `with`.
+Поведение, тип результата и порядок вызовов не менялись. Проверки: `make`,
+`make reference-check`. Коммит `ec259bc7`; место подраздела уточнено в `79a7ef06`.
