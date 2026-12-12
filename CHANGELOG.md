@@ -4,6 +4,23 @@
 
 ### Ломающие изменения контракта
 
+- **Имена порта доступа: `user_type:`, `ns:`, `extra_ns:`, `check_access`.** Декларация
+  `use Project.Authz` называет тип пользователя `user_type:`, своё пространство — `ns:`,
+  дополнительные — `extra_ns:`; `check_user/2,3` → `check_access/2,3`; `authz_namespaces/0` →
+  `authz_ns/0` (оглавление и корень), `Project.Authz.namespaces/0` → `Project.Authz.ns/0`, ключ
+  конфигурации `namespaces:` → `ns:`. `ns` — сокращение от namespace, смысл задаёт место
+  использования (`Authz.ns/0` — реестр пространств, `Authz.Errors.ns/0` — категория ошибок);
+  `CONTEXT.md` получил статьи «Пользователь» и «Пространство разрешений» (ADR-0113). Правка
+  потребителя:
+  - было: `use Project.Authz, account: :client, namespace: :orders, namespaces: [:order_files]`,
+    `check_user(~w(read)a, context)`, `def authz_namespaces, do: […]`,
+    `config :project, Project.Authz, namespaces: {ProjectApp, :authz_namespaces, []}`;
+  - стало: `use Project.Authz, user_type: :client, ns: :orders, extra_ns: [:order_files]`,
+    `check_access(~w(read)a, context)`, `def authz_ns, do: […]`,
+    `config :project, Project.Authz, ns: {ProjectApp, :authz_ns, []}`.
+  Реализация порта и коды отказа не меняются; норма — `docs/rules/app/10-architecture.md`,
+  «Проверка доступа».
+
 - **`boundary_lint` проверяет чистоту `Core.Helper`.** Правило `helper-purity` (только режим
   библиотеки, только `lib/core/helper/**`) запрещает ссылки на `Ecto.*`, `Plug.*`, `Phoenix.*`,
   клиентов брокеров и `Cachex`: helper, знающий подсистему, живёт в её namespace

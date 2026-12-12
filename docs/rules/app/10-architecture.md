@@ -157,7 +157,7 @@ lib/project/domain/<bc>/
 - Актор — инициатор операций: роль пользователя или системный процесс (фоновые задачи, импорт,
   подписчики брокера). Его usecases над агрегатом — модуль `<Aggregate>.<Actor>.Usecases` в
   подкаталоге актора; чтение, общее нескольким акторам, — `<Aggregate>.Usecases`. Имя актора
-  свободно: `Admin`, `Client`, `System`. Актор MAY не совпадать с типом учётной записи: это роль
+  свободно: `Admin`, `Client`, `System`. Актор MAY не совпадать с типом пользователя: это роль
   в контексте.
 - Имя актора MUST NOT совпадать с именем типа в каталоге того же агрегата: `<Aggregate>.<Actor>`
   стал бы и подкаталогом актора, и модулем типа. Переименовывается тип — актор (`System`)
@@ -274,10 +274,10 @@ defmodule Project.Domain.Orders do
 
   def codec_plugins, do: [Order.Event.Codec, Order.View.Codec]
 
-  @doc "Пространства разрешений: описание и операции; склеивает их `ProjectApp.authz_namespaces/0`."
-  @spec authz_namespaces() :: [{atom(), {String.t(), [atom()]}}]
+  @doc "Пространства разрешений: описание и операции; склеивает их `ProjectApp.authz_ns/0`."
+  @spec authz_ns() :: [{atom(), {String.t(), [atom()]}}]
 
-  def authz_namespaces, do: [orders: {"Заказы и корзины клиентов", ~w(read create update)a}]
+  def authz_ns, do: [orders: {"Заказы и корзины клиентов", ~w(read create update)a}]
 end
 ```
 
@@ -534,7 +534,7 @@ end
 пространств разрешений объявляет каждый контекст, корень склеивает их в реестр для реализации
 (`deps/core/docs/adr/0042-authz-port.md`).
 
-- Порт MUST держать behaviour `check/4` (типы учётной записи, ключ пространства, операции,
+- Порт MUST держать behaviour `check/4` (типы пользователя, ключ пространства, операции,
   `%Context{}`), макрос декларации и каталог ошибок отказа `Project.Authz.Errors`. У приложения без
   модели прав реализация — заглушка порта `Project.Authz.Stub`: контекст без агрегатов MUST NOT
   («Состав контекста»), а проверка, которой нужна модель, — уже реализация в контексте.
@@ -542,42 +542,42 @@ end
   `@behaviour Project.Authz`: модель она читает своими ReadRepo (`13-repos.md`, «Read-модель»). В
   `exports` реализация не входит — её называет только конфигурация.
 - Декларация MUST стоять на каждом модуле usecases, который проверяет доступ, — модуле актора и
-  модуле общего чтения `<Aggregate>.Usecases` («Usecases»): `use Project.Authz` с типом учётной
-  записи `account:` и ключом пространства `namespace:`, общими для всех его usecases. Декларация
-  импортирует макрос `check_user/2`, и usecase называет им операцию первым шагом, до транзакции
+  модуле общего чтения `<Aggregate>.Usecases` («Usecases»): `use Project.Authz` с типом
+  пользователя `user_type:` и ключом пространства `ns:`, общими для всех его usecases. Декларация
+  импортирует макрос `check_access/2`, и usecase называет им операцию первым шагом, до транзакции
   («Usecases»).
 - Модуль `Query` декларации MUST NOT нести: его зовут usecases, которые доступ уже проверили, —
   свои или другого контекста. Своя проверка в нём отказала бы вызывающему без права на чужое
   пространство (оформление заказа проверяет, что учётная запись клиента не заблокирована), а у
   реализации порта, которая читает `Query` другого контекста, замкнула бы рекурсию через порт
   (`deps/core/docs/adr/0053-query-for-other-contexts-without-declaration.md`).
-- `account:` модуля общего чтения — список типов учётной записи акторов, чьё чтение он держит:
+- `user_type:` модуля общего чтения — список типов пользователя тех акторов, чьё чтение он держит:
   реализация пропускает пользователя любого из них. Модуль актора MAY тоже назвать список, если
-  роль в контексте держат учётные записи нескольких типов. Порт передаёт реализации список всегда.
+  роль в контексте держат пользователи нескольких типов. Порт передаёт реализации список всегда.
 - Usecase, которому кроме пространства модуля нужно второе (файлы заказа в пространстве файлов),
-  называет его ключом `check_user/3`: дополнительные ключи MUST перечисляться опцией `namespaces:`
+  называет его ключом `check_access/3`: дополнительные ключи MUST перечисляться опцией `extra_ns:`
   декларации, и макрос сверяет ключ со списком декларации — ключ вне него даёт `CompileError` в
   строке вызова. Ключ пространства другого контекста в декларации MUST NOT: доступ к его данным
   проверяет его экспортированный usecase, а сверка ключа идёт по оглавлению своего контекста.
 - Пространства своих агрегатов — описание и операции — MUST объявляться в оглавлении контекста
-  функцией `authz_namespaces/0` (см. «Модуль-оглавление»). Декларация называет ключи своего
-  контекста, и макрос сверяет их с `authz_namespaces/0` оглавления: ключ, которого контекст не
+  функцией `authz_ns/0` (см. «Модуль-оглавление»). Декларация называет ключи своего
+  контекста, и макрос сверяет их с `authz_ns/0` оглавления: ключ, которого контекст не
   объявил, — `CompileError`. Оглавление MUST читать тело модуля декларации — сверка ключей и атрибут
-  пространств, по которому сверяет `check_user`; звать оглавление в теле макроса MUST NOT: только
+  пространств, по которому сверяет `check_access`; звать оглавление в теле макроса MUST NOT: только
   чтение телом модуля пересобирает модули деклараций при правке оглавления (ADR-0042, ADR-0054).
-- Операции в `check_user` MUST быть литералом (`~w(update)a`) и объявлены в пространстве: макрос
+- Операции в `check_access` MUST быть литералом (`~w(update)a`) и объявлены в пространстве: макрос
   сверяет их с пространствами оглавления, и необъявленная или нелитеральные операции —
   `CompileError` в строке вызова. Порт сверяет операции ещё раз с реестром корня до вызова
   реализации: реестр называет MFA конфигурации, и его расхождение с оглавлениями — `ArgumentError`,
   ошибка программиста (ADR-0054).
-- Реестр MUST склеивать одна функция корня `ProjectApp.authz_namespaces/0` из оглавлений
+- Реестр MUST склеивать одна функция корня `ProjectApp.authz_ns/0` из оглавлений
   контекстов; ключ, объявленный двумя контекстами, — `CompileError` склейки. Реализация получает
-  реестр функцией порта `Project.Authz.namespaces/0`, которая зовёт MFA корня из конфигурации: от
+  реестр функцией порта `Project.Authz.ns/0`, которая зовёт MFA корня из конфигурации: от
   корня не зависит ни одна граница («Boundary»). Каталог ролей (роль — набор пространств и
   операций) — модель контекста прав, а не порта: она лежит в его агрегатах и значениях и берёт
-  пространства и операции из `namespaces/0` (ADR-0046).
+  пространства и операции из `ns/0` (ADR-0046).
 - Реализацию и реестр MUST называть ключ `config :project, Project.Authz` в `config.exs` — `impl:` и
-  `namespaces:`, мок порта — `config/test.exs` (`19-testing.md`, «Проверка доступа»). Порт MUST
+  `ns:`, мок порта — `config/test.exs` (`19-testing.md`, «Проверка доступа»). Порт MUST
   читать ключ в рантайме, а не `compile_env`: литерал реализации в порте — ссылка на контекст
   прав, которую репортит `boundary` (ADR-0042).
 - `ProjectApp.Application.start/2` MUST звать `Project.Authz.validate!/0` до подъёма дерева: ключ
@@ -596,81 +596,81 @@ use Boundary, deps: [Project.Codec, Project.Infra, Project.Domain.Rights]
 with :ok <- Project.Domain.Rights.Authz.check(:client, :orders, ~w(update)a, context),
   do: ...
 
-# хорошо — lib/project/domain/orders/order/client/usecases.ex: тип учётной записи и пространство —
-# у актора, операция — у usecase; ключи :orders и :order_files объявлены в authz_namespaces/0
+# хорошо — lib/project/domain/orders/order/client/usecases.ex: тип пользователя и пространство —
+# у актора, операция — у usecase; ключи :orders и :order_files объявлены в authz_ns/0
 use Project.Authz,
-  account: :client,
-  namespace: :orders,
-  namespaces: [:order_files]
+  user_type: :client,
+  ns: :orders,
+  extra_ns: [:order_files]
 
 def cancel(%Order.ID{} = id, %Version{} = version, %Context{} = context, opts \\ []) do
-  with :ok <- check_user(~w(update)a, context), ...
+  with :ok <- check_access(~w(update)a, context), ...
 end
 
 def attach(%Order.ID{} = id, file, %Context{} = context) do
-  with :ok <- check_user(~w(update)a, context),
-       :ok <- check_user(:order_files, ~w(create)a, context), ...
+  with :ok <- check_access(~w(update)a, context),
+       :ok <- check_access(:order_files, ~w(create)a, context), ...
 end
 
 # хорошо — lib/project/domain/orders/order/usecases.ex: общее чтение двух акторов
 use Project.Authz,
-  account: [:client, :admin],
-  namespace: :orders
+  user_type: [:client, :admin],
+  ns: :orders
 ```
 
 ```elixir
 # lib/project/authz.ex — ключи и операции сверяет сборка, реализацию берёт конфигурация в рантайме
-@required ~w(account namespace)a
-@optional ~w(namespaces)a
+@required ~w(user_type ns)a
+@optional ~w(extra_ns)a
 
 defmacro __using__(opts) do
   :ok = Opts.validate!(opts, @required, @optional, "Project.Authz")
-  accounts = opts |> Keyword.fetch!(:account) |> List.wrap()
-  namespace = Opts.atom!(opts, :namespace, "Project.Authz")
-  namespaces = [namespace | Keyword.get(opts, :namespaces, [])]
+  user_types = opts |> Keyword.fetch!(:user_type) |> List.wrap()
+  ns = Opts.atom!(opts, :ns, "Project.Authz")
+  declared = [ns | Keyword.get(opts, :extra_ns, [])]
   # оглавление Project.Domain.<BC> — по имени модуля декларации (путь = имя модуля, «Раскладка»)
   index = index_of(__CALLER__.module)
 
   quote do
-    @authz_namespaces unquote(index).authz_namespaces()
-    @authz_declaration {unquote(accounts), unquote(namespace), unquote(namespaces)}
-    Project.Authz.declared!(@authz_namespaces, unquote(namespaces), __MODULE__)
-    import Project.Authz, only: [check_user: 2, check_user: 3]
+    @authz_ns unquote(index).authz_ns()
+    @authz_declaration {unquote(user_types), unquote(ns), unquote(declared)}
+    Project.Authz.declared!(@authz_ns, unquote(declared), __MODULE__)
+    import Project.Authz, only: [check_access: 2, check_access: 3]
   end
 end
 
 @doc "Проверить доступ реализацией, которую называет конфигурация; операции — из реестра."
 @spec check([atom()], atom(), [atom()], Context.t()) :: Result.unit()
 
-def check(accounts, namespace, ops, %Context{} = context) do
-  :ok = declared_ops!(namespace, ops)
-  impl().check(accounts, namespace, ops, context)
+def check(user_types, ns, ops, %Context{} = context) do
+  :ok = declared_ops!(ns, ops)
+  impl().check(user_types, ns, ops, context)
 end
 
 @doc "Проверить доступ к пространству модуля; операции — литерал, сверяется при сборке."
 
-defmacro check_user(ops, context) do
-  {_accounts, namespace, _namespaces} = Module.get_attribute(__CALLER__.module, :authz_declaration)
-  check_call(namespace, ops, context, __CALLER__)
+defmacro check_access(ops, context) do
+  {_user_types, ns, _declared} = Module.get_attribute(__CALLER__.module, :authz_declaration)
+  check_call(ns, ops, context, __CALLER__)
 end
 
-@doc "Проверить доступ к пространству из `namespaces:` декларации; ключ и операции — при сборке."
+@doc "Проверить доступ к пространству из `extra_ns:` декларации; ключ и операции — при сборке."
 
-defmacro check_user(namespace, ops, context), do: check_call(namespace, ops, context, __CALLER__)
+defmacro check_access(ns, ops, context), do: check_call(ns, ops, context, __CALLER__)
 
 # ---
 
 # раскрывается только сигил: `@ops` и переменная остаются AST и не проходят сверку литерала;
 # ключ вне декларации, необъявленная или нелитеральные операции — CompileError в строке вызова
-defp check_call(namespace, ops, context, caller) do
-  {accounts, _namespace, namespaces} = Module.get_attribute(caller.module, :authz_declaration)
+defp check_call(ns, ops, context, caller) do
+  {user_types, _ns, declared} = Module.get_attribute(caller.module, :authz_declaration)
   ops =
     if match?({:sigil_w, _, _}, ops),
       do: Macro.expand(ops, caller),
       else: ops
-  authz_namespaces = Module.get_attribute(caller.module, :authz_namespaces)
-  :ok = compiled_ops!(authz_namespaces, namespaces, namespace, ops, caller)
-  quote do: Project.Authz.check(unquote(accounts), unquote(namespace), unquote(ops), unquote(context))
+  authz_ns = Module.get_attribute(caller.module, :authz_ns)
+  :ok = compiled_ops!(authz_ns, declared, ns, ops, caller)
+  quote do: Project.Authz.check(unquote(user_types), unquote(ns), unquote(ops), unquote(context))
 end
 
 defp impl, do: :project |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(:impl)
@@ -678,20 +678,20 @@ defp impl, do: :project |> Application.fetch_env!(__MODULE__) |> Keyword.fetch!(
 # config/config.exs — реализацию выбирает корень
 config :project, Project.Authz,
   impl: Project.Domain.Rights.Authz,
-  namespaces: {ProjectApp, :authz_namespaces, []}
+  ns: {ProjectApp, :authz_ns, []}
 
 # lib/project_app.ex — реестр из оглавлений: ключ → {описание, операции}; дубль ключа — CompileError
-@authz_namespaces Project.Authz.registry!(
-                    Project.Domain.Billing.authz_namespaces() ++
-                      Project.Domain.Orders.authz_namespaces()
-                  )
+@authz_ns Project.Authz.registry!(
+            Project.Domain.Billing.authz_ns() ++
+              Project.Domain.Orders.authz_ns()
+          )
 
-def authz_namespaces, do: @authz_namespaces
+def authz_ns, do: @authz_ns
 ```
 
 Проверяется: `mix compile --warnings-as-errors` — ссылка контекста на реализацию и литерал
 реализации в порте — предупреждения `boundary`; необъявленный и дублированный ключ, ключ
-`check_user/3` вне декларации, необъявленная и нелитеральные операции — `CompileError` макроса
+`check_access/3` вне декларации, необъявленная и нелитеральные операции — `CompileError` макроса
 порта, его тест — фикстурой контекста (`19-testing.md`, «Проверка доступа»); расхождение реестра
 корня с оглавлениями — `ArgumentError` порта.
 
@@ -799,7 +799,7 @@ end)
 
 Конвенция тела:
 
-1. Проверка доступа — `check_user/2` декларации актора, до открытия транзакции.
+1. Проверка доступа — `check_access/2` декларации актора, до открытия транзакции.
 2. Актор: `CurrentUser.get(context)` → `by` — там же, до транзакции.
 3. Load → мутация домена → persist — внутри `Transact.run`.
 4. `%Context{}` — последний из данных (`deps/core/docs/rules/20-agreements.md`, «Context — субъект
@@ -866,7 +866,7 @@ usecase (`13-repos.md`, «Event-sourced агрегат»):
 
 ```elixir
 def command(%Agg.ID{} = id, %Version{} = version, %Context{} = context) do
-  with :ok <- check_user(~w(update)a, context),
+  with :ok <- check_access(~w(update)a, context),
        {:ok, by} <- CurrentUser.get(context) do
     Transact.run(DAO, fn ->
       with {:ok, agg} <- @repo.get(id, version, context),
@@ -892,7 +892,7 @@ end
 #{Core.Options.docs(@opts_schema)}
 """
 def open(%Agg.Name{} = name, %Context{} = context, opts \\ []) do
-  with :ok <- check_user(~w(create)a, context),
+  with :ok <- check_access(~w(create)a, context),
        {:ok, by} <- CurrentUser.get(context),
        {:ok, {id, version}} <- write_open(name, by, context) do
     case Agg.Projection.awaited(Agg, id, Keyword.fetch!(opts, :wait)) do

@@ -10,70 +10,70 @@ defmodule Project.Authz do
     deps: [],
     exports: [Errors]
 
-  @required ~w(account namespace)a
-  @optional ~w(namespaces)a
+  @required ~w(user_type ns)a
+  @optional ~w(extra_ns)a
 
-  @typedoc "Тип учётной записи: атом или список типов общего чтения."
-  @type account :: atom() | [atom()]
+  @typedoc "Тип пользователя: атом или список типов общего чтения."
+  @type user_type :: atom() | [atom()]
 
   @typedoc "Операция пространства разрешений."
   @type operation :: atom()
 
-  @doc "Проверить операции пространства для учётной записи контекста."
-  @callback check(account(), atom(), [operation()], Core.Context.t()) :: Core.Result.unit()
+  @doc "Проверить операции пространства для типа пользователя контекста."
+  @callback check(user_type(), atom(), [operation()], Core.Context.t()) :: Core.Result.unit()
 
   @doc """
-  Объявить пространство проверки на модуле usecases и импортировать `check_user/2,3`.
+  Объявить пространство проверки на модуле usecases и импортировать `check_access/2,3`.
 
-  Опции: `account:` — тип учётной записи (атом или список), `namespace:` — пространство модуля,
-  `namespaces:` — дополнительные пространства для `check_user/3`.
+  Опции: `user_type:` — тип пользователя (атом или список), `ns:` — пространство модуля,
+  `extra_ns:` — дополнительные пространства для `check_access/3`.
   """
   @spec __using__(keyword()) :: Macro.t()
 
   defmacro __using__(opts) do
     :ok = validate_opts!(opts)
-    account = Keyword.fetch!(opts, :account)
-    namespace = Keyword.fetch!(opts, :namespace)
-    namespaces = Keyword.get(opts, :namespaces, [])
+    user_type = Keyword.fetch!(opts, :user_type)
+    ns = Keyword.fetch!(opts, :ns)
+    extra_ns = Keyword.get(opts, :extra_ns, [])
 
     quote do
-      @authz_account unquote(account)
-      @authz_namespace unquote(namespace)
-      @authz_namespaces unquote(Enum.uniq([namespace | namespaces]))
-      import Project.Authz, only: [check_user: 2, check_user: 3]
+      @authz_user_type unquote(user_type)
+      @authz_module_ns unquote(ns)
+      @authz_declared_ns unquote(Enum.uniq([ns | extra_ns]))
+      import Project.Authz, only: [check_access: 2, check_access: 3]
     end
   end
 
   @doc "Проверить доступ к пространству модуля декларации."
-  @spec check_user(Macro.t(), Macro.t()) :: Macro.t()
+  @spec check_access(Macro.t(), Macro.t()) :: Macro.t()
 
-  defmacro check_user(ops, context) do
+  defmacro check_access(ops, context) do
     quote do
-      Project.Authz.check(@authz_account, @authz_namespace, unquote(ops), unquote(context))
+      Project.Authz.check(@authz_user_type, @authz_module_ns, unquote(ops), unquote(context))
     end
   end
 
-  @doc "Проверить доступ к пространству из `namespaces:` декларации."
-  @spec check_user(Macro.t(), Macro.t(), Macro.t()) :: Macro.t()
+  @doc "Проверить доступ к пространству из `extra_ns:` декларации."
+  @spec check_access(Macro.t(), Macro.t(), Macro.t()) :: Macro.t()
 
-  defmacro check_user(namespace, ops, context) do
+  defmacro check_access(ns, ops, context) do
     quote do
-      Project.Authz.check(@authz_account, unquote(namespace), unquote(ops), unquote(context))
+      Project.Authz.check(@authz_user_type, unquote(ns), unquote(ops), unquote(context))
     end
   end
 
   @doc "Проверить операции пространства реализацией, которую называет конфигурация."
-  @spec check(account(), atom(), [operation()], Core.Context.t()) :: Core.Result.unit()
+  @spec check(user_type(), atom(), [operation()], Core.Context.t()) :: Core.Result.unit()
 
-  def check(accounts, namespace, ops, %Core.Context{} = context) do
-    impl().check(accounts, namespace, ops, context)
+  def check(user_types, ns, ops, %Core.Context{} = context) do
+    impl().check(user_types, ns, ops, context)
   end
 
-  @doc "Реестр пространств разрешений: MFA корня из `namespaces:` конфигурации."
-  @spec namespaces() :: [{atom(), {String.t(), [atom()]}}]
+  @doc "Реестр пространств разрешений: MFA корня из `ns:` конфигурации."
+  @spec ns() :: [{atom(), {String.t(), [atom()]}}]
 
-  def namespaces do
-    {module, function, args} = config() |> Keyword.fetch!(:namespaces)
+  def ns do
+    {module, function, args} = config() |> Keyword.fetch!(:ns)
     apply(module, function, args)
   end
 
@@ -93,9 +93,9 @@ defmodule Project.Authz do
               "(config :project, Project.Authz, impl:)"
     end
 
-    unless is_list(namespaces()) do
+    unless is_list(ns()) do
       raise ArgumentError,
-            "Project.Authz: реестр пространств не список (config :project, Project.Authz, namespaces:)"
+            "Project.Authz: реестр пространств не список (config :project, Project.Authz, ns:)"
     end
 
     :ok

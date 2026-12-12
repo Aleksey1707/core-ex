@@ -422,7 +422,7 @@ defmodule ReferenceCheck do
       "выбрана заглушка Authz"
     )
 
-    assert_equal!(Project.Authz.namespaces(), ProjectApp.authz_namespaces(), "реестр пространств порта")
+    assert_equal!(Project.Authz.ns(), ProjectApp.authz_ns(), "реестр пространств порта")
     :ok = Project.Authz.validate!()
 
     if optional_clients?, do: check_optional_clients!()

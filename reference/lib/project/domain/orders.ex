@@ -38,8 +38,8 @@ defmodule Project.Domain.Orders do
     ]
   end
 
-  @doc "Пространства разрешений контекста; склеивает их `ProjectApp.authz_namespaces/0`."
-  @spec authz_namespaces() :: [{atom(), {String.t(), [atom()]}}]
+  @doc "Пространства разрешений контекста; склеивает их `ProjectApp.authz_ns/0`."
+  @spec authz_ns() :: [{atom(), {String.t(), [atom()]}}]
 
-  def authz_namespaces, do: []
+  def authz_ns, do: []
 end

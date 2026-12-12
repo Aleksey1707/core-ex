@@ -63,7 +63,7 @@ end)
 
 # хорошо
 def forget(%<Aggregate>.ID{} = id, %Context{} = context) do
-  with :ok <- check_user(~w(forget)a, context),
+  with :ok <- check_access(~w(forget)a, context),
        {:ok, by} <- CurrentUser.get(context) do
     Transact.run(DAO, fn ->
       with :ok <- Personal.destroy_key(id, by, context),

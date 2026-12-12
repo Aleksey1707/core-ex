@@ -19,7 +19,7 @@ config :project, Project.Infra.DAO,
 
 config :project, Project.Authz,
   impl: Project.Authz.Stub,
-  namespaces: {ProjectApp, :authz_namespaces, []}
+  ns: {ProjectApp, :authz_ns, []}
 
 # Брокер tagged-прогона (`make reference-stream`/`reference-kafka`). Пусто — дерево
 # приложения не поднимает соединение и клиента, и обычная сборка остаётся без optional-клиентов.

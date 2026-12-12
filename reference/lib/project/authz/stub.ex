@@ -4,5 +4,5 @@ defmodule Project.Authz.Stub do
   @behaviour Project.Authz
 
   @impl true
-  def check(_account, _namespace, _operations, %Core.Context{}), do: :ok
+  def check(_user_type, _ns, _operations, %Core.Context{}), do: :ok
 end

@@ -101,7 +101,7 @@ Reference использует только свои БД:
 - overlay: `Core.Outbox.Supervisor` и `Core.Es.Projection.Supervisor` выключены
   (`await: :inline`), процесс `Order.Process` выключен, корень реакции отдаёт `:ignore`,
   `watch_list/0` пуст у выключенных деревьев, выбрана `Project.Authz.Stub` с реестром
-  `ProjectApp.authz_namespaces/0`, `ProjectApp.PromEx.plugins/0` собирается;
+  `ProjectApp.authz_ns/0`, `ProjectApp.PromEx.plugins/0` собирается;
 - сценарий `app-crud`: `create → get` через read-схему → `rename → get`;
 - сценарий `app-es`: `Order.Process.execute` (inline) → `order.placed` в `es_events` и outbox
   `:new` → `Core.Outbox.Test.drain` → `Shipment` → `Order.Projection.await` → `Order.ReadRepo.get`;
