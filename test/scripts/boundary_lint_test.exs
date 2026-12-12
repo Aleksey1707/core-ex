@@ -802,6 +802,72 @@ defmodule BoundaryLintTest do
     assert out =~ "`MyApp.CurrentUser` — аксессор ключа Context"
   end
 
+  test "helper-purity: Core.Helper не ссылается на внешние библиотеки (library)", %{tmp_dir: dir} do
+    write(dir, "lib/core/helper/ok.ex", """
+    defmodule Core.Helper.Ok do
+      alias Core.Helper.Opts
+      alias Core.Web.Keys
+
+      def run(opts), do: {Opts.validate!(opts, [], [], "X"), Keys.camelize(%{})}
+    end
+    """)
+
+    write(dir, "lib/core/helper/bad.ex", """
+    defmodule Core.Helper.Bad do
+      alias Ecto.Repo
+      alias Plug.Conn
+
+      def run(repo, conn), do: {Repo, Conn, Cachex, Phoenix.Endpoint, RabbitMQStream, Osiris}
+    end
+    """)
+
+    write(dir, "lib/core/helper/broker.ex", """
+    defmodule Core.Helper.Broker do
+      def run, do: :brod.produce_sync()
+    end
+    """)
+
+    write(dir, "lib/core/helper/quoted.ex", """
+    defmodule Core.Helper.Quoted do
+      import Plug.Conn, only: [halt: 1]
+      defmacro cache, do: quote(do: Cachex.fetch(:x, :y))
+    end
+    """)
+
+    assert {out, 1} = lint_library(dir)
+    assert out =~ "lib/core/helper/bad.ex:2: ссылка на `Ecto.Repo`"
+    assert out =~ "lib/core/helper/bad.ex:3: ссылка на `Plug.Conn`"
+    assert out =~ "lib/core/helper/bad.ex:5: ссылка на `Cachex`"
+    assert out =~ "`Phoenix.Endpoint`"
+    assert out =~ "`RabbitMQStream`"
+    assert out =~ "`Osiris`"
+    assert out =~ "lib/core/helper/broker.ex:2: ссылка на `:brod`"
+    assert out =~ "lib/core/helper/quoted.ex:2: ссылка на `Plug.Conn`"
+    assert out =~ "lib/core/helper/quoted.ex:3: ссылка на `Cachex`"
+    refute out =~ "ok.ex"
+    assert out =~ "правила — docs/rules/20-agreements.md"
+  end
+
+  test "helper-purity действует только на lib/core/helper (library)", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/core/web/bad.ex",
+      "defmodule Core.Web.Bad do\n  alias Ecto.Repo\n  def run(repo), do: Repo\nend\n"
+    )
+
+    assert {_out, 0} = lint_library(dir)
+  end
+
+  test "helper-purity не проверяет потребителя (consumer)", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/core/helper/bad.ex",
+      "defmodule Core.Helper.Bad do\n  alias Ecto.Repo\n  def run(_repo), do: Repo\nend\n"
+    )
+
+    assert {_out, 0} = lint(dir)
+  end
+
   defp write(dir, path, source) do
     path = Path.join(dir, path)
     File.mkdir_p!(Path.dirname(path))

@@ -4,6 +4,12 @@
 
 ### Ломающие изменения контракта
 
+- **`boundary_lint` проверяет чистоту `Core.Helper`.** Правило `helper-purity` (только режим
+  библиотеки, только `lib/core/helper/**`) запрещает ссылки на `Ecto.*`, `Plug.*`, `Phoenix.*`,
+  клиентов брокеров и `Cachex`: helper, знающий подсистему, живёт в её namespace
+  (`docs/rules/20-agreements.md`, «Владение модулем»; ADR-0112). Код потребителя правило не
+  проверяет; правка его кода не требуется.
+
 - **DB-хелперы переезжают в `Core.DAO.*`.** Транзакция, savepoint, advisory-lock и after-commit
   хуки — обвязка `Ecto.Repo` потребителя, то есть `DAO` (`CONTEXT.md`, «Хранение»; ADR-0112).
   Было: `Core.Helper.Transact`, `Core.Helper.AfterCommit`, `Core.Helper.Savepoint`,

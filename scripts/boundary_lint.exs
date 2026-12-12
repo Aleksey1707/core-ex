@@ -13,7 +13,8 @@
 # (`docs/rules/app/10-architecture.md`, «Раскладка»), проекция лежит в каталоге read-модели
 # (`docs/rules/app/13-repos.md`), а корень web состоит из поверхностей и модулей своей таблицы
 # (`docs/rules/app/15-web-api.md`), а точка входа не ссылается на `Query` контекста
-# (`docs/rules/app/10-architecture.md`, «Usecases»). Направления между контекстами держит Boundary
+# (`docs/rules/app/10-architecture.md`, «Usecases»), а `Core.Helper` не тянет внешнюю библиотеку
+# (`docs/rules/20-agreements.md`, «Владение модулем»). Направления между контекстами держит Boundary
 # при сборке, а не линтер. Норму ввела библиотека, поэтому инструмент живёт здесь: потребитель
 # зовёт скрипт из `deps/core/scripts/`, и путь правил в его сообщениях — от корня потребителя.
 
@@ -35,6 +36,11 @@ defmodule BoundaryLint do
   @web_root "web-root"
   @entry_query "entry-query"
   @web_layout "deps/core/docs/rules/app/15-web-api.md"
+  @agreements "docs/rules/20-agreements.md"
+  @helper_purity "helper-purity"
+  @helper_purity_dir "lib/core/helper/"
+  @helper_purity_denied ~w(Ecto Plug Phoenix Cachex RabbitMQStream Osiris)a
+  @helper_purity_atoms ~w(brod)a
   @marker ~r/^#\s*boundary-lint:\s*allow\s+(\S+)\s.*(?<![\w.])DEBT\.md,\s*«[^»]+»/u
   @env_funs ~w(get_env fetch_env fetch_env! compile_env compile_env!)a
   @compile_env_funs ~w(compile_env compile_env!)a
@@ -128,7 +134,8 @@ defmodule BoundaryLint do
        web_root_violations(ast, path, known) ++
        entry_query_violations(ast, path, known) ++
        projection_violations(ast, path, root) ++
-       context_key_violations(ast, path, mode, root))
+       context_key_violations(ast, path, mode, root) ++
+       helper_purity_violations(ast, path, mode))
     |> Enum.reject(&allowed?(&1, markers))
     |> Enum.uniq_by(&{&1.line, &1.text})
     |> Enum.sort_by(& &1.line)
@@ -390,6 +397,67 @@ defmodule BoundaryLint do
     do: String.starts_with?(Path.expand(path), Path.expand(root) <> "/")
 
   defp context_key_name?(parts), do: length(parts) >= 3 and Enum.at(parts, -2) == :ContextKey
+
+  # ===== библиотека: `Core.Helper` без внешних библиотек =====
+
+  # Helper подсистемы живёт в её namespace (`docs/rules/20-agreements.md`, «Владение модулем»):
+  # ссылка из `lib/core/helper/**` на внешнюю библиотеку — признак, что модуль там оказался не по
+  # делу. Список запрета — внешние библиотеки, а не перечень наших модулей. Только режим библиотеки:
+  # у потребителя `Core.Helper` нет.
+  defp helper_purity_violations(_ast, _path, :consumer), do: []
+
+  defp helper_purity_violations(ast, path, :library) do
+    if String.starts_with?(path, @helper_purity_dir) do
+      helper_alias_violations(ast, path) ++ helper_atom_violations(ast, path)
+    else
+      []
+    end
+  end
+
+  # Ссылка — любой `__aliases__` с корнем из списка: `alias`/`import`/`require`/`use`,
+  # обращение в теле и код внутри `quote`. Разрешение через `alias` не нужно: объявление
+  # алиаса тоже ссылка, и оно помечается на своей строке.
+  defp helper_alias_violations(ast, path) do
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {:__aliases__, meta, [root | _rest] = parts} = node, acc when is_atom(root) ->
+          if root in @helper_purity_denied and Enum.all?(parts, &is_atom/1) do
+            {node, [{module_name(parts), meta[:line]} | acc]}
+          else
+            {node, acc}
+          end
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    for {module, line} <- found, do: helper_purity_violation(path, line, "ссылка на `#{module}`")
+  end
+
+  # Клиент брокера зовут атомом (`:brod.produce_sync/5`): в AST вызова он — первый элемент точки.
+  defp helper_atom_violations(ast, path) do
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {{:., _, [atom, _fun]}, meta, _args} = node, acc when is_atom(atom) ->
+          if atom in @helper_purity_atoms, do: {node, [{atom, meta[:line]} | acc]}, else: {node, acc}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    for {atom, line} <- found,
+        do: helper_purity_violation(path, line, "ссылка на `#{inspect(atom)}`")
+  end
+
+  defp helper_purity_violation(path, line, what) do
+    violation(
+      path,
+      line,
+      what <> " — `Core.Helper` без внешних библиотек: helper подсистемы живёт в её namespace",
+      @helper_purity,
+      @agreements
+    )
+  end
 
   # ===== потребитель: модуль-оглавление — корень границы контекста =====
 
