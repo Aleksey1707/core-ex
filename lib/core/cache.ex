@@ -11,7 +11,7 @@ defmodule Core.Cache do
   store: ..., ttl_ms: ...` (читает `Core.Config.cache!/1`).
   """
 
-  alias Core.Mq.Client
+  alias Core.Helper.OptionalClient
 
   @doc """
   Проверить, что клиент `:cachex` присутствует и адаптер собран с ним.
@@ -24,7 +24,7 @@ defmodule Core.Cache do
   @spec ensure_available!() :: :ok
 
   def ensure_available! do
-    Client.ensure_available!(
+    OptionalClient.ensure_available!(
       label: "Core.Cache",
       client: Cachex,
       adapter: Core.Cache.ReadRepo.Cachex,

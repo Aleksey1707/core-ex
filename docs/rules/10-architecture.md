@@ -143,7 +143,7 @@ store и TTL не требует пересборки.
 - новый брокер подключается реализацией behaviour `Mq.Writer` / `Mq.ReaderReliable` —
   как в библиотеке, так и на стороне потребителя;
 - у адаптера MUST быть `ensure_available!/0` на модуле брокера, делегирующая общей проверке
-  `Core.Mq.Client.ensure_available!/1` строкой опций, а не копией `cond` (образцы —
+  `Core.Helper.OptionalClient.ensure_available!/1` строкой опций, а не копией `cond` (образцы —
   `Core.Mq.Stream`, `Core.Mq.Kafka`): отличает «клиента нет в deps» от «клиент есть, но `core`
   собран без него»;
 - инвариант «библиотека собирается без клиентов» держится на сборке без них: собственные
@@ -155,8 +155,9 @@ store и TTL не требует пересборки.
 (`Core.Cache.ReadRepo.Cachex`), собран под `if Code.ensure_loaded?(Cachex)`, а стабильная точка
 входа `Core.Cache.ReadRepo.Cache` собирается всегда и без клиента отдаёт
 `{:error, :unavailable}`. Доступность проверяет `Core.Cache.ensure_available!/0` поверх
-`Core.Mq.Client.ensure_available!/1` (`dep: :cachex`, `requirement: "~> 4.1"`). Без клиента
-фасад компилируется и читает store мимо кеша с исходом `:cache_error`.
+`Core.Helper.OptionalClient.ensure_available!/1` (`dep: :cachex`,
+`requirement: "~> 4.1"`). Без клиента фасад компилируется и читает store мимо кеша с исходом
+`:cache_error`.
 
 Проверяется: `make compile-no-optional` (`mix compile --no-optional-deps
 --warnings-as-errors`, часть `make`).

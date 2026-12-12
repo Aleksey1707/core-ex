@@ -8,7 +8,7 @@ defmodule Core.Mq.Stream do
   """
 
   alias Core.Error
-  alias Core.Mq
+  alias Core.Helper.OptionalClient
   alias Core.Result
 
   require Error
@@ -28,7 +28,7 @@ defmodule Core.Mq.Stream do
   @spec ensure_available!() :: :ok
 
   def ensure_available! do
-    Mq.Client.ensure_available!(
+    OptionalClient.ensure_available!(
       label: "Core.Mq.Stream",
       client: RabbitMQStream.Connection,
       adapter: Core.Mq.Stream.Connection,

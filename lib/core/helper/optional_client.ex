@@ -1,12 +1,13 @@
-defmodule Core.Mq.Client do
+defmodule Core.Helper.OptionalClient do
   @moduledoc """
-  Проверка, что optional-клиент брокера есть в сборке и адаптер собран вместе с ним.
+  Проверка, что optional-клиент есть в сборке и модуль, собранный вместе с ним, присутствует.
 
-  Клиенты объявлены `optional: true`, а модули адаптеров обёрнуты в
-  `if Code.ensure_loaded?/1` (`10-architecture.md`): без клиента адаптера просто нет.
-  Проверка зовётся из `start/2` приложения-потребителя (`Core.Mq.Stream.ensure_available!/0`,
-  `Core.Mq.Kafka.ensure_available!/0`) — тогда проблема всплывает понятной ошибкой при
-  старте, а не `UndefinedFunctionError` на первом вызове.
+  Подходит любому optional-клиенту: клиенты брокеров, `:cachex`. Зависимости объявлены
+  `optional: true`, а модули, которым клиент нужен, обёрнуты в `if Code.ensure_loaded?/1`
+  (`10-architecture.md`): без клиента модуля просто нет. Проверка зовётся из `start/2`
+  приложения-потребителя (`Core.Mq.Stream.ensure_available!/0`,
+  `Core.Mq.Kafka.ensure_available!/0`, `Core.Cache.ensure_available!/0`) — тогда проблема
+  всплывает понятной ошибкой при старте, а не `UndefinedFunctionError` на первом вызове.
   """
 
   use Core.Options

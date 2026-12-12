@@ -15,7 +15,7 @@ defmodule Core.Mq.Kafka do
   читает Kafka на любом кластере ≥ 0.11, в том числе без KIP-848 (ADR-0033).
   """
 
-  alias Core.Mq
+  alias Core.Helper.OptionalClient
 
   @doc """
   Проверить, что клиент `:brod` присутствует и адаптер собран с ним.
@@ -30,7 +30,7 @@ defmodule Core.Mq.Kafka do
 
   def ensure_available! do
     Enum.each([Core.Mq.Kafka.Writer, Core.Mq.Kafka.Reader], fn adapter ->
-      Mq.Client.ensure_available!(
+      OptionalClient.ensure_available!(
         label: "Core.Mq.Kafka",
         client: :brod,
         adapter: adapter,

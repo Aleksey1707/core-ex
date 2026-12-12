@@ -1,7 +1,7 @@
-defmodule Core.Mq.ClientTest do
+defmodule Core.Helper.OptionalClientTest do
   use ExUnit.Case, async: true
 
-  alias Core.Mq
+  alias Core.Helper.OptionalClient
 
   @opts [
     label: "Core.Mq.Test",
@@ -12,14 +12,14 @@ defmodule Core.Mq.ClientTest do
   ]
 
   test "клиент и адаптер на месте — :ok" do
-    assert :ok = Mq.Client.ensure_available!(@opts)
+    assert :ok = OptionalClient.ensure_available!(@opts)
   end
 
   test "клиента нет в сборке — про deps приложения" do
     opts = Keyword.put(@opts, :client, NoSuchBrokerClient)
 
     assert_raise ArgumentError, ~r/клиент :rabbitmq_stream не найден — добавьте/, fn ->
-      Mq.Client.ensure_available!(opts)
+      OptionalClient.ensure_available!(opts)
     end
   end
 
@@ -27,17 +27,21 @@ defmodule Core.Mq.ClientTest do
     opts = Keyword.put(@opts, :adapter, NoSuchBrokerAdapter)
 
     assert_raise ArgumentError, ~r/собрана без него — пересоберите/, fn ->
-      Mq.Client.ensure_available!(opts)
+      OptionalClient.ensure_available!(opts)
     end
   end
 
   test "опечатка в собственных опциях названа по имени" do
-    assert_raise ArgumentError, ~r/^Core.Mq.Client.ensure_available!\/1: required :dep option not found/, fn ->
-      Mq.Client.ensure_available!(Keyword.delete(@opts, :dep))
-    end
+    assert_raise ArgumentError,
+                 ~r/^Core.Helper.OptionalClient.ensure_available!\/1: required :dep option not found/,
+                 fn ->
+                   OptionalClient.ensure_available!(Keyword.delete(@opts, :dep))
+                 end
 
-    assert_raise ArgumentError, ~r/^Core.Mq.Client.ensure_available!\/1: unknown options \[:requirment\]/, fn ->
-      Mq.Client.ensure_available!(Keyword.put(@opts, :requirment, "~> 0.4"))
-    end
+    assert_raise ArgumentError,
+                 ~r/^Core.Helper.OptionalClient.ensure_available!\/1: unknown options \[:requirment\]/,
+                 fn ->
+                   OptionalClient.ensure_available!(Keyword.put(@opts, :requirment, "~> 0.4"))
+                 end
   end
 end

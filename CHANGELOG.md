@@ -4,6 +4,14 @@
 
 ### Ломающие изменения контракта
 
+- **Namespace модуля — у владельца контракта; `Core.Mq.Client` → `Core.Helper.OptionalClient`.**
+  Норма — `docs/rules/20-agreements.md`, «Владение модулем»: helper, реализующий контракт
+  подсистемы, живёт в её namespace, а `Core.Helper` — только helper'ы без внешних библиотек
+  (ADR-0112). Проверка optional-зависимости не знает MQ и обслуживает также `:cachex`, поэтому её
+  имя больше не называет брокер. Было: `Core.Mq.Client.ensure_available!/1` → стало:
+  `Core.Helper.OptionalClient.ensure_available!/1`. `Core.Mq.Stream.ensure_available!/0`,
+  `Core.Mq.Kafka.ensure_available!/0` и `Core.Cache.ensure_available!/0` не меняются.
+
 - **Аксессоры ключей конверта события — в namespace ES.** `Core.Context.Operation`,
   `Core.Context.Session`, `Core.Context.Basis` → `Core.Es.ContextKey.Operation`,
   `Core.Es.ContextKey.Session`, `Core.Es.ContextKey.Basis` (ADR-0111). Ключи `:operation_id`,
