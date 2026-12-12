@@ -3,9 +3,9 @@ defmodule Core.Cache do
   Подсистема кеша read-модели: проверка optional-клиента `:cachex`.
 
   Клиент объявлен в библиотеке `optional: true`, как клиенты брокеров
-  (`docs/rules/10-architecture.md`). Модули, которые зовут Cachex напрямую, собраны только
-  у потребителя с клиентом в `deps`: `Core.Cache.ReadRepo.Cache` — единственный такой модуль
-  этой подсистемы.
+  (`docs/rules/10-architecture.md`). Модуль, который зовёт Cachex напрямую,
+  `Core.Cache.ReadRepo.Cachex`, собран только у потребителя с клиентом в `deps`; стабильная
+  точка входа `Core.Cache.ReadRepo.Cache` без клиента отдаёт `{:error, :unavailable}`.
 
   Фасад кеша — `use Core.Cache.ReadRepo`; конфигурация — `config :project, <ReadRepo>.Cached,
   store: ..., ttl_ms: ...` (читает `Core.Config.cache!/1`).
@@ -27,7 +27,7 @@ defmodule Core.Cache do
     Client.ensure_available!(
       label: "Core.Cache",
       client: Cachex,
-      adapter: Core.Cache.ReadRepo.Cache,
+      adapter: Core.Cache.ReadRepo.Cachex,
       dep: :cachex,
       requirement: "~> 4.1"
     )

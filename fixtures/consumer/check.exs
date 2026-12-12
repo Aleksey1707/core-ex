@@ -39,6 +39,7 @@ defmodule ConsumerCheck do
       |> Enum.flat_map(&markers(&1, root))
 
     report(reconcile(markers, warnings, []), length(markers))
+    check_cache_seam()
   end
 
   def main(_args) do
@@ -47,6 +48,12 @@ defmodule ConsumerCheck do
   end
 
   # ---
+
+  # В этой сборке `cachex` в deps нет: шов кеша обязан деградировать, а не падать.
+  defp check_cache_seam do
+    {:error, :unavailable} = Core.Cache.ReadRepo.Cache.get(:cache, :key)
+    :ok
+  end
 
   # Пересобирает фикстуру и отдаёт её предупреждения; ошибка компиляции — выход с кодом 1.
   defp compile_warnings(root) do

@@ -138,7 +138,8 @@ store и TTL не требует пересборки.
   потребителя накатывается независимо от состава его `deps`);
 - ссылки на условные модули из безусловных MUST попадать в
   `elixirc_options: [no_warn_undefined: [...]]` в `mix.exs`; там перечислены
-  `Core.Mq.Stream.Reader`, `Core.Mq.Kafka.Writer`, `Core.Mq.Kafka.Reader`;
+  `Core.Cache.ReadRepo.Cachex`, `Core.Mq.Stream.Reader`, `Core.Mq.Kafka.Writer`,
+  `Core.Mq.Kafka.Reader`;
 - новый брокер подключается реализацией behaviour `Mq.Writer` / `Mq.ReaderReliable` —
   как в библиотеке, так и на стороне потребителя;
 - у адаптера MUST быть `ensure_available!/0` на модуле брокера, делегирующая общей проверке
@@ -150,11 +151,12 @@ store и TTL не требует пересборки.
   у `ecto_sql` (`if Code.ensure_loaded?(Postgrex) do` вокруг `Ecto.Adapters.Postgres.Connection`).
 
 Кеш read-модели — тот же optional-клиент: `{:cachex, "~> 4.1", optional: true}`. Макрос
-`use Core.Cache.ReadRepo` на Cachex при компиляции не ссылается, модуль, который зовёт Cachex
-(`Core.Cache.ReadRepo.Cache`), собран под `if Code.ensure_loaded?(Cachex)`, а доступность
-проверяет `Core.Cache.ensure_available!/0` поверх `Core.Mq.Client.ensure_available!/1`
-(`dep: :cachex`, `requirement: "~> 4.1"`). Без клиента фасад компилируется и читает store мимо
-кеша с исходом `:cache_error`.
+`use Core.Cache.ReadRepo` на Cachex при компиляции не ссылается; модуль, который зовёт Cachex
+(`Core.Cache.ReadRepo.Cachex`), собран под `if Code.ensure_loaded?(Cachex)`, а стабильная точка
+входа `Core.Cache.ReadRepo.Cache` собирается всегда и без клиента отдаёт
+`{:error, :unavailable}`. Доступность проверяет `Core.Cache.ensure_available!/0` поверх
+`Core.Mq.Client.ensure_available!/1` (`dep: :cachex`, `requirement: "~> 4.1"`). Без клиента
+фасад компилируется и читает store мимо кеша с исходом `:cache_error`.
 
 Проверяется: `make compile-no-optional` (`mix compile --no-optional-deps
 --warnings-as-errors`, часть `make`).

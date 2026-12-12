@@ -1,36 +1,51 @@
-# Кеш read-модели: `:cachex` объявлен в библиотеке `optional: true`, поэтому адаптер
-# собирается только у потребителя с клиентом в `deps` (`docs/rules/10-architecture.md`).
-if Code.ensure_loaded?(Cachex) do
-  defmodule Core.Cache.ReadRepo.Cache do
-    @moduledoc false
+defmodule Core.Cache.ReadRepo.Cache do
+  @moduledoc false
 
-    @doc false
-    @spec fetch(atom(), term(), (-> term())) :: {atom(), term()}
+  # Стабильная точка входа Runtime: адаптер `Core.Cache.ReadRepo.Cachex` собран только у
+  # потребителя с клиентом `:cachex` (`optional: true`), без него операция отдаёт
+  # `{:error, :unavailable}` (`docs/rules/10-architecture.md`). Проверка адаптера — в
+  # рантайме: compile-time ветка сузила бы тип результата, и клаузы Runtime в сборке без
+  # клиента стали бы недостижимыми (`make compile-no-optional`).
+  @doc false
+  @spec fetch(atom(), term(), (-> term())) :: {atom(), term()}
 
-    def fetch(cache, key, fallback) when is_atom(cache) and is_function(fallback, 0) do
-      Cachex.fetch(cache, key, fallback)
-    end
+  def fetch(cache, key, fallback) when is_atom(cache) and is_function(fallback, 0) do
+    with_backend(fn -> Core.Cache.ReadRepo.Cachex.fetch(cache, key, fallback) end)
+  end
 
-    @doc false
-    @spec get(atom(), term()) :: {atom(), term()}
+  @doc false
+  @spec get(atom(), term()) :: {atom(), term()}
 
-    def get(cache, key) when is_atom(cache), do: Cachex.get(cache, key)
+  def get(cache, key) when is_atom(cache) do
+    with_backend(fn -> Core.Cache.ReadRepo.Cachex.get(cache, key) end)
+  end
 
-    @doc false
-    @spec put(atom(), term(), term(), keyword()) :: {atom(), term()}
+  @doc false
+  @spec put(atom(), term(), term(), keyword()) :: {atom(), term()}
 
-    def put(cache, key, value, opts) when is_atom(cache) and is_list(opts) do
-      Cachex.put(cache, key, value, opts)
-    end
+  def put(cache, key, value, opts) when is_atom(cache) and is_list(opts) do
+    with_backend(fn -> Core.Cache.ReadRepo.Cachex.put(cache, key, value, opts) end)
+  end
 
-    @doc false
-    @spec del(atom(), term()) :: {atom(), term()}
+  @doc false
+  @spec del(atom(), term()) :: {atom(), term()}
 
-    def del(cache, key) when is_atom(cache), do: Cachex.del(cache, key)
+  def del(cache, key) when is_atom(cache) do
+    with_backend(fn -> Core.Cache.ReadRepo.Cachex.del(cache, key) end)
+  end
 
-    @doc false
-    @spec clear(atom()) :: {atom(), term()}
+  @doc false
+  @spec clear(atom()) :: {atom(), term()}
 
-    def clear(cache) when is_atom(cache), do: Cachex.clear(cache)
+  def clear(cache) when is_atom(cache) do
+    with_backend(fn -> Core.Cache.ReadRepo.Cachex.clear(cache) end)
+  end
+
+  # ---
+
+  defp with_backend(call) do
+    if Code.ensure_loaded?(Core.Cache.ReadRepo.Cachex),
+      do: call.(),
+      else: {:error, :unavailable}
   end
 end

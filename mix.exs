@@ -13,9 +13,16 @@ defmodule Core.MixProject do
       aliases: aliases(),
       deps: deps(),
       dialyzer: [plt_add_apps: [:mix], ignore_warnings: "dialyzer.ignore.exs"],
-      # Адаптеры брокеров компилируются условно (см. deps): без клиента модуля нет,
-      # и ссылка на него из Mq.PromEx — не ошибка, а осознанный no-op.
-      elixirc_options: [no_warn_undefined: [Core.Mq.Stream.Reader, Core.Mq.Kafka.Writer, Core.Mq.Kafka.Reader]],
+      # Адаптеры брокеров и Cachex компилируются условно (см. deps): без клиента модуля нет,
+      # и ссылка на него из безусловного модуля — не ошибка, а осознанный no-op.
+      elixirc_options: [
+        no_warn_undefined: [
+          Core.Cache.ReadRepo.Cachex,
+          Core.Mq.Stream.Reader,
+          Core.Mq.Kafka.Writer,
+          Core.Mq.Kafka.Reader
+        ]
+      ],
       description: "Shared-фундамент приложений: Prim, Codec, Repo, Es, Outbox, MQ, PubSub",
       docs: docs()
     ]

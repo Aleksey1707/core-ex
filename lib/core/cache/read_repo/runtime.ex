@@ -1,6 +1,7 @@
 defmodule Core.Cache.ReadRepo.Runtime do
   @moduledoc false
 
+  alias Core.Cache.ReadRepo.Cache
   alias Core.Cache.Telemetry
   alias Core.Config
   alias Core.Error
@@ -44,8 +45,8 @@ defmodule Core.Cache.ReadRepo.Runtime do
   def invalidate(facade, id) do
     cache = facade.cache()
 
-    with {:ok, _} <- invalidation_call(:del, [cache, gen_key(facade, id)]),
-         {:ok, _} <- invalidation_call(:del, [cache, key(facade, id, nil)]) do
+    with {:ok, _} <- invalidation(Cache.del(cache, gen_key(facade, id))),
+         {:ok, _} <- invalidation(Cache.del(cache, key(facade, id, nil))) do
       Logger.debug("cache: invalidation cache=#{inspect(cache)} result=invalidated")
       :ok
     else
@@ -59,9 +60,9 @@ defmodule Core.Cache.ReadRepo.Runtime do
   def invalidate_all(facade) do
     cache = facade.cache()
 
-    case invalidation_call(:del, [cache, epoch_key(facade)]) do
+    case invalidation(Cache.del(cache, epoch_key(facade))) do
       {:ok, _} ->
-        _ = invalidation_call(:clear, [cache])
+        _ = invalidation(Cache.clear(cache))
         Logger.debug("cache: invalidation cache=#{inspect(cache)} result=cleared")
         :ok
 
@@ -72,8 +73,8 @@ defmodule Core.Cache.ReadRepo.Runtime do
 
   # ---
 
-  defp invalidation_call(fun, args) do
-    case cache_call(fun, args) do
+  defp invalidation(result) do
+    case result do
       {:error, reason} when reason in @unavailable -> {:ok, nil}
       {:error, reason} -> {:error, reason}
       result -> result
@@ -143,7 +144,7 @@ defmodule Core.Cache.ReadRepo.Runtime do
   end
 
   defp attempt_fetch(cache, key, markers, ttl_ms, fallback, attempt \\ 1) do
-    case cache_call(:fetch, [cache, key, fallback]) do
+    case Cache.fetch(cache, key, fallback) do
       {:ok, value} ->
         verify(cache, key, markers, ttl_ms, fallback, value, :hit, attempt)
 
@@ -173,7 +174,7 @@ defmodule Core.Cache.ReadRepo.Runtime do
   end
 
   defp stale(cache, key, markers, ttl_ms, fallback, 1) do
-    case cache_call(:del, [cache, key]) do
+    case Cache.del(cache, key) do
       {:ok, _} -> attempt_fetch(cache, key, markers, ttl_ms, fallback, 2)
       {:error, reason} -> {:cache_error, reason}
     end
@@ -192,8 +193,8 @@ defmodule Core.Cache.ReadRepo.Runtime do
   defp marker_state(_cache, _markers, _value), do: :mismatch
 
   defp marker_values(cache, epoch_key, gen_key) do
-    with {:ok, current_epoch} <- cache_call(:get, [cache, epoch_key]),
-         {:ok, current_gen} <- cache_call(:get, [cache, gen_key]),
+    with {:ok, current_epoch} <- Cache.get(cache, epoch_key),
+         {:ok, current_gen} <- Cache.get(cache, gen_key),
          do: {:ok, {current_epoch, current_gen}}
   end
 
@@ -224,7 +225,7 @@ defmodule Core.Cache.ReadRepo.Runtime do
   end
 
   defp ensure_marker(cache, key, ttl_ms) do
-    case cache_call(:get, [cache, key]) do
+    case Cache.get(cache, key) do
       {:ok, nil} -> put_marker(cache, key, make_ref(), ttl_ms)
       {:ok, token} -> put_marker(cache, key, token, ttl_ms)
       {:error, reason} -> {:error, reason}
@@ -232,7 +233,7 @@ defmodule Core.Cache.ReadRepo.Runtime do
   end
 
   defp put_marker(cache, key, token, ttl_ms) do
-    case cache_call(:put, [cache, key, token, [expire: ttl_ms]]) do
+    case Cache.put(cache, key, token, expire: ttl_ms) do
       {:ok, _} -> {:ok, token}
       {:error, reason} -> {:error, reason}
     end
@@ -246,21 +247,6 @@ defmodule Core.Cache.ReadRepo.Runtime do
       Otel.with_ctx(ctx, fun)
     after
       :ok = Logger.reset_metadata(own)
-    end
-  end
-
-  defp cache_call(fun, args) do
-    if Code.ensure_loaded?(Core.Cache.ReadRepo.Cache) do
-      try do
-        # Модуля адаптера нет, когда библиотека собрана без Cachex: прямой вызов дал бы
-        # предупреждение компилятора у потребителя без клиента.
-        # credo:disable-for-next-line Credo.Check.Refactor.Apply
-        apply(Core.Cache.ReadRepo.Cache, fun, args)
-      catch
-        :exit, reason -> {:error, {:exit, reason}}
-      end
-    else
-      {:error, :unavailable}
     end
   end
 
