@@ -550,7 +550,7 @@ SELECT 'agg.login', ARRAY[lower(login)], id FROM agg_logins
 
 ```elixir
 def history(id, limit, offset, %Context{} = context) do
-  with :ok <- check_access(id, context),
+  with :ok <- check_access(~w(read)a, context),
        {:ok, page} <- @repo.page_stream(id, limit, offset, context),
        {:ok, refs} <- Core.Labels.Refs.get(page, context),
        do: {:ok, {page, refs}}

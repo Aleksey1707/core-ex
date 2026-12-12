@@ -556,20 +556,22 @@ end
   роль в контексте держат пользователи нескольких типов. Порт передаёт реализации список всегда.
 - Usecase, которому кроме пространства модуля нужно второе (файлы заказа в пространстве файлов),
   называет его ключом `check_access/3`: дополнительные ключи MUST перечисляться опцией `extra_ns:`
-  декларации, и макрос сверяет ключ со списком декларации — ключ вне него даёт `CompileError` в
-  строке вызова. Ключ пространства другого контекста в декларации MUST NOT: доступ к его данным
-  проверяет его экспортированный usecase, а сверка ключа идёт по оглавлению своего контекста.
+  декларации — атомом или списком атомов; макрос нормализует опцию в список и сверяет ключ с
+  декларацией — ключ вне неё даёт `CompileError` в строке вызова. Ключ пространства другого
+  контекста в декларации MUST NOT: доступ к его данным проверяет его экспортированный usecase, а
+  сверка ключа идёт по оглавлению своего контекста.
 - Пространства своих агрегатов — описание и операции — MUST объявляться в оглавлении контекста
   функцией `authz_ns/0` (см. «Модуль-оглавление»). Декларация называет ключи своего
   контекста, и макрос сверяет их с `authz_ns/0` оглавления: ключ, которого контекст не
   объявил, — `CompileError`. Оглавление MUST читать тело модуля декларации — сверка ключей и атрибут
   пространств, по которому сверяет `check_access`; звать оглавление в теле макроса MUST NOT: только
   чтение телом модуля пересобирает модули деклараций при правке оглавления (ADR-0042, ADR-0054).
-- Операции в `check_access` MUST быть литералом (`~w(update)a`) и объявлены в пространстве: макрос
-  сверяет их с пространствами оглавления, и необъявленная или нелитеральные операции —
-  `CompileError` в строке вызова. Порт сверяет операции ещё раз с реестром корня до вызова
-  реализации: реестр называет MFA конфигурации, и его расхождение с оглавлениями — `ArgumentError`,
-  ошибка программиста (ADR-0054).
+- Операции в `check_access` MUST быть литералом — атомом-операцией или непустым списком атомов
+  (`:update`, `~w(update create)a`) — и объявлены в пространстве: макрос нормализует форму в список
+  и сверяет операции с пространствами оглавления; `nil`, пустой список, необъявленная или
+  нелитеральная операция — `CompileError` в строке вызова. Порт сверяет операции ещё раз с
+  реестром корня до вызова реализации: реестр называет MFA конфигурации, и его расхождение с
+  оглавлениями — `ArgumentError`, ошибка программиста (ADR-0054).
 - Реестр MUST склеивать одна функция корня `ProjectApp.authz_ns/0` из оглавлений
   контекстов; ключ, объявленный двумя контекстами, — `CompileError` склейки. Реализация получает
   реестр функцией порта `Project.Authz.ns/0`, которая зовёт MFA корня из конфигурации: от
@@ -602,7 +604,7 @@ with :ok <- Project.Domain.Rights.Authz.check(:client, :orders, ~w(update)a, con
 use Project.Authz,
   user_type: :client,
   ns: :orders,
-  extra_ns: [:order_files]
+  extra_ns: :order_files
 
 def cancel(%Order.ID{} = id, %Version{} = version, %Context{} = context, opts \\ []) do
   with :ok <- check_access(~w(update)a, context), ...
@@ -610,7 +612,7 @@ end
 
 def attach(%Order.ID{} = id, file, %Context{} = context) do
   with :ok <- check_access(~w(update)a, context),
-       :ok <- check_access(:order_files, ~w(create)a, context), ...
+       :ok <- check_access(:order_files, :create, context), ...
 end
 
 # хорошо — lib/project/domain/orders/order/usecases.ex: общее чтение двух акторов
@@ -628,7 +630,8 @@ defmacro __using__(opts) do
   :ok = Opts.validate!(opts, @required, @optional, "Project.Authz")
   user_types = opts |> Keyword.fetch!(:user_type) |> List.wrap()
   ns = Opts.atom!(opts, :ns, "Project.Authz")
-  declared = [ns | Keyword.get(opts, :extra_ns, [])]
+  extra_ns = opts |> Keyword.get(:extra_ns, []) |> List.wrap()
+  declared = [ns | extra_ns]
   # оглавление Project.Domain.<BC> — по имени модуля декларации (путь = имя модуля, «Раскладка»)
   index = index_of(__CALLER__.module)
 
@@ -648,27 +651,30 @@ def check(user_types, ns, ops, %Context{} = context) do
   impl().check(user_types, ns, ops, context)
 end
 
-@doc "Проверить доступ к пространству модуля; операции — литерал, сверяется при сборке."
+@doc "Проверить доступ к пространству модуля; операции — атом или непустой список атомов, сверяются при сборке."
 
 defmacro check_access(ops, context) do
   {_user_types, ns, _declared} = Module.get_attribute(__CALLER__.module, :authz_declaration)
   check_call(ns, ops, context, __CALLER__)
 end
 
-@doc "Проверить доступ к пространству из `extra_ns:` декларации; ключ и операции — при сборке."
+@doc "Проверить доступ к пространству из `extra_ns:`; ключ и операции — при сборке."
 
 defmacro check_access(ns, ops, context), do: check_call(ns, ops, context, __CALLER__)
 
 # ---
 
-# раскрывается только сигил: `@ops` и переменная остаются AST и не проходят сверку литерала;
-# ключ вне декларации, необъявленная или нелитеральные операции — CompileError в строке вызова
+# литерал — атом или непустой список атомов; сигил раскрывается, `@ops` и переменная остаются AST
+# и не проходят сверку; пустой список, ключ вне декларации, необъявленная или нелитеральная
+# операция — CompileError
 defp check_call(ns, ops, context, caller) do
   {user_types, _ns, declared} = Module.get_attribute(caller.module, :authz_declaration)
   ops =
     if match?({:sigil_w, _, _}, ops),
       do: Macro.expand(ops, caller),
       else: ops
+
+  ops = List.wrap(ops)
   authz_ns = Module.get_attribute(caller.module, :authz_ns)
   :ok = compiled_ops!(authz_ns, declared, ns, ops, caller)
   quote do: Project.Authz.check(unquote(user_types), unquote(ns), unquote(ops), unquote(context))
@@ -692,9 +698,9 @@ def authz_ns, do: @authz_ns
 
 Проверяется: `mix compile --warnings-as-errors` — ссылка контекста на реализацию и литерал
 реализации в порте — предупреждения `boundary`; необъявленный и дублированный ключ, ключ
-`check_access/3` вне декларации, необъявленная и нелитеральные операции — `CompileError` макроса
-порта, его тест — фикстурой контекста (`19-testing.md`, «Проверка доступа»); расхождение реестра
-корня с оглавлениями — `ArgumentError` порта.
+`check_access/3` вне декларации, необъявленная или нелитеральная операция, `nil` или пустой
+список операций — `CompileError` макроса порта, его тест — фикстурой контекста (`19-testing.md`,
+«Проверка доступа»); расхождение реестра корня с оглавлениями — `ArgumentError` порта.
 
 ## Usecases
 

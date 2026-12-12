@@ -26,7 +26,7 @@ defmodule Project.Authz do
   Объявить пространство проверки на модуле usecases и импортировать `check_access/2,3`.
 
   Опции: `user_type:` — тип пользователя (атом или список), `ns:` — пространство модуля,
-  `extra_ns:` — дополнительные пространства для `check_access/3`.
+  `extra_ns:` — дополнительные пространства для `check_access/3` (атом или список атомов).
   """
   @spec __using__(keyword()) :: Macro.t()
 
@@ -34,7 +34,7 @@ defmodule Project.Authz do
     :ok = validate_opts!(opts)
     user_type = Keyword.fetch!(opts, :user_type)
     ns = Keyword.fetch!(opts, :ns)
-    extra_ns = Keyword.get(opts, :extra_ns, [])
+    extra_ns = opts |> Keyword.get(:extra_ns, []) |> List.wrap()
 
     quote do
       @authz_user_type unquote(user_type)
@@ -44,28 +44,38 @@ defmodule Project.Authz do
     end
   end
 
-  @doc "Проверить доступ к пространству модуля декларации."
+  @doc "Проверить доступ к пространству модуля декларации; операции — атом или непустой список атомов."
   @spec check_access(Macro.t(), Macro.t()) :: Macro.t()
 
   defmacro check_access(ops, context) do
+    :ok = non_empty_ops!(ops, __CALLER__)
+
     quote do
-      Project.Authz.check(@authz_user_type, @authz_module_ns, unquote(ops), unquote(context))
+      Project.Authz.check(
+        @authz_user_type,
+        @authz_module_ns,
+        List.wrap(unquote(ops)),
+        unquote(context)
+      )
     end
   end
 
-  @doc "Проверить доступ к пространству из `extra_ns:` декларации."
+  @doc "Проверить доступ к пространству из `extra_ns:`; операции — атом или непустой список атомов."
   @spec check_access(Macro.t(), Macro.t(), Macro.t()) :: Macro.t()
 
   defmacro check_access(ns, ops, context) do
+    :ok = non_empty_ops!(ops, __CALLER__)
+
     quote do
-      Project.Authz.check(@authz_user_type, unquote(ns), unquote(ops), unquote(context))
+      Project.Authz.check(@authz_user_type, unquote(ns), List.wrap(unquote(ops)), unquote(context))
     end
   end
 
-  @doc "Проверить операции пространства реализацией, которую называет конфигурация."
+  @doc "Проверить операции пространства реализацией; пустой список или `nil` — ошибка."
   @spec check(user_type(), atom(), [operation()], Core.Context.t()) :: Core.Result.unit()
 
   def check(user_types, ns, ops, %Core.Context{} = context) do
+    :ok = check_ops!(ops)
     impl().check(user_types, ns, ops, context)
   end
 
@@ -109,6 +119,25 @@ defmodule Project.Authz do
   # ---
 
   defp config, do: Application.fetch_env!(:project, __MODULE__)
+
+  defp check_ops!([_ | _] = ops) do
+    if Enum.all?(ops, &is_atom/1) and nil not in ops do
+      :ok
+    else
+      raise ArgumentError, "Project.Authz: операции — атомы"
+    end
+  end
+
+  defp check_ops!(_ops), do: raise(ArgumentError, "Project.Authz: операции не заданы")
+
+  defp non_empty_ops!(ops, caller) when ops in [nil, []] do
+    raise CompileError,
+      file: caller.file,
+      line: caller.line,
+      description: "Project.Authz: операции не заданы"
+  end
+
+  defp non_empty_ops!(_ops, _caller), do: :ok
 
   defp validate_opts!(opts) do
     unless Keyword.keyword?(opts) do
