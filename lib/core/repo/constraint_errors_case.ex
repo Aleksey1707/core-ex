@@ -106,7 +106,8 @@ defmodule Core.Repo.ConstraintErrorsCase do
     async = async!(opts)
 
     quote do
-      use ExUnit.Case, async: unquote(async)
+      use ExUnit.Case,
+        async: unquote(async)
 
       setup_all do
         %{repos: Core.Repo.ConstraintErrorsCase.repos!(unquote(otp_app))}

@@ -61,7 +61,8 @@ defmodule Core.Prim.String do
     quote do
       @prim_type_opts Core.Prim.String.type_opts!(unquote(type_opts))
 
-      use Core.Prim, unquote(base_opts)
+      use Core.Prim,
+          unquote(base_opts)
     end
   end
 

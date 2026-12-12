@@ -1,7 +1,8 @@
 defmodule Core.Es.PromExTest do
   # Подмена `:dao` и отметка процесса агрегата — глобальное состояние ноды; строки `es_events` и
   # `es_checkpoints` — в sandbox-транзакции теста.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [dump: 1]
   import ExUnit.CaptureLog

@@ -44,7 +44,8 @@ defmodule Core.Labels.KindTest.BareRef do
 end
 
 defmodule Core.Labels.KindTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Labels.Kind
   alias Core.Labels.KindTest.Author

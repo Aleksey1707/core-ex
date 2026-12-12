@@ -3,7 +3,8 @@ defmodule Core.Cache.InvalidatorCompileTest do
   Отказы `use Core.Cache.Invalidator` — компиляционные, как у остальных билдеров.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.CacheInvalidatorFixture
   alias Core.CacheReadRepoFixture.Cached

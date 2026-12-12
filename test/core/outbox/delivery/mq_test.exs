@@ -1,6 +1,7 @@
 defmodule Core.Outbox.Delivery.MqTest do
   # Экспортёр span'ов — глобальный ресурс SDK.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Error
   alias Core.Mq

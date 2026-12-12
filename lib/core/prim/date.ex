@@ -38,7 +38,8 @@ defmodule Core.Prim.Date do
         ]
 
     quote do
-      use Core.Prim, unquote(base_opts)
+      use Core.Prim,
+          unquote(base_opts)
 
       @tz unquote(Keyword.get(opts, :tz))
 

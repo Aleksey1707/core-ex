@@ -1,5 +1,6 @@
 defmodule Core.StructTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.StructFixture
   alias Core.StructFixture.Name
@@ -88,7 +89,8 @@ defmodule Core.StructTest do
           quote do
             defmodule Core.StructTest.AttrDefault do
               @warehouse Core.StructFixture.Name.new!("Склад")
-              use Core.Struct, fields: [name: [prim: Core.StructFixture.Name, default: @warehouse]]
+              use Core.Struct,
+                fields: [name: [prim: Core.StructFixture.Name, default: @warehouse]]
             end
           end
         )
@@ -615,7 +617,8 @@ defmodule Core.StructTest do
           quote do
             defmodule Core.StructTest.AttrFields do
               @fields [name: [prim: Core.StructFixture.Name]]
-              use Core.Struct, fields: @fields
+              use Core.Struct,
+                fields: @fields
             end
           end
         )
@@ -696,7 +699,8 @@ defmodule Core.StructTest do
             alias Core.StructFixture
             alias Core.StructFixture.Name
 
-            use Core.Struct, unquote(opts)
+            use Core.Struct,
+                unquote(opts)
           end
         end
       )

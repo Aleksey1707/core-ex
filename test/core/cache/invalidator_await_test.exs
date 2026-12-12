@@ -1,7 +1,8 @@
 defmodule Core.Cache.InvalidatorAwaitTest do
   # Отметка дерева проекций — глобальное состояние ноды, кеш — именованный процесс, sandbox и
   # строка чекпоинта держатся до конца транзакции теста: тесты не параллелятся.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [open: 0, rename: 1, write!: 3]
 

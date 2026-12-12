@@ -1,5 +1,6 @@
 defmodule Core.UnionTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Error
   alias Core.Union
@@ -82,7 +83,8 @@ defmodule Core.UnionTest do
               defstruct [:x]
             end
 
-            use Core.Union, variants: [{__MODULE__.Point, "point"}]
+            use Core.Union,
+              variants: [{__MODULE__.Point, "point"}]
           end
         end
       )
@@ -247,7 +249,8 @@ defmodule Core.UnionTest do
                              defstruct [:width, kind: :rect]
                            end
 
-                           use Core.Union, variants: [{Core.UnionTest.BadDefault.Rect, {"polygon", kind: :square}}]
+                           use Core.Union,
+                             variants: [{Core.UnionTest.BadDefault.Rect, {"polygon", kind: :square}}]
                          end
                        end
                      )
@@ -260,10 +263,12 @@ defmodule Core.UnionTest do
           quote do
             defmodule Core.UnionTest.Clash do
               defmodule Badge do
-                use Core.Struct, fields: [j: [type: :string, wire: "kind"]]
+                use Core.Struct,
+                  fields: [j: [type: :string, wire: "kind"]]
               end
 
-              use Core.Union, variants: [{Core.UnionTest.Clash.Badge, [kind: "badge"]}]
+              use Core.Union,
+                variants: [{Core.UnionTest.Clash.Badge, [kind: "badge"]}]
             end
           end
         )
@@ -275,7 +280,8 @@ defmodule Core.UnionTest do
         Code.eval_quoted(
           quote do
             defmodule Core.UnionTest.PrimInline do
-              use Core.Union, variants: [{Core.UnionFixture.Phone, [kind: :phone]}]
+              use Core.Union,
+                variants: [{Core.UnionFixture.Phone, [kind: :phone]}]
             end
           end
         )
@@ -320,7 +326,8 @@ defmodule Core.UnionTest do
           defstruct [:b]
         end
 
-        use Core.Union, variants: unquote(variants)
+        use Core.Union,
+          variants: unquote(variants)
       end
     end
     |> Macro.prewalk(fn

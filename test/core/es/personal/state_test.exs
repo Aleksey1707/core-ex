@@ -1,5 +1,6 @@
 defmodule Core.Es.Personal.StateTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Es.Personal.Destroyed
   alias Core.Es.Personal.State

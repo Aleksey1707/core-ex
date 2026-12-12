@@ -1,5 +1,6 @@
 defmodule Core.RepoTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Prim
   alias Core.Repo
@@ -51,7 +52,8 @@ defmodule Core.RepoTest do
     Code.eval_quoted(
       quote do
         defmodule Core.RepoTest.Ok do
-          use Core.Repo, only: [:get, :save]
+          use Core.Repo,
+            only: [:get, :save]
         end
       end
     )
@@ -61,7 +63,8 @@ defmodule Core.RepoTest do
     Code.eval_quoted(
       quote do
         defmodule Core.RepoTest.Iface do
-          use Core.Repo, only: [:get, :save]
+          use Core.Repo,
+            only: [:get, :save]
         end
       end
     )
@@ -175,7 +178,8 @@ defmodule Core.RepoTest do
       Code.eval_quoted(
         quote do
           defmodule Core.RepoTest.BadMethod do
-            use Core.Repo, only: [:get, :foo]
+            use Core.Repo,
+              only: [:get, :foo]
           end
         end
       )
@@ -189,7 +193,8 @@ defmodule Core.RepoTest do
                    Code.eval_quoted(
                      quote do
                        defmodule Core.RepoTest.BadKind do
-                         use Core.Repo, only: :weird
+                         use Core.Repo,
+                           only: :weird
                        end
                      end
                    )
@@ -201,7 +206,8 @@ defmodule Core.RepoTest do
       Code.eval_quoted(
         quote do
           defmodule Core.RepoTest.SigilOnly do
-            use Core.Repo, only: ~w(get save)a
+            use Core.Repo,
+              only: ~w(get save)a
           end
         end
       )
@@ -222,7 +228,8 @@ defmodule Core.RepoTest do
         quote do
           defmodule Core.RepoTest.AttrOnly do
             @methods ~w(get)a
-            use Core.Repo, only: @methods
+            use Core.Repo,
+              only: @methods
           end
         end
       )
@@ -235,7 +242,8 @@ defmodule Core.RepoTest do
         quote do
           defmodule Core.RepoTest.AttrOpts do
             @opts [only: :read]
-            use Core.Repo, @opts
+            use Core.Repo,
+                @opts
           end
         end
       )

@@ -1,5 +1,6 @@
 defmodule Core.Es.Event.PayloadPersonalTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import ExUnit.CaptureIO
 
@@ -20,19 +21,22 @@ defmodule Core.Es.Event.PayloadPersonalTest do
         ]
     end
 
-    use Core.Es.Event.Payload, fields: [steps: [list: [entity: Step]]]
+    use Core.Es.Event.Payload,
+      fields: [steps: [list: [entity: Step]]]
   end
 
   defmodule Receiver do
     @moduledoc false
 
-    use Core.Struct, fields: [phone: [prim: Core.PrimFixture.Personal]]
+    use Core.Struct,
+      fields: [phone: [prim: Core.PrimFixture.Personal]]
   end
 
   defmodule Receivers do
     @moduledoc false
 
-    use Core.Union, variants: [{Receiver, "receiver"}]
+    use Core.Union,
+      variants: [{Receiver, "receiver"}]
   end
 
   describe "subject: у поля нагрузки" do
@@ -397,7 +401,8 @@ defmodule Core.Es.Event.PayloadPersonalTest do
     compile(
       quote do
         defmodule unquote(module) do
-          use Core.Es.Event.Payload, fields: unquote(fields)
+          use Core.Es.Event.Payload,
+            fields: unquote(fields)
         end
       end
     )

@@ -1,5 +1,6 @@
 defmodule Core.DAOTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.DAO.AfterCommit
 

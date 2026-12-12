@@ -1,5 +1,6 @@
 defmodule Core.DAO.LockTest do
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   alias Core.DAO.Lock
   alias Ecto.Adapters.SQL.Sandbox

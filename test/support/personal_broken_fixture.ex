@@ -13,13 +13,15 @@ defmodule Core.PersonalBrokenFixture do
   defmodule Contact do
     @moduledoc "Контакт — вложенная сущность с персональным Prim."
 
-    use Core.Struct, fields: [phone: [prim: Core.PrimFixture.Personal]]
+    use Core.Struct,
+      fields: [phone: [prim: Core.PrimFixture.Personal]]
   end
 
   defmodule Contact.Codec do
     @moduledoc "Плагин контакта по полям."
 
-    use Core.Codec.Plugin, types: [Core.PersonalBrokenFixture.Contact]
+    use Core.Codec.Plugin,
+      types: [Core.PersonalBrokenFixture.Contact]
   end
 
   defmodule Leak do
@@ -31,7 +33,8 @@ defmodule Core.PersonalBrokenFixture do
   defmodule Leak.Codec do
     @moduledoc "Ручной плагин `Leak`: грузит телефон персональным Prim."
 
-    use Core.Codec.Plugin, types: [Core.PersonalBrokenFixture.Leak]
+    use Core.Codec.Plugin,
+      types: [Core.PersonalBrokenFixture.Leak]
 
     @impl true
     def dump(%Core.PersonalBrokenFixture.Leak{phone: phone}, codec), do: %{"phone" => codec.dump(phone)}

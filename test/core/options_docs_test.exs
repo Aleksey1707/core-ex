@@ -1,6 +1,7 @@
 defmodule Core.OptionsDocsTest do
   # async: false — фикстуры собираются с глобальной опцией компилятора docs: true.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.OptionsDocsTest.Server
   alias Core.OptionsDocsTest.Subject

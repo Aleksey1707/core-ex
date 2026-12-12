@@ -1,5 +1,6 @@
 defmodule Core.Labels.FieldsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Labels.Fields
   alias Core.LabelsFixture.Address
@@ -482,7 +483,8 @@ defmodule Core.Labels.FieldsTest do
                          zip: [map: [key: [type: :string], value: [type: :map]]]
                        ]
 
-                     use Core.Labels.Fields, labels: [city: :hidden, zip: :hidden]
+                     use Core.Labels.Fields,
+                       labels: [city: :hidden, zip: :hidden]
                    end
                  end
                )
@@ -554,9 +556,11 @@ defmodule Core.Labels.FieldsTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Labels.FieldsTest.Early do
-              use Core.Labels.Fields, labels: [name: "Название"]
+              use Core.Labels.Fields,
+                labels: [name: "Название"]
 
-              use Core.Es.Event.Payload, fields: [name: [prim: Core.LabelsFixture.Name]]
+              use Core.Es.Event.Payload,
+                fields: [name: [prim: Core.LabelsFixture.Name]]
             end
           end
         )
@@ -570,7 +574,8 @@ defmodule Core.Labels.FieldsTest do
             defmodule Core.Labels.FieldsTest.Plain do
               defstruct [:name]
 
-              use Core.Labels.Fields, labels: [name: "Название"]
+              use Core.Labels.Fields,
+                labels: [name: "Название"]
             end
           end
         )
@@ -623,7 +628,8 @@ defmodule Core.Labels.FieldsTest do
                 change: "Название",
                 value: [prim: Core.LabelsFixture.Name]
 
-              use Core.Es.ValueChanged, type: Core.LabelsFixture.Name
+              use Core.Es.ValueChanged,
+                type: Core.LabelsFixture.Name
             end
           end
         )
@@ -852,9 +858,11 @@ defmodule Core.Labels.FieldsTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Labels.FieldsTest.BareEntity do
-              use Core.Struct, fields: [uri: [entity: URI]]
+              use Core.Struct,
+                fields: [uri: [entity: URI]]
 
-              use Core.Labels.Fields, labels: [uri: "Адрес"]
+              use Core.Labels.Fields,
+                labels: [uri: "Адрес"]
             end
           end
         )
@@ -903,9 +911,11 @@ defmodule Core.Labels.FieldsTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Labels.FieldsTest.EarlyStruct do
-              use Core.Labels.Fields, labels: [name: "Название"]
+              use Core.Labels.Fields,
+                labels: [name: "Название"]
 
-              use Core.Struct, fields: [name: [prim: Core.LabelsFixture.Name]]
+              use Core.Struct,
+                fields: [name: [prim: Core.LabelsFixture.Name]]
             end
           end
         )
@@ -952,7 +962,8 @@ defmodule Core.Labels.FieldsTest do
         defmodule unquote(module) do
           defstruct [:city, :zip]
 
-          use Core.Labels.Fields, unquote(opts)
+          use Core.Labels.Fields,
+              unquote(opts)
         end
       end
     )
@@ -968,7 +979,8 @@ defmodule Core.Labels.FieldsTest do
             fields: unquote(fields),
             forms: unquote(forms)
 
-          use Core.Labels.Fields, unquote(opts)
+          use Core.Labels.Fields,
+              unquote(opts)
         end
       end
     )
@@ -980,9 +992,11 @@ defmodule Core.Labels.FieldsTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(module) do
-          use Core.Es.ValueChanged, type: Core.LabelsFixture.Name
+          use Core.Es.ValueChanged,
+            type: Core.LabelsFixture.Name
 
-          use Core.Labels.Fields, unquote(opts)
+          use Core.Labels.Fields,
+              unquote(opts)
         end
       end
     )
@@ -996,7 +1010,8 @@ defmodule Core.Labels.FieldsTest do
         defmodule unquote(module) do
           defstruct unquote(fields)
 
-          use Core.Labels.Fields, unquote(opts)
+          use Core.Labels.Fields,
+              unquote(opts)
         end
       end
     )
@@ -1015,7 +1030,8 @@ defmodule Core.Labels.FieldsTest do
               trace: [type: :string]
             ]
 
-          use Core.Labels.Fields, unquote(opts)
+          use Core.Labels.Fields,
+              unquote(opts)
         end
       end
     )
@@ -1035,7 +1051,8 @@ defmodule Core.Labels.FieldsTest do
             ],
             events: Core.EventFixture.Event
 
-          use Core.Labels.Fields, unquote(opts)
+          use Core.Labels.Fields,
+              unquote(opts)
         end
       end
     )
@@ -1047,9 +1064,11 @@ defmodule Core.Labels.FieldsTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(module) do
-          use Core.Struct, fields: unquote(fields)
+          use Core.Struct,
+            fields: unquote(fields)
 
-          use Core.Labels.Fields, unquote(opts)
+          use Core.Labels.Fields,
+              unquote(opts)
         end
       end
     )
@@ -1067,7 +1086,8 @@ defmodule Core.Labels.FieldsTest do
               note: [type: unquote(note_type), personal: false, optional: true]
             ]
 
-          use Core.Labels.Fields, unquote(opts)
+          use Core.Labels.Fields,
+              unquote(opts)
         end
       end
     )

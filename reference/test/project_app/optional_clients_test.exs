@@ -1,7 +1,8 @@
 defmodule ProjectApp.OptionalClientsTest do
   @moduledoc "Сборка reference без optional-клиентов брокеров — до и после старта приложения."
 
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   @optional [Core.Mq.Stream.Connection, Core.Mq.Stream.Reader, Core.Mq.Kafka.Writer, Core.Mq.Kafka.Reader]
 

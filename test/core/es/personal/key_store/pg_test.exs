@@ -1,5 +1,6 @@
 defmodule Core.Es.Personal.KeyStore.PgTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Error
   alias Core.Es.Personal.KeyStore.Pg

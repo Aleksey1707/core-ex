@@ -1,5 +1,6 @@
 defmodule Core.Es.Personal.KeyReservationTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import Core.EsAggregateRepoContract, only: [close: 0, dump: 1, execute!: 2, open: 1, stream_tags: 1, write!: 3]
   import Ecto.Query, only: [from: 2]
@@ -107,7 +108,8 @@ defmodule Core.Es.Personal.KeyReservationTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(module) do
-          use Core.Es.KeyReservation, unquote(opts)
+          use Core.Es.KeyReservation,
+              unquote(opts)
 
           def reservation(%Core.EsFixture.Account.Event.HolderSet{payload: payload}), do: {:reserve, payload.holder}
           def reservation(_event), do: :keep
@@ -132,7 +134,8 @@ defmodule Core.Es.Personal.KeyReservationTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(module) do
-          use Core.Es.Aggregate.Repo.Pg, unquote(opts)
+          use Core.Es.Aggregate.Repo.Pg,
+              unquote(opts)
         end
       end
     )

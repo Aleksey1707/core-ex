@@ -3,7 +3,8 @@ defmodule Core.Cache.ReadRepoCompileTest do
   Отказы `use Core.Cache.ReadRepo` — компиляционные, как у остальных билдеров.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   defmodule NoGet do
     @moduledoc false

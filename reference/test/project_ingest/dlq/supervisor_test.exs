@@ -7,7 +7,8 @@ defmodule ProjectIngest.Dlq.SupervisorTest do
   `run_once/1`, поэтому тест `async: false`.
   """
 
-  use ProjectTest.DataCase, async: false
+  use ProjectTest.DataCase,
+    async: false
 
   alias Core.Error
   alias Core.Mq

@@ -1,7 +1,8 @@
 defmodule Core.ReleaseTest do
   # Подменяет `priv` и `migration_lock` у `Core.TestRepo`: каталог с одной тестовой миграцией вместо
   # `priv/repo`, без блокировки — она держит соединение sandbox, которого ждёт процесс миграции.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureIO
 

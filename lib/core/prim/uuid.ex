@@ -67,7 +67,8 @@ defmodule Core.Prim.UUID do
         ]
 
     quote do
-      use Core.Prim, unquote(base_opts)
+      use Core.Prim,
+          unquote(base_opts)
 
       unquote(version_fns(version, opts))
 

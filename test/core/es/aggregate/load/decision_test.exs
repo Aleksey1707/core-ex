@@ -1,5 +1,6 @@
 defmodule Core.Es.Aggregate.Load.DecisionTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import Core.EsAggregateRepoContract, only: [dump: 1, execute!: 2, freeze: 0, open: 0, open: 1, rename: 1]
 

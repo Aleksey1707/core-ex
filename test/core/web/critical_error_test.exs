@@ -1,7 +1,8 @@
 defmodule Core.Web.CriticalErrorTest do
   # Тестовый режим SDK держит конфигурацию и пойманные события на тест; общая на VM только таблица
   # дедупликации — она выключена конфигурацией теста.
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Error
   alias Core.PrimFixture.Sensitive

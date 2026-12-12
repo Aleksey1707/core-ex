@@ -10,7 +10,8 @@ defmodule Core.Labels.Text do
           name: "Валюта",
           len: 3
 
-        use Core.Labels.Text, with: &Project.Domain.Sales.Account.Currency.title/1
+        use Core.Labels.Text,
+          with: &Project.Domain.Sales.Account.Currency.title/1
       end
 
   Функция получает Prim и отдаёт строку, `nil` ей не передаётся. Поле этого Prim выходит в сведения

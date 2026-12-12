@@ -71,7 +71,8 @@ defmodule Core.EsFixture.Itinerary do
   defmodule Step.Codec do
     @moduledoc "Плагин шага маршрута — из общей декларации."
 
-    use Core.Codec.Plugin, types: [Core.EsFixture.Itinerary.Step]
+    use Core.Codec.Plugin,
+      types: [Core.EsFixture.Itinerary.Step]
   end
 
   defstruct id: nil, version: nil, steps: []

@@ -1,5 +1,6 @@
 defmodule Core.Repo.Pg.PageByTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Config
   alias Core.Context
@@ -17,7 +18,8 @@ defmodule Core.Repo.Pg.PageByTest do
   defmodule ReadRepo do
     @moduledoc false
 
-    use Core.Repo, only: ~w(page)a
+    use Core.Repo,
+      only: ~w(page)a
   end
 
   defmodule ReadRepo.Pg do

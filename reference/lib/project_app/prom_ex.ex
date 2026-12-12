@@ -1,7 +1,8 @@
 defmodule ProjectApp.PromEx do
   @moduledoc "Плагины метрик reference-приложения."
 
-  use PromEx, otp_app: :project
+  use PromEx,
+    otp_app: :project
 
   @doc "Запускается ли дерево PromEx: тот же тумблер, что читает `init/1`."
   @spec enabled?() :: boolean()

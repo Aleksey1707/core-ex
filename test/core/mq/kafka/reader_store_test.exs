@@ -1,5 +1,6 @@
 defmodule Core.Mq.Kafka.Reader.StoreTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Error
   alias Core.Mq.Kafka.Reader.Store

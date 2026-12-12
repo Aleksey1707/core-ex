@@ -1,5 +1,6 @@
 defmodule Core.Labels.ValuesTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Labels.Values
   alias Core.LabelsFixture.Status
@@ -107,7 +108,8 @@ defmodule Core.Labels.ValuesTest do
                 values: ~w(new done)a
 
               @labels [new: "Новый", done: "Готов"]
-              use Core.Labels.Values, labels: @labels
+              use Core.Labels.Values,
+                labels: @labels
             end
           end
         )
@@ -119,7 +121,8 @@ defmodule Core.Labels.ValuesTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Labels.ValuesTest.NotEnum do
-              use Core.Labels.Values, labels: [new: "Новый"]
+              use Core.Labels.Values,
+                labels: [new: "Новый"]
             end
           end
         )
@@ -139,7 +142,8 @@ defmodule Core.Labels.ValuesTest do
             name: "Статус",
             values: ~w(new done)a
 
-          use Core.Labels.Values, unquote(opts)
+          use Core.Labels.Values,
+              unquote(opts)
         end
       end
     )

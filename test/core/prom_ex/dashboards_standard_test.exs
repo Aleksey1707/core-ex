@@ -6,7 +6,8 @@ defmodule Core.PromEx.DashboardsStandardTest do
   golden-выгрузки в `test/support/fixtures/dashboards`.
   """
 
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.PromEx.Dashboards
   alias Core.PromExFixture

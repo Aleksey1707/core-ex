@@ -1,5 +1,6 @@
 defmodule Core.Es.OutboxTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.CodecFixture.Internal, as: InCodec
   alias Core.EventFixture
@@ -49,7 +50,8 @@ defmodule Core.Es.OutboxTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Es.OutboxTest.MissingEvent do
-            use Core.Es.Outbox, topic: "fakes"
+            use Core.Es.Outbox,
+              topic: "fakes"
           end
         end
       )

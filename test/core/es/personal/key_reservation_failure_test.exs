@@ -1,6 +1,7 @@
 defmodule Core.Es.Personal.KeyReservationFailureTest do
   # Реализация порта подменяется в окружении приложения — глобально, поэтому async: false.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [execute!: 2, open: 1, stream_tags: 1, write!: 3]
 

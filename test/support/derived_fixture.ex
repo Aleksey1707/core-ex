@@ -39,13 +39,15 @@ defmodule Core.DerivedFixture do
     defmodule Star do
       @moduledoc "Метка: звезда."
 
-      use Core.Struct, fields: [size: [type: :pos_integer]]
+      use Core.Struct,
+        fields: [size: [type: :pos_integer]]
     end
 
     defmodule Dot do
       @moduledoc "Метка: точка."
 
-      use Core.Struct, fields: [color: [type: :string]]
+      use Core.Struct,
+        fields: [color: [type: :string]]
     end
 
     use Core.Union,
@@ -58,7 +60,8 @@ defmodule Core.DerivedFixture do
   defmodule Mark.Codec do
     @moduledoc "Варианты метки."
 
-    use Core.Codec.Plugin, union: Core.DerivedFixture.Mark
+    use Core.Codec.Plugin,
+      union: Core.DerivedFixture.Mark
   end
 
   defmodule Place do

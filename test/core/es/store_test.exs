@@ -1,5 +1,6 @@
 defmodule Core.Es.StoreTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Config
   alias Core.Context

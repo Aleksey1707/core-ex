@@ -1,5 +1,6 @@
 defmodule Core.Outbox.TestTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import Core.EsAggregateRepoContract, only: [freeze: 0, open: 0, rename: 1, write!: 3]
   import ExUnit.CaptureLog

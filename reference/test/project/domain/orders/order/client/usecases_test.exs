@@ -7,7 +7,8 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
   `Core.Outbox.Test` тем же списком подписчиков, что у компонента реакции.
   """
 
-  use ProjectTest.DataCase, async: false
+  use ProjectTest.DataCase,
+    async: false
 
   import ProjectTest.Fixtures
 

@@ -1,5 +1,6 @@
 defmodule Core.Es.Personal.EventsTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import Core.EsAggregateRepoContract, only: [execute!: 2, open: 0, write!: 3]
   import Ecto.Query

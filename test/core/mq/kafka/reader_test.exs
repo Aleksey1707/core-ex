@@ -1,6 +1,7 @@
 defmodule Core.Mq.Kafka.ReaderTest do
   # Читатель ходит в Postgres из своего процесса с первого тика аренды: общий sandbox.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureLog
 

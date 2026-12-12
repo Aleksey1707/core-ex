@@ -1,5 +1,6 @@
 defmodule Core.DurationParserTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.DurationParser
   alias Core.Error

@@ -1,5 +1,6 @@
 defmodule Core.Es.Event.PayloadRoleTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Es.Event.At
   alias Core.EventFixture.ActorID

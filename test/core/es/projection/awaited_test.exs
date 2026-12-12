@@ -1,7 +1,8 @@
 defmodule Core.Es.Projection.AwaitedTest do
   # Отметка дерева — глобальное состояние ноды, блокировка пачки и строка чекпоинта держатся до
   # конца sandbox-транзакции теста.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [close: 0, open: 1, write!: 3]
 

@@ -7,7 +7,8 @@ defmodule ProjectApp.ConsistencyTest do
   конфигурации, их результат сверяется с тем же тумблером, что и старт.
   """
 
-  use ProjectTest.DataCase, async: false
+  use ProjectTest.DataCase,
+    async: false
 
   alias Core.Es.Projection.Supervisor, as: ProjectionSupervisor
   alias Core.Outbox.Supervisor, as: OutboxSupervisor

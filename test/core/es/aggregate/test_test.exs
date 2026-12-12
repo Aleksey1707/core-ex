@@ -1,5 +1,6 @@
 defmodule Core.Es.Aggregate.TestTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import Core.Es.Aggregate.Test, only: [given: 3]
 

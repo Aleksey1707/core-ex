@@ -1,5 +1,6 @@
 defmodule Core.Es.Projection.ReaderTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Es.Projection.Reader
 

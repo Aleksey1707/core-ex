@@ -1,5 +1,6 @@
 defmodule Core.Repo.Pg.StateStoredTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Config
   alias Core.Context
@@ -30,13 +31,15 @@ defmodule Core.Repo.Pg.StateStoredTest do
   defmodule ReadOnlyBehaviour do
     @moduledoc false
 
-    use Core.Repo, only: :read
+    use Core.Repo,
+      only: :read
   end
 
   defmodule NoEventsEntity do
     @moduledoc false
 
-    use Core.Struct, fields: [id: [prim: Core.EventFixture.AggID]]
+    use Core.Struct,
+      fields: [id: [prim: Core.EventFixture.AggID]]
   end
 
   defmodule ForeignEventsEntity do
@@ -299,7 +302,8 @@ defmodule Core.Repo.Pg.StateStoredTest do
                      Code.eval_quoted(
                        quote do
                          defmodule Core.Repo.Pg.StateStoredTest.DynamicOpts do
-                           use Core.Repo.Pg.StateStored, Keyword.new()
+                           use Core.Repo.Pg.StateStored,
+                               Keyword.new()
                          end
                        end
                      )
@@ -488,7 +492,9 @@ defmodule Core.Repo.Pg.StateStoredTest do
       quote do
         defmodule unquote(Module.concat(__MODULE__, name)) do
           unquote(prelude)
-          use Core.Repo.Pg.StateStored, unquote(opts)
+
+          use Core.Repo.Pg.StateStored,
+              unquote(opts)
         end
       end
     )

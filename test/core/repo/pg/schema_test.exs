@@ -1,5 +1,6 @@
 defmodule Core.Repo.Pg.SchemaTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Error
   alias Core.Exc
@@ -120,7 +121,8 @@ defmodule Core.Repo.Pg.SchemaTest do
           defmodule Core.Repo.Pg.SchemaTest.MissingId do
             defstruct []
 
-            use Core.Repo.Pg.Schema, entity: Core.Repo.Pg.SchemaTest.Entity
+            use Core.Repo.Pg.Schema,
+              entity: Core.Repo.Pg.SchemaTest.Entity
           end
         end
       )
@@ -179,7 +181,8 @@ defmodule Core.Repo.Pg.SchemaTest do
           defmodule Core.Repo.Pg.SchemaTest.NoMode do
             defstruct ~w(id)a
 
-            use Core.Repo.Pg.Schema, id: Core.Repo.Pg.SchemaTest.FakeId
+            use Core.Repo.Pg.Schema,
+              id: Core.Repo.Pg.SchemaTest.FakeId
           end
         end
       )

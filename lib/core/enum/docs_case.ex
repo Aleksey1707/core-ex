@@ -72,7 +72,8 @@ defmodule Core.Enum.DocsCase do
     async = async!(opts)
 
     quote do
-      use ExUnit.Case, async: unquote(async)
+      use ExUnit.Case,
+        async: unquote(async)
 
       setup_all do
         %{enums: Core.Enum.DocsCase.enums!(unquote(otp_app))}

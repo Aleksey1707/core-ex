@@ -1,5 +1,6 @@
 defmodule Core.Outbox.PartitionTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Outbox
 

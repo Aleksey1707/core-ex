@@ -5,5 +5,6 @@ defmodule Consumer.Domain.Sales.Account.Event.Closed do
     family: Account.Event,
     payload: nil
 
-  use Core.Labels.Event, title: "Счёт закрыт"
+  use Core.Labels.Event,
+    title: "Счёт закрыт"
 end

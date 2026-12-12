@@ -1,6 +1,9 @@
 defmodule Core.MqFake.QueueReaderContractTest do
-  use ExUnit.Case, async: true
-  use Core.MqReaderContract, impl: Core.MqFake.QueueReader
+  use ExUnit.Case,
+    async: true
+
+  use Core.MqReaderContract,
+    impl: Core.MqFake.QueueReader
 
   alias Core.Mq
   alias Core.Mq.Message
@@ -17,8 +20,11 @@ defmodule Core.MqFake.QueueReaderContractTest do
 end
 
 defmodule Core.MqFake.ReadyQueueReaderContractTest do
-  use ExUnit.Case, async: true
-  use Core.MqReaderContract, impl: Core.MqFake.ReadyQueueReader
+  use ExUnit.Case,
+    async: true
+
+  use Core.MqReaderContract,
+    impl: Core.MqFake.ReadyQueueReader
 
   alias Core.Mq
   alias Core.Mq.Message

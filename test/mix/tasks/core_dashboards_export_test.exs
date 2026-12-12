@@ -1,6 +1,7 @@
 defmodule Mix.Tasks.Core.Dashboards.ExportTest do
   # Задача пишет в каталог по умолчанию относительно текущего: тест меняет cwd процесса VM.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   import ExUnit.CaptureIO
 

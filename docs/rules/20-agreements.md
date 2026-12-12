@@ -483,7 +483,8 @@ end
 
 # хорошо — исполняемый пример покрыт `doctest` модуля
 defmodule Core.CounterTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   doctest Core.Counter
 end
@@ -849,9 +850,15 @@ end
 
 ## Стиль кодирования
 
-Опции `use` — каждая на отдельной строке, и ни одна не в строке `use`; единственная опция MAY
-оставаться в строке `use` (`use ExUnit.Case, async: true`). Список атомов должен описываться
-через ~w(...)a
+Опции `use` MUST стоять каждая на отдельной строке, в том числе единственная, и ни одна
+MUST NOT оставаться в строке `use`. `use` без опций — норма. Список атомов MUST описываться
+через `~w(...)a`.
+
+```elixir
+# хорошо
+use ExUnit.Case,
+  async: true
+```
 
 Проверяется для опций `use`: `mix credo --strict` (`CredoChecks.UseOptsPerLine`,
 `scripts/credo_checks.exs`).

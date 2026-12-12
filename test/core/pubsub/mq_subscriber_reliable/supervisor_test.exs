@@ -1,6 +1,7 @@
 defmodule Core.PubSub.MqSubscriberReliable.SupervisorTest do
   # Уровень логов модуля дерева — глобальное состояние Logger.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   import ExUnit.CaptureLog
 

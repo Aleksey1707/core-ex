@@ -1,7 +1,8 @@
 defmodule Core.Es.Personal.ProjectionTest do
   # Пачка проекции и строка чекпоинта держатся до конца sandbox-транзакции теста, отметка дерева —
   # глобальное состояние ноды.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [open: 0, write!: 3]
 

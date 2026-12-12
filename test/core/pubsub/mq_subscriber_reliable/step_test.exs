@@ -1,6 +1,7 @@
 defmodule Core.PubSub.MqSubscriberReliable.StepTest do
   # Экспортёр span'ов — глобальный ресурс SDK.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   import ExUnit.CaptureLog
 

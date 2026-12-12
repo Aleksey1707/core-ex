@@ -1,5 +1,6 @@
 defmodule Core.Es.Personal.DestroyKeyTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import ExUnit.CaptureLog
 

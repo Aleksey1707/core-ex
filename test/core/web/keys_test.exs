@@ -1,5 +1,6 @@
 defmodule Core.Web.KeysTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Web.Keys
 

@@ -1,7 +1,8 @@
 defmodule Core.Es.Personal.EventsProjectionTest do
   # Пачка проекции читает события по глобальной позиции, а реализация порта подменяется в окружении
   # приложения — глобально: отсюда async: false.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [execute!: 2, open: 0, write!: 3]
   import Ecto.Query

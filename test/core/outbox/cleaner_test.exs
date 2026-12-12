@@ -1,5 +1,6 @@
 defmodule Core.Outbox.CleanerTest do
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureLog
 

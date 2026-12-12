@@ -1,5 +1,6 @@
 defmodule Core.Es.EventCompatCaseTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.CodecFixture.Internal, as: InCodec
   alias Core.Error
@@ -183,7 +184,8 @@ defmodule Core.Es.EventCompatCaseTest do
     Code.eval_quoted(
       quote do
         defmodule Core.Es.EventCompatCaseTest.Compat do
-          use Core.Es.EventCompatCase, unquote(opts)
+          use Core.Es.EventCompatCase,
+              unquote(opts)
         end
       end
     )

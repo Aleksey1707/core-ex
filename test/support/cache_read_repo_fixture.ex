@@ -18,7 +18,8 @@ defmodule Core.CacheReadRepoFixture do
   defmodule ReadRepo do
     @moduledoc false
 
-    use Core.Repo, only: [:get, :get!, :list]
+    use Core.Repo,
+      only: [:get, :get!, :list]
   end
 
   defmodule Store do
@@ -83,7 +84,8 @@ defmodule Core.CacheReadRepoFixture do
   defmodule Cached do
     @moduledoc false
 
-    use Core.Cache.ReadRepo, behaviour: Core.CacheReadRepoFixture.ReadRepo
+    use Core.Cache.ReadRepo,
+      behaviour: Core.CacheReadRepoFixture.ReadRepo
   end
 
   defmodule CachedScoped do

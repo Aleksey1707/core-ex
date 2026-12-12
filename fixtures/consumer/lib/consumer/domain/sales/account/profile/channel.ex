@@ -19,7 +19,8 @@ defmodule Consumer.Domain.Sales.Account.Profile.Channel do
   defmodule Email do
     @moduledoc "Канал: почта."
 
-    use Core.Struct, fields: [address: [prim: Consumer.Domain.Sales.Account.Name]]
+    use Core.Struct,
+      fields: [address: [prim: Consumer.Domain.Sales.Account.Name]]
 
     use Core.Labels.Fields,
       labels: [address: "Адрес"]
@@ -41,7 +42,8 @@ defmodule Consumer.Domain.Sales.Account.Profile.Channel do
   defmodule Landline do
     @moduledoc "Канал: городской телефон."
 
-    use Core.Struct, fields: [number: [prim: Consumer.Domain.Sales.Account.Name]]
+    use Core.Struct,
+      fields: [number: [prim: Consumer.Domain.Sales.Account.Name]]
 
     use Core.Labels.Fields,
       labels: [number: "Номер"]

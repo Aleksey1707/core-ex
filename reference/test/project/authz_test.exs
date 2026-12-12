@@ -4,12 +4,16 @@ defmodule Project.AuthzTest do
   пространств и проверка конфигурации на старте.
   """
 
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule Orders do
     @moduledoc false
 
-    use Project.Authz, user_type: :client, ns: :orders, extra_ns: [:order_files]
+    use Project.Authz,
+      user_type: :client,
+      ns: :orders,
+      extra_ns: [:order_files]
 
     @spec read(Core.Context.t()) :: Core.Result.unit()
     def read(context), do: check_access(~w(read)a, context)

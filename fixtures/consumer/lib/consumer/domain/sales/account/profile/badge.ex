@@ -32,9 +32,11 @@ defmodule Consumer.Domain.Sales.Account.Profile.Badge do
   defmodule Silver do
     @moduledoc "Знак: серебряный."
 
-    use Core.Struct, fields: [since: [type: :pos_integer]]
+    use Core.Struct,
+      fields: [since: [type: :pos_integer]]
 
-    use Core.Labels.Fields, labels: [since: "С даты"]
+    use Core.Labels.Fields,
+      labels: [since: "С даты"]
   end
 
   use Core.Union,

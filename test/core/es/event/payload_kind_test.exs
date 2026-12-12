@@ -1,5 +1,6 @@
 defmodule Core.Es.Event.PayloadKindTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.CodecFixture.Internal, as: InCodec
   alias Core.DerivedFixture
@@ -24,11 +25,13 @@ defmodule Core.Es.Event.PayloadKindTest do
   end
 
   defmodule Item do
-    use Core.Struct, fields: [name: [prim: Core.Es.Event.PayloadKindTest.Name]]
+    use Core.Struct,
+      fields: [name: [prim: Core.Es.Event.PayloadKindTest.Name]]
   end
 
   defmodule Item.Codec do
-    use Core.Codec.Plugin, types: [Core.Es.Event.PayloadKindTest.Item]
+    use Core.Codec.Plugin,
+      types: [Core.Es.Event.PayloadKindTest.Item]
   end
 
   defmodule Kinds do

@@ -1,6 +1,9 @@
 defmodule Core.Mq.Kafka.WriterContractTest do
-  use ExUnit.Case, async: true
-  use Core.MqWriterContract, impl: Core.Mq.Kafka.Writer
+  use ExUnit.Case,
+    async: true
+
+  use Core.MqWriterContract,
+    impl: Core.Mq.Kafka.Writer
 
   alias Core.KafkaFake
   alias Core.Mq

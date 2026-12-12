@@ -1,7 +1,8 @@
 defmodule Core.ConfigTest do
   # Тесты правят app env целиком: их нельзя гонять параллельно с чем-либо,
   # что читает тот же конфиг.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Config
 

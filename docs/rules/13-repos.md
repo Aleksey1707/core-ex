@@ -264,7 +264,8 @@ JSON-кодировке wire элемента), `map:` (словарь `[key:, v
 ## Behaviour (`use Core.Repo`)
 
 ```elixir
-use Core.Repo, only: :full | :read | :permanent | [atoms]
+use Core.Repo,
+  only: :full | :read | :permanent | [atoms]
 ```
 
 Генерирует `@callback` для выбранных методов.
@@ -1324,7 +1325,8 @@ Core.Es.Store.read_stream(Agg.Event.Codec, other_id, limit, offset, context)
 
 ```elixir
 defmodule Project.Domain.<BC>.<Aggregate>.<Purpose>.View do
-  use Core.View, fields: [...]
+  use Core.View,
+    fields: [...]
 end
 
 defmodule Project.Domain.<BC>.<Aggregate>.<Purpose>.ReadRepo do

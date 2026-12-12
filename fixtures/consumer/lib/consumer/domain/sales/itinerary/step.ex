@@ -30,6 +30,7 @@ defmodule Consumer.Domain.Sales.Itinerary.Step do
   defmodule Codec do
     @moduledoc "Плагин шага — из его общей декларации."
 
-    use Core.Codec.Plugin, types: [Step]
+    use Core.Codec.Plugin,
+      types: [Step]
   end
 end

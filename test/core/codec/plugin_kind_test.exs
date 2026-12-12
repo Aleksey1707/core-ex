@@ -1,5 +1,6 @@
 defmodule Core.Codec.PluginKindTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.DerivedFixture
   alias Core.Field
@@ -18,11 +19,13 @@ defmodule Core.Codec.PluginKindTest do
   end
 
   defmodule Item do
-    use Core.Struct, fields: [name: [prim: Core.Codec.PluginKindTest.Name]]
+    use Core.Struct,
+      fields: [name: [prim: Core.Codec.PluginKindTest.Name]]
   end
 
   defmodule Item.Codec do
-    use Core.Codec.Plugin, types: [Core.Codec.PluginKindTest.Item]
+    use Core.Codec.Plugin,
+      types: [Core.Codec.PluginKindTest.Item]
   end
 
   defmodule AllKinds do
@@ -40,7 +43,8 @@ defmodule Core.Codec.PluginKindTest do
   end
 
   defmodule Plugin do
-    use Core.Codec.Plugin, types: [Core.Codec.PluginKindTest.AllKinds]
+    use Core.Codec.Plugin,
+      types: [Core.Codec.PluginKindTest.AllKinds]
   end
 
   defmodule Facade do

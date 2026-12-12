@@ -1,6 +1,7 @@
 defmodule Core.Cache.ReadRepo.SupervisorTest do
   # Кеш — именованный процесс и общий app env: тесты не параллелятся.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   import ExUnit.CaptureLog
 

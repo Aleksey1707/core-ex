@@ -1,5 +1,6 @@
 defmodule Core.Mq.PromExTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   import ExUnit.CaptureLog
 

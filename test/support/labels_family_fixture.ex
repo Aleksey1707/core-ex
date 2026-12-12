@@ -18,9 +18,11 @@ defmodule Core.LabelsFamilyFixture do
   defmodule Dot do
     @moduledoc "Вариант-структура смешанного семейства."
 
-    use Core.Struct, fields: [size: [type: :pos_integer]]
+    use Core.Struct,
+      fields: [size: [type: :pos_integer]]
 
-    use Core.Labels.Fields, labels: [size: "Размер"]
+    use Core.Labels.Fields,
+      labels: [size: "Размер"]
   end
 
   defmodule Tag do
@@ -30,7 +32,8 @@ defmodule Core.LabelsFamilyFixture do
       name: "Метка",
       version: 7
 
-    use Core.Labels.ID, kind: :id
+    use Core.Labels.ID,
+      kind: :id
   end
 
   defmodule Mark do
@@ -46,19 +49,22 @@ defmodule Core.LabelsFamilyFixture do
   defmodule Foreign do
     @moduledoc "Декларативный тип без подписей: чужой `types:` смешанного плагина и вариант другого семейства."
 
-    use Core.Struct, fields: [note: [type: :string]]
+    use Core.Struct,
+      fields: [note: [type: :string]]
   end
 
   defmodule Other do
     @moduledoc "Семейство с реестром: его вариант — тип, который смешанный плагин объявляет в `types:`."
 
-    use Core.Union, variants: [{Core.LabelsFamilyFixture.Foreign, "foreign"}]
+    use Core.Union,
+      variants: [{Core.LabelsFamilyFixture.Foreign, "foreign"}]
   end
 
   defmodule Other.Codec do
     @moduledoc "Плагин семейства с реестром; в список модулей ратчета входит без плагина смешанного семейства."
 
-    use Core.Codec.Plugin, union: Core.LabelsFamilyFixture.Other
+    use Core.Codec.Plugin,
+      union: Core.LabelsFamilyFixture.Other
   end
 
   defmodule Mark.Codec do
@@ -76,15 +82,18 @@ defmodule Core.LabelsFamilyFixture do
   defmodule Legacy.One do
     @moduledoc "Вариант с решением по полям."
 
-    use Core.Struct, fields: [note: [type: :string]]
+    use Core.Struct,
+      fields: [note: [type: :string]]
 
-    use Core.Labels.Fields, labels: [note: "Примечание"]
+    use Core.Labels.Fields,
+      labels: [note: "Примечание"]
   end
 
   defmodule Legacy.Bare do
     @moduledoc "Вариант без решения по полям: достижим только через плагин семейства без реестра."
 
-    use Core.Struct, fields: [note: [type: :string]]
+    use Core.Struct,
+      fields: [note: [type: :string]]
   end
 
   defmodule Legacy.Codec do
@@ -164,16 +173,19 @@ defmodule Core.LabelsFamilyFixture do
       defmodule Payload do
         @moduledoc "Нагрузка: поле семейства смешанного плагина."
 
-        use Core.Es.Event.Payload, fields: [mark: [union: Core.LabelsFamilyFixture.Mark, personal: false]]
+        use Core.Es.Event.Payload,
+          fields: [mark: [union: Core.LabelsFamilyFixture.Mark, personal: false]]
 
-        use Core.Labels.Fields, labels: [mark: "Метка"]
+        use Core.Labels.Fields,
+          labels: [mark: "Метка"]
       end
 
       use Core.Es.Event,
         family: MixedFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Метка поставлена"
+      use Core.Labels.Event,
+        title: "Метка поставлена"
     end
 
     defmodule Foreign do
@@ -182,16 +194,19 @@ defmodule Core.LabelsFamilyFixture do
       defmodule Payload do
         @moduledoc "Нагрузка: поле семейства с вариантом без подписей."
 
-        use Core.Es.Event.Payload, fields: [other: [union: Core.LabelsFamilyFixture.Other, personal: false]]
+        use Core.Es.Event.Payload,
+          fields: [other: [union: Core.LabelsFamilyFixture.Other, personal: false]]
 
-        use Core.Labels.Fields, labels: [other: "Другое семейство"]
+        use Core.Labels.Fields,
+          labels: [other: "Другое семейство"]
       end
 
       use Core.Es.Event,
         family: ForeignFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Другое семейство указано"
+      use Core.Labels.Event,
+        title: "Другое семейство указано"
     end
 
     defmodule Legacy do
@@ -200,16 +215,19 @@ defmodule Core.LabelsFamilyFixture do
       defmodule Payload do
         @moduledoc "Нагрузка: поле семейства без реестра."
 
-        use Core.Es.Event.Payload, fields: [legacy: [union: Core.LabelsFamilyFixture.Legacy, personal: false]]
+        use Core.Es.Event.Payload,
+          fields: [legacy: [union: Core.LabelsFamilyFixture.Legacy, personal: false]]
 
-        use Core.Labels.Fields, labels: [legacy: "Семейство без реестра"]
+        use Core.Labels.Fields,
+          labels: [legacy: "Семейство без реестра"]
       end
 
       use Core.Es.Event,
         family: LegacyFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Семейство без реестра указано"
+      use Core.Labels.Event,
+        title: "Семейство без реестра указано"
     end
 
     defmodule Loose do
@@ -218,16 +236,19 @@ defmodule Core.LabelsFamilyFixture do
       defmodule Payload do
         @moduledoc "Нагрузка: поле неизвестного семейства."
 
-        use Core.Es.Event.Payload, fields: [loose: [union: Core.LabelsFamilyFixture.Loose, personal: false]]
+        use Core.Es.Event.Payload,
+          fields: [loose: [union: Core.LabelsFamilyFixture.Loose, personal: false]]
 
-        use Core.Labels.Fields, labels: [loose: "Неизвестное семейство"]
+        use Core.Labels.Fields,
+          labels: [loose: "Неизвестное семейство"]
       end
 
       use Core.Es.Event,
         family: LooseFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Неизвестное семейство указано"
+      use Core.Labels.Event,
+        title: "Неизвестное семейство указано"
     end
   end
 

@@ -1,5 +1,6 @@
 defmodule Core.Es.EventTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Es.Event
   alias Core.EventFixture.ActorID
@@ -206,7 +207,8 @@ defmodule Core.Es.EventTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(Module.concat(__MODULE__, name)) do
-          use Core.Es.Event, unquote(opts)
+          use Core.Es.Event,
+              unquote(opts)
         end
       end
     )

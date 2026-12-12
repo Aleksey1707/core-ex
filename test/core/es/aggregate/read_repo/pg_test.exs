@@ -1,5 +1,6 @@
 defmodule Core.Es.Aggregate.ReadRepo.PgTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   use Core.EsAggregateReadRepoContract,
     impl: Core.EsFixture.Account.AtVersion.ReadRepo.Pg,
@@ -240,7 +241,9 @@ defmodule Core.Es.Aggregate.ReadRepo.PgTest do
       quote do
         defmodule unquote(module) do
           unquote(prelude)
-          use Core.Es.Aggregate.ReadRepo, unquote(opts)
+
+          use Core.Es.Aggregate.ReadRepo,
+              unquote(opts)
         end
       end
     )
@@ -261,7 +264,9 @@ defmodule Core.Es.Aggregate.ReadRepo.PgTest do
       quote do
         defmodule unquote(module) do
           unquote(prelude)
-          use Core.Es.Aggregate.ReadRepo.Pg, unquote(opts)
+
+          use Core.Es.Aggregate.ReadRepo.Pg,
+              unquote(opts)
         end
       end
     )

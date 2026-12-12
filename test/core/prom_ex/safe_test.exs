@@ -1,5 +1,6 @@
 defmodule Core.PromEx.SafeTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import ExUnit.CaptureLog
 

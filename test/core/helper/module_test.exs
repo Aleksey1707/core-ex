@@ -1,5 +1,6 @@
 defmodule Core.Helper.ModuleTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Helper
 

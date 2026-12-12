@@ -1,5 +1,6 @@
 defmodule Core.Mq.DeprecatedTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Mq.Dlq.Reader, as: DlqReader
   alias Core.Mq.Kafka.Reader, as: KafkaReader

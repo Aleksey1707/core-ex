@@ -1,7 +1,8 @@
 defmodule Core.Es.Personal.EventsRaceTest do
   # Участники гонки коммитят по-настоящему (`19-testing.md`, «Гонки транзакций»): отсюда
   # `async: false` и уборка таблиц после теста.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [execute!: 2, open: 0, write!: 3]
 

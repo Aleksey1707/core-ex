@@ -11,7 +11,8 @@ defmodule Core.Labels.RefsTest.BareEvent do
 end
 
 defmodule Core.Labels.RefsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Context
   alias Core.Error

@@ -7,7 +7,8 @@ defmodule Project.Domain.Orders.Index.CacheTest do
   тумблером, доставку гонит `Core.Outbox.Test.drain/2` — тот же обработчик, что работает в проде.
   """
 
-  use ProjectTest.DataCase, async: false
+  use ProjectTest.DataCase,
+    async: false
 
   import ProjectTest.Fixtures
 

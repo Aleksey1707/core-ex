@@ -1,5 +1,6 @@
 defmodule Core.Repo.PgTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Context
   alias Core.Error
@@ -264,7 +265,8 @@ defmodule Core.Repo.PgTest do
                    Code.eval_quoted(
                      quote do
                        defmodule Core.Repo.PgTest.NoModelBehaviour do
-                         use Core.Repo, only: [:get, :insert, :update, :save]
+                         use Core.Repo,
+                           only: [:get, :insert, :update, :save]
                        end
 
                        defmodule Core.Repo.PgTest.NoModel do
@@ -285,7 +287,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.ViewWriteBehaviour do
-            use Core.Repo, only: [:get, :insert, :update, :save]
+            use Core.Repo,
+              only: [:get, :insert, :update, :save]
           end
 
           defmodule Core.Repo.PgTest.ViewWrite do
@@ -307,7 +310,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.ViewShadowBehaviour do
-            use Core.Repo, only: :read
+            use Core.Repo,
+              only: :read
           end
 
           defmodule Core.Repo.PgTest.ViewShadow do
@@ -329,7 +333,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.BothMappersBehaviour do
-            use Core.Repo, only: :read
+            use Core.Repo,
+              only: :read
           end
 
           defmodule Core.Repo.PgTest.BothMappers do
@@ -351,7 +356,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.NoMapperBehaviour do
-            use Core.Repo, only: :read
+            use Core.Repo,
+              only: :read
           end
 
           defmodule Core.Repo.PgTest.NoMapper do
@@ -387,7 +393,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.ShadowBehaviour do
-            use Core.Repo, only: :read
+            use Core.Repo,
+              only: :read
           end
 
           defmodule Core.Repo.PgTest.BadShadow do
@@ -410,7 +417,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.NoSuchErrorsBehaviour do
-            use Core.Repo, only: :read
+            use Core.Repo,
+              only: :read
           end
 
           defmodule Core.Repo.PgTest.NoSuchErrorsRepo do
@@ -431,7 +439,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.KeywordErrorsBehaviour do
-            use Core.Repo, only: :read
+            use Core.Repo,
+              only: :read
           end
 
           defmodule Core.Repo.PgTest.KeywordErrors do
@@ -458,7 +467,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.MissingErrorsBehaviour do
-            use Core.Repo, only: :read
+            use Core.Repo,
+              only: :read
           end
 
           defmodule Core.Repo.PgTest.MissingErrors do
@@ -507,7 +517,8 @@ defmodule Core.Repo.PgTest do
                    Code.eval_quoted(
                      quote do
                        defmodule Core.Repo.PgTest.MissingConstraintBehaviour do
-                         use Core.Repo, only: :read
+                         use Core.Repo,
+                           only: :read
                        end
 
                        defmodule Core.Repo.PgTest.MissingConstraint do
@@ -587,7 +598,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.PartialBehaviour do
-            use Core.Repo, only: [:get, :insert]
+            use Core.Repo,
+              only: [:get, :insert]
           end
 
           defmodule Core.Repo.PgTest.PartialImpl do
@@ -624,7 +636,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.DefaultFiltersBehaviour do
-            use Core.Repo, only: [:count]
+            use Core.Repo,
+              only: [:count]
           end
 
           defmodule Core.Repo.PgTest.DefaultFiltersImpl do
@@ -649,7 +662,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.IdBehaviour do
-            use Core.Repo, only: [:get]
+            use Core.Repo,
+              only: [:get]
           end
 
           defmodule Core.Repo.PgTest.IdImpl do
@@ -681,7 +695,8 @@ defmodule Core.Repo.PgTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Repo.PgTest.NoIdBehaviour do
-            use Core.Repo, only: [:get]
+            use Core.Repo,
+              only: [:get]
           end
 
           defmodule Core.Repo.PgTest.NoIdImpl do
@@ -816,7 +831,8 @@ defmodule Core.Repo.PgTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Repo.PgTest.SaveOnlyBehaviour do
-              use Core.Repo, only: [:get, :save]
+              use Core.Repo,
+                only: [:get, :save]
             end
 
             defmodule Core.Repo.PgTest.SaveOnly do
@@ -845,7 +861,8 @@ defmodule Core.Repo.PgTest do
           quote do
             defmodule Core.Repo.PgTest.AttrErrors do
               @errors Core.Repo.PgTest.Errors
-              use Core.Repo.Pg, unquote(view_opts(errors: quote(do: @errors)))
+              use Core.Repo.Pg,
+                  unquote(view_opts(errors: quote(do: @errors)))
             end
           end
         )
@@ -860,7 +877,8 @@ defmodule Core.Repo.PgTest do
           quote do
             defmodule Core.Repo.PgTest.IntMapper do
               @mapper 1
-              use Core.Repo.Pg, unquote(view_opts(to_view: quote(do: @mapper)))
+              use Core.Repo.Pg,
+                  unquote(view_opts(to_view: quote(do: @mapper)))
             end
           end
         )
@@ -873,7 +891,8 @@ defmodule Core.Repo.PgTest do
           quote do
             defmodule Core.Repo.PgTest.IntQuery do
               @query 1
-              use Core.Repo.Pg, unquote(view_opts(query: quote(do: @query)))
+              use Core.Repo.Pg,
+                  unquote(view_opts(query: quote(do: @query)))
             end
           end
         )
@@ -889,7 +908,8 @@ defmodule Core.Repo.PgTest do
                    defmodule Core.Repo.PgTest.FromQuery do
                      import Ecto.Query, only: [from: 2]
 
-                     use Core.Repo.Pg, unquote(view_opts(query: query))
+                     use Core.Repo.Pg,
+                         unquote(view_opts(query: query))
                    end
                  end
                )

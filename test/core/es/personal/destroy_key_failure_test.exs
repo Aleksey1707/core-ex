@@ -1,6 +1,7 @@
 defmodule Core.Es.Personal.DestroyKeyFailureTest do
   # Реализация порта подменяется в окружении приложения — глобально, поэтому async: false.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureLog
 

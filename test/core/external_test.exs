@@ -1,6 +1,7 @@
 defmodule Core.ExternalTest do
   # Экспортёр span'ов и обработчик telemetry — глобальные ресурсы.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.External
   alias Core.OtelFixture

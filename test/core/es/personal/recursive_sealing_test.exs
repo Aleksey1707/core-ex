@@ -4,7 +4,8 @@ defmodule Core.Es.Personal.RecursiveSealingTest do
   рекурсивное чтение; число вызовов порта не растёт с числом шагов.
   """
 
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Ecto.Query
 

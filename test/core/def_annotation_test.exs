@@ -1,5 +1,6 @@
 defmodule Core.DefAnnotationTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.DefAnnotation.Context
 

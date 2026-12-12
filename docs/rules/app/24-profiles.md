@@ -74,7 +74,8 @@ state-stored. Решение о профилях — `deps/core/docs/adr/0108-ap
 # хорошо — app-crud: состояние и read-схема, причина отказа от событий записана
 defmodule Project.Domain.Inventory.Item do
   @moduledoc "Позиция склада: текущее состояние, истории изменений ценности нет."
-  use Core.Struct, fields: [...]
+  use Core.Struct,
+    fields: [...]
 end
 ```
 

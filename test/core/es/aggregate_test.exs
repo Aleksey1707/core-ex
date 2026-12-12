@@ -1,5 +1,6 @@
 defmodule Core.Es.AggregateTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Error
   alias Core.Es
@@ -373,7 +374,8 @@ defmodule Core.Es.AggregateTest do
         defmodule unquote(Module.concat(__MODULE__, name)) do
           unquote(struct_by_fields(fields))
 
-          use Core.Es.Aggregate, unquote(opts)
+          use Core.Es.Aggregate,
+              unquote(opts)
 
           unquote(manual_struct(fields))
 
@@ -388,7 +390,14 @@ defmodule Core.Es.AggregateTest do
   end
 
   defp struct_by_fields({:fields, fields}), do: struct_by_fields({:fields, fields, []})
-  defp struct_by_fields({:fields, fields, opts}), do: quote(do: use(Core.Struct, unquote([fields: fields] ++ opts)))
+
+  defp struct_by_fields({:fields, fields, opts}) do
+    quote do
+      use Core.Struct,
+          unquote([fields: fields] ++ opts)
+    end
+  end
+
   defp struct_by_fields(_fields), do: nil
 
   defp manual_struct({:fields, _fields}), do: nil

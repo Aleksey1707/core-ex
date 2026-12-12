@@ -2,7 +2,8 @@ defmodule Core.Es.Projection.SignalTest do
   # Уведомление канала доставляется только после настоящего commit, а sandbox-транзакция теста одна
   # на всех: процессы дерева коммитят по-настоящему. Отсюда `async: false`, режим sandbox `:auto` на
   # время модуля и очистка таблиц после теста.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [await_visible: 0, open: 1, rename: 1, write!: 3]
 

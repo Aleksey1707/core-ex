@@ -502,9 +502,8 @@ defmodule CredoChecks.UseOptsPerLine do
     explanations: [
       check: """
       В `use` каждая опция стоит на отдельной строке (`docs/rules/20-agreements.md`, «Стиль
-      кодирования»): опции `use` — объявление модуля, и построчно они читаются как таблица.
-      Единственная опция MAY стоять в строке `use` (`use ExUnit.Case, async: true`); от двух и
-      больше — каждая на своей строке, и ни одна не в строке `use`.
+      кодирования»), в том числе единственная: опции `use` — объявление модуля, и построчно они
+      читаются как таблица. Ни одна опция не стоит в строке `use`; `use` без опций — норма.
       """
     ]
 
@@ -524,18 +523,26 @@ defmodule CredoChecks.UseOptsPerLine do
   # ---
 
   defp walk({:use, meta, [_module, opts]} = node, issues, ctx) do
-    lines = Enum.map(keyword(opts), &key_line/1)
-
-    if one_per_line?(lines, meta[:line]),
+    if opts_on_own_line?(opts, meta[:line]),
       do: {node, issues},
       else: {node, [issue(ctx, meta) | issues]}
   end
 
   defp walk(node, issues, _ctx), do: {node, issues}
 
-  defp one_per_line?([_one], _use_line), do: true
-  defp one_per_line?([], _use_line), do: true
-  defp one_per_line?(lines, use_line), do: use_line not in lines and length(Enum.uniq(lines)) == length(lines)
+  defp opts_on_own_line?(opts, use_line) do
+    case keyword(opts) do
+      [] ->
+        expr_line(opts) != use_line
+
+      pairs ->
+        lines = Enum.map(pairs, &key_line/1)
+        use_line not in lines and length(Enum.uniq(lines)) == length(lines)
+    end
+  end
+
+  defp expr_line({_expr, meta, _args}) when is_list(meta), do: Keyword.get(meta, :line)
+  defp expr_line(_node), do: nil
 
   defp keyword({:__block__, _meta, [list]}) when is_list(list), do: keyword(list)
   defp keyword(list) when is_list(list), do: Enum.filter(list, &match?({{:__block__, _meta, [_key]}, _value}, &1))

@@ -1,6 +1,7 @@
 defmodule Core.Es.KeyReservationTelemetryTest do
   # `:unresolved` воспроизводится подменой `:dao` в окружении приложения — отсюда `async: false`.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [close: 0, execute!: 2, open: 1, write!: 3]
 

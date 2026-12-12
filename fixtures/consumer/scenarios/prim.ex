@@ -58,7 +58,8 @@ end
 defmodule ConsumerTest.Prim.DueDay do
   @moduledoc "Генерируемые `today/0` и `today!/0` date-Prim потребителя: дата берётся у `Core.Clock`."
 
-  use Core.Prim.Date, name: "День срока"
+  use Core.Prim.Date,
+    name: "День срока"
 
   def due_today, do: today()
 

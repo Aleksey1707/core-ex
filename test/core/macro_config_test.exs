@@ -7,7 +7,8 @@ defmodule Core.MacroConfigTest do
   (`10-architecture.md`). Тест снимает ключи `:core` и компилирует модули без них.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.CodecFixture
   alias Core.Error
@@ -35,7 +36,8 @@ defmodule Core.MacroConfigTest do
   defmodule Behaviour do
     @moduledoc false
 
-    use Core.Repo, only: [:get, :insert, :update, :save, :exists?]
+    use Core.Repo,
+      only: [:get, :insert, :update, :save, :exists?]
   end
 
   setup do

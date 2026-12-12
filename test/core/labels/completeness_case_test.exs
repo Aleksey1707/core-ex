@@ -1,5 +1,6 @@
 defmodule Core.Labels.CompletenessCaseTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.EventFixture.ActorID
   alias Core.Labels.CompletenessCase
@@ -204,7 +205,8 @@ defmodule Core.Labels.CompletenessCaseTest do
     Code.eval_quoted(
       quote do
         defmodule Core.Labels.CompletenessCaseTest.Completeness do
-          use Core.Labels.CompletenessCase, unquote(opts)
+          use Core.Labels.CompletenessCase,
+              unquote(opts)
         end
       end
     )

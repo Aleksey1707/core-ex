@@ -1,6 +1,7 @@
 defmodule Core.Mq.Dlq.RoundTripTest do
   # Writer, читатель и подписчики — процессы со своими соединениями: sandbox в shared mode.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureLog
 

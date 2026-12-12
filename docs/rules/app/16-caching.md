@@ -110,7 +110,8 @@ config :project, Project.Domain.<BC>.<ReadModel>.ReadRepo.Cached,
 
 ```elixir
 defmodule Project.Domain.<BC>.<ReadModel>.ReadRepo.Cached do
-  use Core.Cache.ReadRepo, behaviour: Project.Domain.<BC>.<ReadModel>.ReadRepo
+  use Core.Cache.ReadRepo,
+    behaviour: Project.Domain.<BC>.<ReadModel>.ReadRepo
 end
 ```
 

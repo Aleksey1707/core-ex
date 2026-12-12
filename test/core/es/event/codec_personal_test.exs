@@ -1,5 +1,6 @@
 defmodule Core.Es.Event.CodecPersonalTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.CodecFixture.Internal, as: InCodec
   alias Core.DerivedFixture.Event.Contacted

@@ -107,7 +107,8 @@ defmodule Core.Es.EventCompatCase do
     async = async!(opts)
 
     quote do
-      use ExUnit.Case, async: unquote(async)
+      use ExUnit.Case,
+        async: unquote(async)
 
       test "у каждого тега есть фикстура" do
         assert :ok =

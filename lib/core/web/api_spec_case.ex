@@ -71,7 +71,8 @@ if Code.ensure_loaded?(OpenApiSpex) do
       async = async!(opts)
 
       quote do
-        use ExUnit.Case, async: unquote(async)
+        use ExUnit.Case,
+          async: unquote(async)
 
         setup_all do
           %{specs: Core.Web.ApiSpecCase.specs!(unquote(otp_app))}

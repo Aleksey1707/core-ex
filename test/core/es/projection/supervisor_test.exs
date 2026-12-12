@@ -1,6 +1,7 @@
 defmodule Core.Es.Projection.SupervisorTest do
   # Дерево — синглтон ноды (имя Registry), читатели пишут в shared sandbox теста.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [close: 0, dump: 1, open: 1, write!: 3]
   import ExUnit.CaptureLog

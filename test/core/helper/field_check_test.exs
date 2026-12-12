@@ -1,5 +1,6 @@
 defmodule Core.Helper.FieldCheckTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Helper.FieldCheck
   alias Core.ViewFixture

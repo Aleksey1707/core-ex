@@ -1,5 +1,6 @@
 defmodule Core.Codec.PluginFieldsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Error
   alias Core.Prim
@@ -45,7 +46,8 @@ defmodule Core.Codec.PluginFieldsTest do
   end
 
   defmodule Tag do
-    use Core.Struct, fields: [name: [prim: Name]]
+    use Core.Struct,
+      fields: [name: [prim: Name]]
   end
 
   defmodule Status do
@@ -109,7 +111,8 @@ defmodule Core.Codec.PluginFieldsTest do
   end
 
   defmodule Pack do
-    use Core.Struct, fields: [marks: [set: [entity: Mark]]]
+    use Core.Struct,
+      fields: [marks: [set: [entity: Mark]]]
   end
 
   defmodule Plugin do
@@ -133,7 +136,8 @@ defmodule Core.Codec.PluginFieldsTest do
   end
 
   defmodule Label do
-    use Core.Struct, fields: [name: [prim: Name]]
+    use Core.Struct,
+      fields: [name: [prim: Name]]
   end
 
   defmodule Money do
@@ -141,7 +145,8 @@ defmodule Core.Codec.PluginFieldsTest do
   end
 
   defmodule MixedPlugin do
-    use Core.Codec.Plugin, types: [Money, Label]
+    use Core.Codec.Plugin,
+      types: [Money, Label]
 
     @impl true
     def dump(%Money{amount: amount, currency: currency}, _codec), do: "#{amount} #{currency}"
@@ -161,11 +166,13 @@ defmodule Core.Codec.PluginFieldsTest do
 
   defmodule Shape do
     defmodule Circle do
-      use Core.Struct, fields: [kind: [type: :string], radius: [type: :pos_integer]]
+      use Core.Struct,
+        fields: [kind: [type: :string], radius: [type: :pos_integer]]
     end
 
     defmodule Square do
-      use Core.Struct, fields: [kind: [type: :string], side: [type: :pos_integer]]
+      use Core.Struct,
+        fields: [kind: [type: :string], side: [type: :pos_integer]]
     end
   end
 
@@ -678,10 +685,12 @@ defmodule Core.Codec.PluginFieldsTest do
           quote do
             defmodule Core.Codec.PluginFieldsTest.Declared do
               defmodule T do
-                use Core.Struct, fields: [a: [prim: Core.Codec.PluginFieldsTest.Name]]
+                use Core.Struct,
+                  fields: [a: [prim: Core.Codec.PluginFieldsTest.Name]]
               end
 
-              use Core.Codec.Plugin, types: [Core.Codec.PluginFieldsTest.Declared.T]
+              use Core.Codec.Plugin,
+                types: [Core.Codec.PluginFieldsTest.Declared.T]
             end
           end
         )
@@ -738,7 +747,8 @@ defmodule Core.Codec.PluginFieldsTest do
     quote do
       defmodule unquote(plugin) do
         defmodule T do
-          use Core.Struct, fields: [a: [prim: Core.Codec.PluginFieldsTest.Name]]
+          use Core.Struct,
+            fields: [a: [prim: Core.Codec.PluginFieldsTest.Name]]
         end
 
         defmodule U do

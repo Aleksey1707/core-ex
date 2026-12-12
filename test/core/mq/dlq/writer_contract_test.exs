@@ -1,7 +1,10 @@
 defmodule Core.Mq.Dlq.WriterContractTest do
   # Writer — процесс со своим соединением: sandbox в shared mode.
-  use Core.DataCase, async: false
-  use Core.MqWriterContract, impl: Core.Mq.Dlq.Writer
+  use Core.DataCase,
+    async: false
+
+  use Core.MqWriterContract,
+    impl: Core.Mq.Dlq.Writer
 
   alias Core.Mq
 

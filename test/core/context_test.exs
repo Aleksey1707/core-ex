@@ -1,5 +1,6 @@
 defmodule Core.ContextTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Context
   alias Core.Error

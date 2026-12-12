@@ -1,5 +1,6 @@
 defmodule Core.Es.CmdTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   describe "use Core.Es.Cmd" do
     test "by и at в @enforce_keys — команда собирается" do
@@ -20,7 +21,7 @@ defmodule Core.Es.CmdTest do
         at: [prim: Core.Es.Event.At]
       ]
 
-      cmd = compile(ByFields, nil, quote(do: use(Core.Struct, fields: unquote(fields))))
+      cmd = compile(ByFields, nil, struct_use_ast(fields))
 
       assert_raise ArgumentError, ~r/:by, :at/, fn -> struct!(cmd, name: 1) end
     end
@@ -50,7 +51,7 @@ defmodule Core.Es.CmdTest do
       ]
 
       assert_raise CompileError, ~r/обязан объявить \[:by, :at\] полями без default:.*нет \[:by, :at\]/, fn ->
-        compile(ByFieldsDefault, nil, quote(do: use(Core.Struct, fields: unquote(fields))))
+        compile(ByFieldsDefault, nil, struct_use_ast(fields))
       end
     end
 
@@ -105,7 +106,7 @@ defmodule Core.Es.CmdTest do
     test "Prim personal: true без personal: — команда собирается" do
       fields = stamped(holder: [prim: Core.EsFixture.Account.Holder])
 
-      cmd = compile(Personal, nil, quote(do: use(Core.Struct, fields: unquote(fields))))
+      cmd = compile(Personal, nil, struct_use_ast(fields))
 
       assert %{holder: nil} = struct(cmd)
     end
@@ -139,7 +140,8 @@ defmodule Core.Es.CmdTest do
           quote do
             defmodule Core.Es.CmdTest.AttrOpts do
               @opts []
-              use Core.Es.Cmd, @opts
+              use Core.Es.Cmd,
+                  @opts
             end
           end
         )
@@ -152,7 +154,7 @@ defmodule Core.Es.CmdTest do
   defp compile_error(name, fields) do
     error =
       assert_raise CompileError, fn ->
-        compile(name, nil, quote(do: use(Core.Struct, fields: unquote(fields))))
+        compile(name, nil, struct_use_ast(fields))
       end
 
     error.description
@@ -175,5 +177,12 @@ defmodule Core.Es.CmdTest do
     )
 
     module
+  end
+
+  defp struct_use_ast(fields) do
+    quote do
+      use Core.Struct,
+        fields: unquote(fields)
+    end
   end
 end

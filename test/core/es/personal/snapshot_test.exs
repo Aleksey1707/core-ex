@@ -1,6 +1,7 @@
 defmodule Core.Es.Personal.SnapshotTest do
   # Реализация порта подменяется в окружении приложения — глобально: отсюда async: false.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [dump: 1, freeze: 0, open: 0, write!: 3]
   import ExUnit.CaptureLog

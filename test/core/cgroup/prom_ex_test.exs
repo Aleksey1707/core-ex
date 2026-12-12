@@ -1,5 +1,6 @@
 defmodule Core.Cgroup.PromExTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Cgroup.PromEx
 

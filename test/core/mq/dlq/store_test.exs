@@ -1,5 +1,6 @@
 defmodule Core.Mq.Dlq.StoreTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Error
   alias Core.Mq

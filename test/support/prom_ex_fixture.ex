@@ -14,7 +14,8 @@ defmodule Core.PromExFixture do
   defmodule Outbox do
     @moduledoc "Плагин outbox, пороги по умолчанию."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [{Core.Outbox.PromEx, poll_rate: 5_000}, PromEx.Plugins.Beam]
@@ -26,7 +27,8 @@ defmodule Core.PromExFixture do
   defmodule OtherApp do
     @moduledoc "Как `Outbox`, но другой `otp_app`."
 
-    use PromEx, otp_app: :other_app
+    use PromEx,
+      otp_app: :other_app
 
     @impl true
     def plugins, do: [{Core.Outbox.PromEx, poll_rate: 5_000}, PromEx.Plugins.Beam]
@@ -38,7 +40,8 @@ defmodule Core.PromExFixture do
   defmodule LongApp do
     @moduledoc "Плагин outbox, `otp_app` длиннее лимита `uid` Grafana."
 
-    use PromEx, otp_app: :an_application_with_a_name_longer_than_the_grafana_uid_limit
+    use PromEx,
+      otp_app: :an_application_with_a_name_longer_than_the_grafana_uid_limit
 
     @impl true
     def plugins, do: [Core.Outbox.PromEx]
@@ -50,7 +53,8 @@ defmodule Core.PromExFixture do
   defmodule AppTitle do
     @moduledoc "Как `Outbox`, но имя приложения в заголовке — из `dashboard_assigns/0`."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [{Core.Outbox.PromEx, poll_rate: 5_000}, PromEx.Plugins.Beam]
@@ -62,7 +66,8 @@ defmodule Core.PromExFixture do
   defmodule BadAppTitle do
     @moduledoc "Имя приложения в заголовке — атом, а не строка."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [Core.Outbox.PromEx]
@@ -74,7 +79,8 @@ defmodule Core.PromExFixture do
   defmodule Tuned do
     @moduledoc "Плагин outbox без опций, пороги, префикс и `refresh` — из `dashboard_assigns/0`."
 
-    use PromEx, otp_app: :other_app
+    use PromEx,
+      otp_app: :other_app
 
     @impl true
     def plugins, do: [Core.Outbox.PromEx]
@@ -96,7 +102,8 @@ defmodule Core.PromExFixture do
   defmodule Standard do
     @moduledoc "Штатные плагины PromEx: application, beam, phoenix, ecto, oban."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins do
@@ -116,7 +123,8 @@ defmodule Core.PromExFixture do
   defmodule Custom do
     @moduledoc "Плагин outbox со своими `metric_prefix:` и `duration_unit:`."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [{Core.Outbox.PromEx, metric_prefix: [:custom, :outbox], duration_unit: :second}]
@@ -128,7 +136,8 @@ defmodule Core.PromExFixture do
   defmodule Bare do
     @moduledoc "Без плагинов подсистем библиотеки."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [PromEx.Plugins.Beam]
@@ -140,7 +149,8 @@ defmodule Core.PromExFixture do
   defmodule NoDatasource do
     @moduledoc "Без `datasource_id` в `dashboard_assigns/0`."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [Core.Outbox.PromEx]
@@ -149,7 +159,8 @@ defmodule Core.PromExFixture do
   defmodule EsCache do
     @moduledoc "Плагины es и cache со своими `metric_prefix:`, у es — `duration_unit:`; пороги — из `dashboard_assigns/0`."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins do
@@ -177,7 +188,8 @@ defmodule Core.PromExFixture do
     счётчиков сбоев сбора — из `dashboard_assigns/0`.
     """
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins do
@@ -202,7 +214,8 @@ defmodule Core.PromExFixture do
   defmodule MqStream do
     @moduledoc "`Core.Mq.PromEx` со `stream_readers:` и своими `metric_prefix:` и `duration_unit:`."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins do
@@ -219,7 +232,8 @@ defmodule Core.PromExFixture do
   defmodule MqReaders do
     @moduledoc "`Core.Mq.PromEx` со старым ключом `readers:` без `stream_readers:`."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [{Core.Mq.PromEx, readers: {Core.PromExFixture, :readers, []}}]
@@ -231,7 +245,8 @@ defmodule Core.PromExFixture do
   defmodule MqKafka do
     @moduledoc "`Core.Mq.PromEx` с `kafka_readers:` и `dlq_repo:`, порог отставания — из `dashboard_assigns/0`."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [{Core.Mq.PromEx, kafka_readers: {Core.PromExFixture, :readers, []}, dlq_repo: Core.TestRepo}]
@@ -243,7 +258,8 @@ defmodule Core.PromExFixture do
   defmodule MqBare do
     @moduledoc "`Core.Mq.PromEx` без читателей."
 
-    use PromEx, otp_app: :my_app
+    use PromEx,
+      otp_app: :my_app
 
     @impl true
     def plugins, do: [Core.Mq.PromEx]

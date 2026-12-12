@@ -1,5 +1,6 @@
 defmodule Core.Mq.Stream.AvailabilityTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Mq.Stream
 

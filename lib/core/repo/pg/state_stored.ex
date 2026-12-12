@@ -141,7 +141,8 @@ defmodule Core.Repo.Pg.StateStored do
     dao = Helper.Opts.module_or_config!(read, :repo, :dao, @label)
 
     quote do
-      use Core.Repo.Pg, unquote(Keyword.drop(opts, @own_keys))
+      use Core.Repo.Pg,
+          unquote(Keyword.drop(opts, @own_keys))
 
       @es_event_codec unquote(cfg.event_codec)
       @es_outbox unquote(cfg.outbox)

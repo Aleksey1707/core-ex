@@ -7,7 +7,8 @@ defmodule ProjectIngest.Source.SubscriberTest do
   явным `run_once/1`: очередь fake-читателя — состояние одного процесса, поэтому тест `async: false`.
   """
 
-  use ProjectTest.DataCase, async: false
+  use ProjectTest.DataCase,
+    async: false
 
   alias Core.Error
   alias Core.Mq

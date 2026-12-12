@@ -1,5 +1,6 @@
 defmodule Core.Security.PwdTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Security.Pwd
 

@@ -1,5 +1,6 @@
 defmodule Core.FieldTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Field
   alias Core.PrimFixture.Personal

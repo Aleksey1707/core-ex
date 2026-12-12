@@ -1,5 +1,6 @@
 defmodule Core.Codec.PluginTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule DumpOnlyPlugin do
     defmodule A do
@@ -44,11 +45,13 @@ defmodule Core.Codec.PluginTest do
   end
 
   defmodule DeclaredPlugin do
-    use Core.Codec.Plugin, types: [Declared]
+    use Core.Codec.Plugin,
+      types: [Declared]
   end
 
   defmodule PersonalPlugin do
-    use Core.Codec.Plugin, types: [Core.StructFixture.Recipient]
+    use Core.Codec.Plugin,
+      types: [Core.StructFixture.Recipient]
   end
 
   defmodule DeclaredDumpOnly do
@@ -112,10 +115,12 @@ defmodule Core.Codec.PluginTest do
           quote do
             defmodule Core.Codec.PluginTest.DeadDeclared do
               defmodule D do
-                use Core.Struct, fields: [a: [type: :string]]
+                use Core.Struct,
+                  fields: [a: [type: :string]]
               end
 
-              use Core.Codec.Plugin, types: [Core.Codec.PluginTest.DeadDeclared.D]
+              use Core.Codec.Plugin,
+                types: [Core.Codec.PluginTest.DeadDeclared.D]
 
               @impl true
               def dump(%Core.Codec.PluginTest.DeadDeclared.D{a: a}, _codec), do: %{"a" => a}
@@ -200,7 +205,8 @@ defmodule Core.Codec.PluginTest do
               defstruct []
             end
 
-            use Core.Codec.Plugin, types: [X]
+            use Core.Codec.Plugin,
+              types: [X]
 
             @impl true
             def dump(%X{}, _codec), do: :ok
@@ -261,7 +267,8 @@ defmodule Core.Codec.PluginTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Codec.PluginTest.NoTypes do
-            use Core.Codec.Plugin, loadable: false
+            use Core.Codec.Plugin,
+              loadable: false
           end
         end
       )
@@ -352,10 +359,12 @@ defmodule Core.Codec.PluginTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Codec.PluginTest.NestedBelow do
-            use Core.Codec.Plugin, types: [Core.Codec.PluginTest.NestedBelow.X]
+            use Core.Codec.Plugin,
+              types: [Core.Codec.PluginTest.NestedBelow.X]
 
             defmodule X do
-              use Core.Struct, fields: [a: [type: :string]]
+              use Core.Struct,
+                fields: [a: [type: :string]]
             end
           end
         end
@@ -369,15 +378,18 @@ defmodule Core.Codec.PluginTest do
         quote do
           defmodule Core.Codec.PluginTest.NestedAbove do
             defmodule X do
-              use Core.Struct, fields: [a: [type: :string]]
+              use Core.Struct,
+                fields: [a: [type: :string]]
             end
 
             defmodule Y do
-              use Core.Struct, fields: [b: [type: :string]]
+              use Core.Struct,
+                fields: [b: [type: :string]]
             end
 
             defmodule Family do
-              use Core.Union, variants: [{Core.Codec.PluginTest.NestedAbove.Y, "y"}]
+              use Core.Union,
+                variants: [{Core.Codec.PluginTest.NestedAbove.Y, "y"}]
             end
 
             use Core.Codec.Plugin,

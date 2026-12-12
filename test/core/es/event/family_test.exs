@@ -1,5 +1,6 @@
 defmodule Core.Es.Event.FamilyTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import ExUnit.CaptureIO
 

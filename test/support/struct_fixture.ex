@@ -31,7 +31,8 @@ defmodule Core.StructFixture do
   defmodule Point do
     @moduledoc false
 
-    use Core.Struct, fields: [x: [type: :integer]]
+    use Core.Struct,
+      fields: [x: [type: :integer]]
   end
 
   defmodule Shape do
@@ -66,7 +67,8 @@ defmodule Core.StructFixture do
   defmodule Recipient do
     @moduledoc false
 
-    use Core.Struct, fields: [phone: [prim: Name, personal: true], label: [prim: Name]]
+    use Core.Struct,
+      fields: [phone: [prim: Name, personal: true], label: [prim: Name]]
   end
 
   defmodule Personal do
@@ -154,6 +156,7 @@ defmodule Core.StructFixture do
         max_len: 50
     end
 
-    use Core.Struct, fields: [title: [prim: Title]]
+    use Core.Struct,
+      fields: [title: [prim: Title]]
   end
 end

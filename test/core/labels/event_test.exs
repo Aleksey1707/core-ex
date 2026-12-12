@@ -1,5 +1,6 @@
 defmodule Core.Labels.EventTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.LabelsFixture.Event.Updated
 
@@ -45,7 +46,8 @@ defmodule Core.Labels.EventTest do
                 payload: nil
 
               @title "Событие"
-              use Core.Labels.Event, title: @title
+              use Core.Labels.Event,
+                title: @title
             end
           end
         )
@@ -57,7 +59,8 @@ defmodule Core.Labels.EventTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Labels.EventTest.NotEvent do
-              use Core.Labels.Event, title: "Событие"
+              use Core.Labels.Event,
+                title: "Событие"
             end
           end
         )
@@ -109,7 +112,8 @@ defmodule Core.Labels.EventTest do
             family: Core.EventFixture.Event,
             payload: unquote(payload)
 
-          use Core.Labels.Event, unquote(opts)
+          use Core.Labels.Event,
+              unquote(opts)
         end
       end
     )

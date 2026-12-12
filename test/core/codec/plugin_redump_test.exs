@@ -1,5 +1,6 @@
 defmodule Core.Codec.PluginRedumpTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Codec.Redump
   alias Core.Prim
@@ -13,7 +14,8 @@ defmodule Core.Codec.PluginRedumpTest do
   end
 
   defmodule At do
-    use Prim.DateTime, name: "Момент"
+    use Prim.DateTime,
+      name: "Момент"
   end
 
   defmodule Weight do
@@ -23,7 +25,8 @@ defmodule Core.Codec.PluginRedumpTest do
   end
 
   defmodule Day do
-    use Prim.Date, name: "Дата"
+    use Prim.Date,
+      name: "Дата"
   end
 
   defmodule Name do
@@ -61,7 +64,8 @@ defmodule Core.Codec.PluginRedumpTest do
 
   defmodule Shape do
     defmodule Circle do
-      use Core.Struct, fields: [radius: [prim: Weight]]
+      use Core.Struct,
+        fields: [radius: [prim: Weight]]
     end
 
     defmodule Rect do
@@ -100,7 +104,8 @@ defmodule Core.Codec.PluginRedumpTest do
     end
 
     defmodule Dog do
-      use Core.Struct, fields: [id: [prim: ID]]
+      use Core.Struct,
+        fields: [id: [prim: ID]]
     end
 
     use Core.Union,
@@ -111,11 +116,13 @@ defmodule Core.Codec.PluginRedumpTest do
   end
 
   defmodule Tag do
-    use Core.Struct, fields: [id: [prim: ID], at: [prim: At]]
+    use Core.Struct,
+      fields: [id: [prim: ID], at: [prim: At]]
   end
 
   defmodule Labelled do
-    use Core.Struct, fields: [label: [prim: Label], name: [prim: Name]]
+    use Core.Struct,
+      fields: [label: [prim: Label], name: [prim: Name]]
   end
 
   defmodule Item do
@@ -167,7 +174,8 @@ defmodule Core.Codec.PluginRedumpTest do
   end
 
   defmodule PetPlugin do
-    use Core.Codec.Plugin, union: Pet
+    use Core.Codec.Plugin,
+      union: Pet
   end
 
   defmodule Doc do
@@ -176,7 +184,8 @@ defmodule Core.Codec.PluginRedumpTest do
 
   defmodule Step do
     defmodule Weigh do
-      use Core.Struct, fields: [weight: [prim: Weight]]
+      use Core.Struct,
+        fields: [weight: [prim: Weight]]
     end
 
     defmodule Note do
@@ -248,11 +257,13 @@ defmodule Core.Codec.PluginRedumpTest do
       defstruct [:at]
     end
 
-    use Core.Union, variants: [{Core.Codec.PluginRedumpTest.Cell.Dot, "dot"}]
+    use Core.Union,
+      variants: [{Core.Codec.PluginRedumpTest.Cell.Dot, "dot"}]
   end
 
   defmodule NoSpecPlugin do
-    use Core.Codec.Plugin, union: Cell
+    use Core.Codec.Plugin,
+      union: Cell
 
     @impl true
     def dump_variant(%Cell.Dot{at: at}, codec), do: %{"at" => codec.dump(at)}
@@ -576,11 +587,13 @@ defmodule Core.Codec.PluginRedumpTest do
       quote do
         defmodule unquote(plugin) do
           defmodule T do
-            use Core.Struct, fields: unquote(Macro.escape(fields_t))
+            use Core.Struct,
+              fields: unquote(Macro.escape(fields_t))
           end
 
           defmodule U do
-            use Core.Struct, fields: unquote(Macro.escape(fields_u))
+            use Core.Struct,
+              fields: unquote(Macro.escape(fields_u))
           end
 
           defmodule Family do
@@ -591,7 +604,8 @@ defmodule Core.Codec.PluginRedumpTest do
               ]
           end
 
-          use Core.Codec.Plugin, union: unquote(Module.concat(plugin, :Family))
+          use Core.Codec.Plugin,
+            union: unquote(Module.concat(plugin, :Family))
         end
       end
     )
@@ -604,7 +618,8 @@ defmodule Core.Codec.PluginRedumpTest do
       quote do
         defmodule unquote(plugin) do
           defmodule T do
-            use Core.Struct, fields: unquote(Macro.escape(fields))
+            use Core.Struct,
+              fields: unquote(Macro.escape(fields))
           end
 
           if unquote(Keyword.get(opts, :family, false)) do
@@ -613,9 +628,11 @@ defmodule Core.Codec.PluginRedumpTest do
                 variants: [{unquote(Module.concat(plugin, :T)), "t"}]
             end
 
-            use Core.Codec.Plugin, union: unquote(Module.concat(plugin, :Family))
+            use Core.Codec.Plugin,
+              union: unquote(Module.concat(plugin, :Family))
           else
-            use Core.Codec.Plugin, types: [unquote(Module.concat(plugin, :T))]
+            use Core.Codec.Plugin,
+              types: [unquote(Module.concat(plugin, :T))]
           end
 
           unquote(clause)

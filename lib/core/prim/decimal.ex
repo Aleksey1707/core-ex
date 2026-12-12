@@ -55,7 +55,8 @@ defmodule Core.Prim.Decimal do
     quote do
       @prim_type_opts Core.Prim.Decimal.type_opts!(unquote(type_opts), unquote(sec_max_len))
 
-      use Core.Prim, unquote(base_opts)
+      use Core.Prim,
+          unquote(base_opts)
     end
   end
 

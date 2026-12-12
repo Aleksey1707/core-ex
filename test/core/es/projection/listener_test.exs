@@ -1,5 +1,6 @@
 defmodule Core.Es.Projection.ListenerTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Es.Projection.Listener
   alias Core.TestRepo

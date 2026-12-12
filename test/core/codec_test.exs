@@ -1,5 +1,6 @@
 defmodule Core.CodecTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Codec
   alias Core.Codec.Helper
@@ -51,11 +52,13 @@ defmodule Core.CodecTest do
   end
 
   defmodule SampleDateTime do
-    use Prim.DateTime, name: "Момент"
+    use Prim.DateTime,
+      name: "Момент"
   end
 
   defmodule SampleDate do
-    use Prim.Date, name: "Дата"
+    use Prim.Date,
+      name: "Дата"
   end
 
   defmodule LabelID do

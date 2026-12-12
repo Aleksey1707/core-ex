@@ -1,6 +1,9 @@
 defmodule Core.Es.Aggregate.Repo.PgTest do
-  use Core.DataCase, async: true
-  use Core.EsAggregateRepoContract, impl: Core.EsFixture.Account.Repo.Pg
+  use Core.DataCase,
+    async: true
+
+  use Core.EsAggregateRepoContract,
+    impl: Core.EsFixture.Account.Repo.Pg
 
   alias Core.Config
   alias Core.Context
@@ -405,7 +408,9 @@ defmodule Core.Es.Aggregate.Repo.PgTest do
       quote do
         defmodule unquote(Module.concat(__MODULE__, name)) do
           unquote(prelude)
-          use Core.Es.Aggregate.Repo.Pg, unquote(opts)
+
+          use Core.Es.Aggregate.Repo.Pg,
+              unquote(opts)
         end
       end
     )

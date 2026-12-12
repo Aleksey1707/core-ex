@@ -1,7 +1,8 @@
 defmodule Core.Es.Event.MessageTest do
   # Реализация порта и фасад подменяются в окружении приложения — глобально, а подписчик читает
   # базу своим процессом: отсюда async: false.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [open: 0, write!: 3]
   import ExUnit.CaptureLog

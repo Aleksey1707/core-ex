@@ -1,6 +1,7 @@
 defmodule Core.Es.Personal.KeyStore.ConfigTest do
   # Тесты правят app env встроенного хранилища ключей: его читают все тесты с ПДн.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Es.Personal.KeyStore.Pg
 

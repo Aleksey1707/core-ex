@@ -8,7 +8,8 @@ defmodule Core.Es.Aggregate.Repo.DaoTest do
   `Core.EsFixture.Account.SecondKeyedRepo.Pg`.
   """
 
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [open: 1, rename: 1]
   import Ecto.Query, only: [from: 2]

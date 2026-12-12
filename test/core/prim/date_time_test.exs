@@ -1,5 +1,6 @@
 defmodule Core.Prim.DateTimeTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   @app_tz Application.compile_env!(:core, :tz)
 
@@ -17,7 +18,8 @@ defmodule Core.Prim.DateTimeTest do
   end
 
   defmodule PlainAt do
-    use Core.Prim.DateTime, name: "Дата без границ"
+    use Core.Prim.DateTime,
+      name: "Дата без границ"
   end
 
   defmodule MillisecondAt do

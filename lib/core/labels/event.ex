@@ -8,7 +8,8 @@ defmodule Core.Labels.Event do
         family: Project.Domain.Sales.Account.Event,
         payload: Payload
 
-      use Core.Labels.Event, title: "Счёт переименован"
+      use Core.Labels.Event,
+        title: "Счёт переименован"
 
   `title:` обязательна: одна на событие и без подстановок — переменное живёт в сведениях
   (`Core.Labels.Details`). Нагрузку-struct подписывает она сама (`Core.Labels.Fields`), а у

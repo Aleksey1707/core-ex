@@ -1,5 +1,6 @@
 defmodule Core.Cache.PromExTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Cache
   alias Core.Cache.PromEx

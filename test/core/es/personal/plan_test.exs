@@ -1,5 +1,6 @@
 defmodule Core.Es.Personal.PlanTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Es.Event.Payload
   alias Core.Es.Personal.Destroyed
@@ -41,13 +42,15 @@ defmodule Core.Es.Personal.PlanTest do
   defmodule UnionMember do
     @moduledoc false
 
-    use Core.Struct, fields: [phone: [prim: Core.PrimFixture.Personal]]
+    use Core.Struct,
+      fields: [phone: [prim: Core.PrimFixture.Personal]]
   end
 
   defmodule UnionPersonal do
     @moduledoc false
 
-    use Core.Union, variants: [{UnionMember, "member"}]
+    use Core.Union,
+      variants: [{UnionMember, "member"}]
   end
 
   @where "Es.Event.Payload: fields"

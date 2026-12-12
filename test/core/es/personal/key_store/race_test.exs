@@ -1,7 +1,8 @@
 defmodule Core.Es.Personal.KeyStore.RaceTest do
   # Участники гонки коммитят по-настоящему (`19-testing.md`, «Гонки транзакций»): отсюда
   # `async: false` и уборка строк ключей после теста.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.DAO.Transact
   alias Core.Error

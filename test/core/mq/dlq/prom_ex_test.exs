@@ -1,5 +1,6 @@
 defmodule Core.Mq.Dlq.PromExTest do
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   alias Core.Mq.Dlq.Store
   alias Core.Mq.PromEx

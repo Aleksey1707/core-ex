@@ -31,7 +31,8 @@ defmodule Core.LabelsBrokenFixture do
     defmodule Bare do
       @moduledoc "Вариант без решения по полям."
 
-      use Core.Struct, fields: [note: [type: :string]]
+      use Core.Struct,
+        fields: [note: [type: :string]]
     end
 
     defmodule Skewed do
@@ -62,7 +63,8 @@ defmodule Core.LabelsBrokenFixture do
   defmodule Mark.Codec do
     @moduledoc "Варианты метки: форма без обёртки, дискриминатор `kind`."
 
-    use Core.Codec.Plugin, union: Core.LabelsBrokenFixture.Mark
+    use Core.Codec.Plugin,
+      union: Core.LabelsBrokenFixture.Mark
   end
 
   defmodule Contact do
@@ -96,7 +98,8 @@ defmodule Core.LabelsBrokenFixture do
   defmodule Contact.Codec do
     @moduledoc "Варианты способа связи: форма без обёртки, тег адреса."
 
-    use Core.Codec.Plugin, union: Core.LabelsBrokenFixture.Contact
+    use Core.Codec.Plugin,
+      union: Core.LabelsBrokenFixture.Contact
   end
 
   defmodule Loose do
@@ -148,7 +151,8 @@ defmodule Core.LabelsBrokenFixture do
       defmodule Payload do
         @moduledoc "Нагрузка без подписей."
 
-        use Core.Es.Event.Payload, fields: [note: [type: :string]]
+        use Core.Es.Event.Payload,
+          fields: [note: [type: :string]]
       end
 
       use Core.Es.Event,
@@ -197,7 +201,8 @@ defmodule Core.LabelsBrokenFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Метка поставлена"
+      use Core.Labels.Event,
+        title: "Метка поставлена"
     end
 
     defmodule ByRef do
@@ -207,7 +212,8 @@ defmodule Core.LabelsBrokenFixture do
         family: ByRefFamily,
         payload: nil
 
-      use Core.Labels.Event, title: "Отмечено записью"
+      use Core.Labels.Event,
+        title: "Отмечено записью"
     end
 
     defmodule ByID do
@@ -217,7 +223,8 @@ defmodule Core.LabelsBrokenFixture do
         family: ByIDFamily,
         payload: nil
 
-      use Core.Labels.Event, title: "Отмечено без имени"
+      use Core.Labels.Event,
+        title: "Отмечено без имени"
     end
   end
 

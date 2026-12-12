@@ -1,5 +1,6 @@
 defmodule Core.Mq.Reader.PollTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Mq.Reader.Poll
 

@@ -1,5 +1,6 @@
 defmodule Mix.Tasks.Mq.Dlq.RequeueTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import ExUnit.CaptureIO
 

@@ -7,7 +7,8 @@ defmodule ProjectIngest.Source.SupervisorTest do
   подписчиком; его списки наблюдения и DLQ-читателей склеивает корень приложения.
   """
 
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
   alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor

@@ -1,5 +1,6 @@
 defmodule Core.Es.Aggregate.LoadTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import Core.EsAggregateRepoContract
 

@@ -2,7 +2,8 @@ defmodule Core.Es.Projection.AwaitCommitTest do
   # Видимость события пачке держит транзакция другого соединения, а sandbox-транзакция теста одна на
   # всех: участники и процессы дерева коммитят по-настоящему. Отсюда `async: false`, режим sandbox
   # `:auto` на время модуля и очистка таблиц после теста.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [await_visible: 0, dump: 1, open: 1, write!: 3]
   import Ecto.Query, only: [from: 2]

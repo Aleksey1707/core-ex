@@ -1,5 +1,6 @@
 defmodule Core.Mq.Kafka.PartitionerTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Mq.Kafka.Partitioner
 

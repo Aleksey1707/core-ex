@@ -1,5 +1,6 @@
 defmodule Core.Otel.LogFilterTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Otel
 

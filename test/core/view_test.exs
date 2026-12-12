@@ -1,5 +1,6 @@
 defmodule Core.ViewTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.ViewFixture
   alias Core.ViewFixture.InCodec
@@ -734,7 +735,8 @@ defmodule Core.ViewTest do
                       :"Generated#{System.unique_integer([:positive])}"
                     )
                   ) do
-          use Core.View, unquote(opts)
+          use Core.View,
+              unquote(opts)
         end
       end
     )

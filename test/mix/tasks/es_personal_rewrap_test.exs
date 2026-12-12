@@ -1,6 +1,7 @@
 defmodule Mix.Tasks.Es.Personal.RewrapTest do
   # Тесты правят app env встроенного хранилища ключей: его читают все тесты с ПДн.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureIO
 

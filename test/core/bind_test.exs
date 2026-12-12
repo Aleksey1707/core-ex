@@ -1,5 +1,6 @@
 defmodule Core.BindTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import Core.Bind
 

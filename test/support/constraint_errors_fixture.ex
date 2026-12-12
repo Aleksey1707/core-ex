@@ -162,7 +162,8 @@ defmodule Core.ConstraintErrorsFixture do
   defmodule ReadRepo do
     @moduledoc "Read-behaviour агрегата."
 
-    use Core.Repo, only: :read
+    use Core.Repo,
+      only: :read
   end
 
   defmodule ReadRepo.Pg do

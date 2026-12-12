@@ -1,6 +1,9 @@
 defmodule Core.MqFakeContractTest do
-  use ExUnit.Case, async: true
-  use Core.MqWriterContract, impl: Core.MqFake.Writer
+  use ExUnit.Case,
+    async: true
+
+  use Core.MqWriterContract,
+    impl: Core.MqFake.Writer
 
   alias Core.Mq
   alias Core.MqFake

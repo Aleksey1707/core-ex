@@ -31,7 +31,8 @@ defmodule Core.Codec.Plugin do
       ]
   end
 
-  use Core.Codec.Plugin, types: [Item]
+  use Core.Codec.Plugin,
+    types: [Item]
   ```
 
   `personal:` и `subject:` декларации на Codec не влияют: значения остаются открытыми, маркеры ПДн

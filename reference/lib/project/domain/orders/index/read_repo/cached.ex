@@ -7,5 +7,6 @@ defmodule Project.Domain.Orders.Index.ReadRepo.Cached do
   `Index.ReadRepo.Invalidator` по записям outbox `Order.Outbox`.
   """
 
-  use Core.Cache.ReadRepo, behaviour: Project.Domain.Orders.Index.ReadRepo
+  use Core.Cache.ReadRepo,
+    behaviour: Project.Domain.Orders.Index.ReadRepo
 end

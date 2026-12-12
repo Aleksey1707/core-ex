@@ -1,5 +1,6 @@
 defmodule Core.Prim.UUIDTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.CodecFixture.Prim.External
 
@@ -398,7 +399,8 @@ defmodule Core.Prim.UUIDTest do
     Code.eval_quoted(
       quote do
         defmodule Core.Prim.UUIDTest.KeyID do
-          use Core.Prim.UUID, unquote([name: "ID"] ++ opts)
+          use Core.Prim.UUID,
+              unquote([name: "ID"] ++ opts)
         end
       end
     )

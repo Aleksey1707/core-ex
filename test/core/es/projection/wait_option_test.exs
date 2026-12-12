@@ -1,5 +1,6 @@
 defmodule Core.Es.Projection.WaitOptionTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule Usecase do
     @moduledoc false

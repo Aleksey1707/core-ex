@@ -52,7 +52,8 @@ defmodule Core.Prim.Integer do
     quote do
       @prim_type_opts Core.Prim.Integer.type_opts!(unquote(type_opts), unquote(sec_max_len))
 
-      use Core.Prim, unquote(base_opts)
+      use Core.Prim,
+          unquote(base_opts)
     end
   end
 

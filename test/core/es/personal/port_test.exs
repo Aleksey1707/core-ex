@@ -1,5 +1,6 @@
 defmodule Core.Es.Personal.PortTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Es.Personal.Port
   alias Core.Telemetry

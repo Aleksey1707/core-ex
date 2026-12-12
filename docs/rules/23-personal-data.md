@@ -281,7 +281,8 @@ def evolve(state, %Event.HolderSet{payload: payload}),
   do: %{state | holder_name: Holder.value(payload.holder)}
 
 # хорошо — значение места хранится как есть, уничтоженное разбирается паттерном там, где нужно ПДн
-use Core.Struct, fields: [id: [prim: ID], holder: [prim: Holder, optional: true]]
+use Core.Struct,
+  fields: [id: [prim: ID], holder: [prim: Holder, optional: true]]
 
 def evolve(state, %Event.HolderSet{payload: payload}), do: %{state | holder: payload.holder}
 

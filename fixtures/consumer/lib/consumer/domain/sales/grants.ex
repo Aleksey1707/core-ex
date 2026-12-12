@@ -24,7 +24,8 @@ defmodule Consumer.Domain.Sales.Grants do
       name: "Роль",
       version: 7
 
-    use Core.Labels.ID, kind: :id
+    use Core.Labels.ID,
+      kind: :id
   end
 
   use Core.Struct,

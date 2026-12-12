@@ -1,12 +1,14 @@
 defmodule Core.Web.MetricsPlugTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Web
 
   defmodule Metrics do
     @moduledoc false
 
-    use PromEx, otp_app: :core
+    use PromEx,
+      otp_app: :core
 
     @impl true
     def plugins, do: []

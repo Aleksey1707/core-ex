@@ -1,6 +1,7 @@
 defmodule Core.Es.Personal.KeyStore.RewrapTest do
   # Тесты правят app env встроенного хранилища ключей: его читают все тесты с ПДн.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   alias Core.Error
   alias Core.Es.Personal.KeyStore.Pg

@@ -1,5 +1,6 @@
 defmodule Core.Es.Aggregate.RepoTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.EsFixture.Account
 
@@ -53,7 +54,9 @@ defmodule Core.Es.Aggregate.RepoTest do
       quote do
         defmodule unquote(Module.concat(__MODULE__, name)) do
           unquote(prelude)
-          use Core.Es.Aggregate.Repo, unquote(opts)
+
+          use Core.Es.Aggregate.Repo,
+              unquote(opts)
         end
       end
     )

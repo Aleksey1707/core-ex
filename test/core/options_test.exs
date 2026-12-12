@@ -1,5 +1,6 @@
 defmodule Core.OptionsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule Builder do
     @moduledoc false

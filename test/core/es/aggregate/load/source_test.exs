@@ -1,5 +1,6 @@
 defmodule Core.Es.Aggregate.Load.SourceTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import Core.EsAggregateRepoContract,
     only: [close: 0, dump: 1, execute!: 2, freeze: 0, open: 0, open: 1, rename: 1]

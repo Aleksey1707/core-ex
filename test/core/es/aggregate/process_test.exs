@@ -1,6 +1,7 @@
 defmodule Core.Es.Aggregate.ProcessTest do
   # Отметка старта процесса — глобальное состояние ноды, экспортёр span'ов — глобальный ресурс SDK.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract,
     only: [check: 0, close: 0, dump: 1, freeze: 0, open: 1, rename: 1, stream_tags: 1, write!: 3]
@@ -1086,7 +1087,8 @@ defmodule Core.Es.Aggregate.ProcessTest do
           quote do
             defmodule Core.Es.Aggregate.ProcessTest.AttrRepo do
               @repo Core.EsFixture.Account.Repo
-              use Core.Es.Aggregate.Process, repo: @repo
+              use Core.Es.Aggregate.Process,
+                repo: @repo
             end
           end
         )
@@ -1102,7 +1104,8 @@ defmodule Core.Es.Aggregate.ProcessTest do
       Code.eval_quoted(
         quote do
           defmodule unquote(behaviour) do
-            use Core.Es.Aggregate.Repo, aggregate: Core.EsFixture.Account
+            use Core.Es.Aggregate.Repo,
+              aggregate: Core.EsFixture.Account
           end
 
           defmodule unquote(impl) do
@@ -1248,7 +1251,8 @@ defmodule Core.Es.Aggregate.ProcessTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(process) do
-          use Core.Es.Aggregate.Process, repo: unquote(repo)
+          use Core.Es.Aggregate.Process,
+            repo: unquote(repo)
         end
       end
     )

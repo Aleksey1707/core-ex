@@ -1,5 +1,6 @@
 defmodule Core.Mq.Kafka.ReaderKafkaTest do
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   @moduletag :kafka
 

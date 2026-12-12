@@ -1,5 +1,6 @@
 defmodule Core.Es.ValueChangedTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Prim
 
@@ -48,7 +49,8 @@ defmodule Core.Es.ValueChangedTest do
   defmodule PersonalChange do
     @moduledoc false
 
-    use Core.Es.ValueChanged, type: Core.PrimFixture.Personal
+    use Core.Es.ValueChanged,
+      type: Core.PrimFixture.Personal
   end
 
   defmodule ChangeFamily do
@@ -133,7 +135,8 @@ defmodule Core.Es.ValueChangedTest do
           quote do
             defmodule Core.Es.ValueChangedTest.AttrType do
               @type_mod Core.Es.ValueChangedTest.SampleName
-              use Core.Es.ValueChanged, type: @type_mod
+              use Core.Es.ValueChanged,
+                type: @type_mod
             end
           end
         )
@@ -145,7 +148,8 @@ defmodule Core.Es.ValueChangedTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Es.ValueChangedTest.StringType do
-              use Core.Es.ValueChanged, type: "x"
+              use Core.Es.ValueChanged,
+                type: "x"
             end
           end
         )

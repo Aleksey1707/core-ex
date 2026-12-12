@@ -1,5 +1,6 @@
 defmodule Core.Prim.StringTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule Name do
     use Core.Prim.String,
@@ -315,7 +316,8 @@ defmodule Core.Prim.StringTest do
       Code.eval_quoted(
         quote do
           defmodule unquote(name) do
-            use Core.Prim.String, unquote(opts)
+            use Core.Prim.String,
+                unquote(opts)
           end
         end
       )

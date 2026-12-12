@@ -1,5 +1,6 @@
 defmodule Core.Codec.FacadeTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.CodecFixture.Internal, as: InCodec
   alias Core.Error
@@ -40,7 +41,8 @@ defmodule Core.Codec.FacadeTest do
   end
 
   defmodule SampleAt do
-    use Prim.DateTime, name: "Момент"
+    use Prim.DateTime,
+      name: "Момент"
   end
 
   defmodule SampleView do
@@ -308,7 +310,8 @@ defmodule Core.Codec.FacadeTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Codec.FacadeTest.BadPrimFacade do
-            use Core.Codec.Facade, prim: "профиль"
+            use Core.Codec.Facade,
+              prim: "профиль"
           end
         end
       )
@@ -320,7 +323,8 @@ defmodule Core.Codec.FacadeTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Codec.FacadeTest.NotProfileFacade do
-            use Core.Codec.Facade, prim: String
+            use Core.Codec.Facade,
+              prim: String
           end
         end
       )
@@ -384,7 +388,8 @@ defmodule Core.Codec.FacadeTest do
         quote do
           defmodule Core.Codec.FacadeTest.AttrPrimFacade do
             @prim Core.CodecFixture.Prim.Internal
-            use Core.Codec.Facade, prim: @prim
+            use Core.Codec.Facade,
+              prim: @prim
           end
         end
       )

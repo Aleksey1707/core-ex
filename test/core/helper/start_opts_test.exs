@@ -1,5 +1,6 @@
 defmodule Core.Helper.StartOptsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Helper.StartOpts
 

@@ -5,7 +5,8 @@ defmodule ProjectIngest.Source.ParserTest do
   Отказ называет поле, но не значение: тело чужой записи может содержать персональные данные.
   """
 
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Error
   alias Core.Mq

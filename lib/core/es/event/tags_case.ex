@@ -106,7 +106,8 @@ defmodule Core.Es.Event.TagsCase do
     except_types = except_types!(Keyword.get(opts, :except_types, []))
 
     quote do
-      use ExUnit.Case, async: unquote(async)
+      use ExUnit.Case,
+        async: unquote(async)
 
       @es_except_tags unquote(Macro.escape(except_tags))
       @es_except_types unquote(Macro.escape(except_types))

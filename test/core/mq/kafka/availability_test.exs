@@ -1,5 +1,6 @@
 defmodule Core.Mq.Kafka.AvailabilityTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Mq.Kafka
 

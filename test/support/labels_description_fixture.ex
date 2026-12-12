@@ -58,7 +58,8 @@ defmodule Core.LabelsDescriptionFixture do
       family: LabelsFixture.Event.Family,
       payload: Payload
 
-    use Core.Labels.Event, title: "Описание собрано"
+    use Core.Labels.Event,
+      title: "Описание собрано"
   end
 
   defmodule Changed do
@@ -70,13 +71,15 @@ defmodule Core.LabelsDescriptionFixture do
       use Core.Es.ValueChanged,
         type: LabelsFixture.ItemID
 
-      use Core.Labels.Fields, change: "Позиция"
+      use Core.Labels.Fields,
+        change: "Позиция"
     end
 
     use Core.Es.Event,
       family: LabelsFixture.Event.Family,
       payload: Payload
 
-    use Core.Labels.Event, title: "Позиция изменена"
+    use Core.Labels.Event,
+      title: "Позиция изменена"
   end
 end

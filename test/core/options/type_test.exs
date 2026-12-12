@@ -1,5 +1,6 @@
 defmodule Core.Options.TypeTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Mq
   alias Core.Options.Type

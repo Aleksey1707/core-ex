@@ -36,13 +36,15 @@ defmodule Core.UnionFixture do
   defmodule Circle do
     @moduledoc false
 
-    use Core.Struct, fields: [radius: [type: :pos_integer]]
+    use Core.Struct,
+      fields: [radius: [type: :pos_integer]]
   end
 
   defmodule Square do
     @moduledoc false
 
-    use Core.Struct, fields: [side: [type: :pos_integer]]
+    use Core.Struct,
+      fields: [side: [type: :pos_integer]]
   end
 
   defmodule Shape do
@@ -129,7 +131,8 @@ defmodule Core.UnionFixture do
   defmodule Star do
     @moduledoc false
 
-    use Core.Struct, fields: [points: [type: :pos_integer]]
+    use Core.Struct,
+      fields: [points: [type: :pos_integer]]
   end
 
   defmodule Blob do
@@ -163,25 +166,29 @@ end
 defmodule Core.UnionFixture.ShapePlugin do
   @moduledoc false
 
-  use Core.Codec.Plugin, union: Core.UnionFixture.Shape
+  use Core.Codec.Plugin,
+    union: Core.UnionFixture.Shape
 end
 
 defmodule Core.UnionFixture.PolygonPlugin do
   @moduledoc false
 
-  use Core.Codec.Plugin, union: Core.UnionFixture.Polygon
+  use Core.Codec.Plugin,
+    union: Core.UnionFixture.Polygon
 end
 
 defmodule Core.UnionFixture.PetPlugin do
   @moduledoc false
 
-  use Core.Codec.Plugin, union: Core.UnionFixture.Pet
+  use Core.Codec.Plugin,
+    union: Core.UnionFixture.Pet
 end
 
 defmodule Core.UnionFixture.RecipientPlugin do
   @moduledoc false
 
-  use Core.Codec.Plugin, union: Core.UnionFixture.Recipient
+  use Core.Codec.Plugin,
+    union: Core.UnionFixture.Recipient
 end
 
 defmodule Core.UnionFixture.DrawingPlugin do
@@ -191,7 +198,8 @@ defmodule Core.UnionFixture.DrawingPlugin do
 
   require Core.Error
 
-  use Core.Codec.Plugin, union: Core.UnionFixture.Drawing
+  use Core.Codec.Plugin,
+    union: Core.UnionFixture.Drawing
 
   @impl true
   def dump_variant(%Blob{points: points}, _codec), do: %{"points" => Enum.join(points, ",")}
@@ -208,7 +216,8 @@ end
 defmodule Core.UnionFixture.CanvasPlugin do
   @moduledoc false
 
-  use Core.Codec.Plugin, types: [Core.UnionFixture.Canvas]
+  use Core.Codec.Plugin,
+    types: [Core.UnionFixture.Canvas]
 end
 
 defmodule Core.UnionFixture.Facade do

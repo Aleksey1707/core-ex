@@ -11,13 +11,15 @@ defmodule Core.StateStoredFixture do
   defmodule Profile do
     @moduledoc "Профиль владельца — вложенное ПДн-место `phone`."
 
-    use Core.Struct, fields: [phone: [prim: Core.EventFixture.Contact]]
+    use Core.Struct,
+      fields: [phone: [prim: Core.EventFixture.Contact]]
   end
 
   defmodule Profile.Codec do
     @moduledoc "Плагин профиля по полям."
 
-    use Core.Codec.Plugin, types: [Core.StateStoredFixture.Profile]
+    use Core.Codec.Plugin,
+      types: [Core.StateStoredFixture.Profile]
   end
 
   defmodule Entity do

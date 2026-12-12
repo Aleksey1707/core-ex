@@ -1,5 +1,6 @@
 defmodule Core.Codec.RedumpTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Codec.Redump
   alias Core.Prim
@@ -20,7 +21,8 @@ defmodule Core.Codec.RedumpTest do
   end
 
   defmodule At do
-    use Prim.DateTime, name: "Момент"
+    use Prim.DateTime,
+      name: "Момент"
   end
 
   defmodule Weight do
@@ -30,7 +32,8 @@ defmodule Core.Codec.RedumpTest do
   end
 
   defmodule Day do
-    use Prim.Date, name: "Дата"
+    use Prim.Date,
+      name: "Дата"
   end
 
   defmodule Label do

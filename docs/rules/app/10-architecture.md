@@ -591,7 +591,8 @@ end
 
 ```elixir
 # плохо — контекст зовёт реализацию: Orders зависит от модели прав, тест usecase готовит её данные
-use Boundary, deps: [Project.Codec, Project.Infra, Project.Domain.Rights]
+use Boundary,
+  deps: [Project.Codec, Project.Infra, Project.Domain.Rights]
 
 with :ok <- Project.Domain.Rights.Authz.check(:client, :orders, ~w(update)a, context),
   do: ...

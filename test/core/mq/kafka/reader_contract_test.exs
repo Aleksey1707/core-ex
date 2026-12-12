@@ -1,6 +1,9 @@
 defmodule Core.Mq.Kafka.ReaderContractTest do
-  use Core.DataCase, async: false
-  use Core.MqReaderContract, impl: Core.Mq.Kafka.Reader
+  use Core.DataCase,
+    async: false
+
+  use Core.MqReaderContract,
+    impl: Core.Mq.Kafka.Reader
 
   @moduletag :kafka
 

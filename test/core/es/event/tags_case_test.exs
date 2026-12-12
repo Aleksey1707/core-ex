@@ -1,5 +1,6 @@
 defmodule Core.Es.Event.TagsCaseTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Es.Event.TagsCase
   alias Core.Es.Event.TagsCaseTest.Order

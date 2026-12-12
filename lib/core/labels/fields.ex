@@ -119,7 +119,8 @@ defmodule Core.Labels.Fields do
         use Core.Es.ValueChanged,
           type: Project.Domain.Sales.Account.Name
 
-        use Core.Labels.Fields, change: "Название"
+        use Core.Labels.Fields,
+          change: "Название"
       end
 
       defmodule Project.Domain.Sales.Account.TagsChanged do

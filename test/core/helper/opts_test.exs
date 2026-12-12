@@ -1,5 +1,6 @@
 defmodule Core.Helper.OptsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Helper.Opts
 
@@ -48,7 +49,8 @@ defmodule Core.Helper.OptsTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Helper.OptsTest.RequireMissing do
-            use Core.Helper.OptsTest.WithRequire, a: 1
+            use Core.Helper.OptsTest.WithRequire,
+              a: 1
           end
         end
       )
@@ -82,7 +84,8 @@ defmodule Core.Helper.OptsTest do
                    Code.eval_quoted(
                      quote do
                        defmodule Core.Helper.OptsTest.ValidateBoth do
-                         use Core.Helper.OptsTest.WithValidate, foo: 1
+                         use Core.Helper.OptsTest.WithValidate,
+                           foo: 1
                        end
                      end
                    )

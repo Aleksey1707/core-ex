@@ -1,5 +1,6 @@
 defmodule Core.Web.Event.SchemaTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Web.Event
   alias Core.WebEventFixture.UserRef

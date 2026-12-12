@@ -1,5 +1,6 @@
 defmodule Core.Web.Params.SchemaTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Pagination
   alias Core.Web.Params

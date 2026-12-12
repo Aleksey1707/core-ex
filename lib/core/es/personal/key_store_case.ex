@@ -48,7 +48,8 @@ defmodule Core.Es.Personal.KeyStoreCase do
     async = async!(opts)
 
     quote do
-      use ExUnit.Case, async: unquote(async)
+      use ExUnit.Case,
+        async: unquote(async)
 
       alias Core.Error
       alias Core.Es.Personal.Port

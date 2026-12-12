@@ -761,7 +761,8 @@ end
 ```elixir
 # плохо — воркер контекста Billing лежит у постановщика, и Orders собирает чужую задачу
 defmodule Project.Domain.Orders.Order.Client.VoidInvoice do
-  use Oban.Worker, queue: :billing
+  use Oban.Worker,
+    queue: :billing
 end
 
 # плохо — тип постановщика и контекст в функции постановки, исполнение от имени поставившего
@@ -770,7 +771,9 @@ def perform(%Oban.Job{args: %{"user_id" => id}} = job), do: void(job, ContextFac
 
 # хорошо — воркер у исполнителя, аргументы — его типы, автор решения — аргумент, исполняет система
 defmodule Project.Domain.Billing.Invoice.Void do
-  use Oban.Worker, queue: :billing, unique: [period: :infinity, keys: [:invoice_id]]
+  use Oban.Worker,
+    queue: :billing,
+    unique: [period: :infinity, keys: [:invoice_id]]
 
   def enqueue(%Invoice.ID{} = id, %User.ID{} = requested_by), do: ...
 

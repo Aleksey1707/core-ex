@@ -1,7 +1,8 @@
 defmodule Core.Repo.Pg.StateStoredRaceTest do
   # Участники гонки коммитят по-настоящему: sandbox-транзакция теста одна на всех и
   # конкурентной записи не даёт. Отсюда `async: false` и очистка таблиц после теста.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Config
   alias Core.Context

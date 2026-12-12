@@ -35,7 +35,8 @@ defmodule Core.DAO do
     Helper.Opts.require!(opts, @required_keys, @label)
 
     quote do
-      use Ecto.Repo, unquote(opts)
+      use Ecto.Repo,
+          unquote(opts)
 
       defoverridable transact: 1, transact: 2, transaction: 1, transaction: 2
 

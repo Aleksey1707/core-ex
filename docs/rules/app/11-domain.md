@@ -125,7 +125,8 @@ defmodule Order.Item do
 end
 
 defmodule Order.Codec do
-  use Core.Codec.Plugin, types: [Order.Item]
+  use Core.Codec.Plugin,
+    types: [Order.Item]
 end
 
 # плохо — разбор тега и выбор варианта руками
@@ -146,7 +147,8 @@ defmodule Order.Discount do
     ]
 end
 
-use Core.Codec.Plugin, union: Order.Discount
+use Core.Codec.Plugin,
+  union: Order.Discount
 
 # плохо — поле с вариантом семейства держит тип ручным ради обёртки
 def dump(%Order.Line{id: id, discount: discount}, codec),
@@ -173,10 +175,12 @@ use Core.Es.Event,
 def snapshot_redump_spec,
   do: {:map, %{id: {:prim, Order.Line.ID}, discount: Order.Discount.Codec.discount_redump_spec()}}
 
-use Core.View, fields: [snapshot: [jsonb: {Order.Line.Codec, :snapshot_redump_spec}]]
+use Core.View,
+  fields: [snapshot: [jsonb: {Order.Line.Codec, :snapshot_redump_spec}]]
 
 # хорошо — спеку выводит плагин из декларации типа, View ссылается на тип
-use Core.View, fields: [snapshot: [jsonb: Order.Line]]
+use Core.View,
+  fields: [snapshot: [jsonb: Order.Line]]
 
 # хорошо — ручной плагин: колбэк, чужой тип — ссылкой {:codec, _}
 @impl true
@@ -356,12 +360,16 @@ App-код собирает контекст **только** через `Projec
 
 ```elixir
 # плохо — подстановка в названии, видимое поле скрыто
-use Core.Labels.Event, title: "Счёт переименован в «…»"
-use Core.Labels.Fields, labels: [name: :hidden, source: :hidden]
+use Core.Labels.Event,
+  title: "Счёт переименован в «…»"
+use Core.Labels.Fields,
+  labels: [name: :hidden, source: :hidden]
 
 # хорошо
-use Core.Labels.Event, title: "Счёт переименован"
-use Core.Labels.Fields, labels: [name: "Название", source: :hidden]
+use Core.Labels.Event,
+  title: "Счёт переименован"
+use Core.Labels.Fields,
+  labels: [name: "Название", source: :hidden]
 ```
 
 ```elixir
@@ -370,7 +378,8 @@ def label(:active), do: "Активен"
 def label(:closed), do: "Закрыт"
 
 # хорошо
-use Core.Labels.Values, labels: [active: "Активен", closed: "Закрыт"]
+use Core.Labels.Values,
+  labels: [active: "Активен", closed: "Закрыт"]
 ```
 
 ## Связанные правила

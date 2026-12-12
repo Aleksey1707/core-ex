@@ -1,5 +1,6 @@
 defmodule Core.Mq.StreamTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   @moduletag :rabbit_stream
 

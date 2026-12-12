@@ -1,5 +1,6 @@
 defmodule Core.External.PromExTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.External.PromEx
 

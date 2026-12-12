@@ -1,5 +1,6 @@
 defmodule Core.Context.AccessorTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Context
   alias Core.Error
@@ -7,7 +8,8 @@ defmodule Core.Context.AccessorTest do
   alias Core.PrimFixture
 
   defmodule CurrentActor do
-    use Core.Context.Accessor, key: :current_actor
+    use Core.Context.Accessor,
+      key: :current_actor
   end
 
   defmodule CurrentName do
@@ -17,7 +19,8 @@ defmodule Core.Context.AccessorTest do
   end
 
   defmodule Shouted do
-    use Core.Context.Accessor, key: :shouted
+    use Core.Context.Accessor,
+      key: :shouted
 
     def put(%Context{} = context, value) when is_binary(value),
       do: super(context, String.upcase(value))
@@ -93,7 +96,8 @@ defmodule Core.Context.AccessorTest do
         quote do
           defmodule Core.Context.AccessorTest.AttrKey do
             @key :x
-            use Core.Context.Accessor, key: @key
+            use Core.Context.Accessor,
+              key: @key
           end
         end
       )
@@ -117,7 +121,8 @@ defmodule Core.Context.AccessorTest do
       Code.eval_quoted(
         quote do
           defmodule Core.Context.AccessorTest.StringKey do
-            use Core.Context.Accessor, key: "x"
+            use Core.Context.Accessor,
+              key: "x"
           end
         end
       )

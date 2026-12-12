@@ -1,5 +1,6 @@
 defmodule Core.PromEx.DashboardsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Helper
   alias Core.PromEx.Dashboards

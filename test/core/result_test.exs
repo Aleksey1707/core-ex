@@ -1,5 +1,6 @@
 defmodule Core.ResultTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Error
   alias Core.Exc

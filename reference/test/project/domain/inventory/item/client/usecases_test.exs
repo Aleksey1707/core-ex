@@ -1,7 +1,8 @@
 defmodule Project.Domain.Inventory.Item.Client.UsecasesTest do
   @moduledoc "Сценарий `app-crud`: команда state-stored агрегата и чтение своей read-схемой."
 
-  use ProjectTest.DataCase, async: true
+  use ProjectTest.DataCase,
+    async: true
 
   import ProjectTest.Fixtures
 

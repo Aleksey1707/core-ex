@@ -1,5 +1,6 @@
 defmodule Core.Web.HealthPlugTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import ExUnit.CaptureLog
 

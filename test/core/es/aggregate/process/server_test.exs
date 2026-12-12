@@ -1,5 +1,6 @@
 defmodule Core.Es.Aggregate.Process.ServerTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Context
   alias Core.Es.Aggregate.Process.Server

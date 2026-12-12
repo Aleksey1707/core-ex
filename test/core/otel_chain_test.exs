@@ -1,6 +1,7 @@
 defmodule Core.OtelChainTest do
   # Экспортёр span'ов — глобальный ресурс SDK.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Context
   alias Core.EventFixture

@@ -1,5 +1,6 @@
 defmodule Core.Web.ApiSpecCaseTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Web.ApiSpecCase
   alias Core.WebApiSpecFixture

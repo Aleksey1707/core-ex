@@ -35,7 +35,8 @@ defmodule Consumer.Domain.Sales.Account do
       name: "Валюта счёта",
       len: 3
 
-    use Core.Labels.Text, with: &Consumer.Domain.Sales.Account.Currency.title/1
+    use Core.Labels.Text,
+      with: &Consumer.Domain.Sales.Account.Currency.title/1
 
     def title(%__MODULE__{value: "RUB"}), do: "Рубль"
     def title(%__MODULE__{} = currency), do: value(currency)

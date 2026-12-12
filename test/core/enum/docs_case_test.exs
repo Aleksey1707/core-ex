@@ -1,6 +1,7 @@
 defmodule Core.Enum.DocsCaseTest do
   # async: false — фикстуры собираются с глобальной опцией компилятора docs: true.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Enum.DocsCase
   alias Core.Enum.DocsCaseTest.Bare
@@ -258,7 +259,8 @@ defmodule Core.Enum.DocsCaseTest do
     Code.eval_quoted(
       quote do
         defmodule Core.Enum.DocsCaseTest.Docs do
-          use Core.Enum.DocsCase, unquote(opts)
+          use Core.Enum.DocsCase,
+              unquote(opts)
         end
       end
     )

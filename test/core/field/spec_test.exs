@@ -1,5 +1,6 @@
 defmodule Core.Field.SpecTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Field.Spec
   alias Core.Prim

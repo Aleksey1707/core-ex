@@ -1,5 +1,6 @@
 defmodule Core.Security.SecretTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Error
   alias Core.Security.Secret

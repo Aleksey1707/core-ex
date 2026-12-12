@@ -1,5 +1,6 @@
 defmodule Core.Prim.DecimalTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule Amount do
     use Core.Prim.Decimal,
@@ -24,7 +25,8 @@ defmodule Core.Prim.DecimalTest do
   end
 
   defmodule Unbounded do
-    use Core.Prim.Decimal, name: "Без границ"
+    use Core.Prim.Decimal,
+      name: "Без границ"
   end
 
   defmodule Tight do
@@ -295,7 +297,8 @@ defmodule Core.Prim.DecimalTest do
       Code.eval_quoted(
         quote do
           defmodule unquote(name) do
-            use Core.Prim.Decimal, unquote(opts)
+            use Core.Prim.Decimal,
+                unquote(opts)
           end
         end
       )

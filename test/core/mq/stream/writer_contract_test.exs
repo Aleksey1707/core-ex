@@ -1,6 +1,9 @@
 defmodule Core.Mq.Stream.WriterContractTest do
-  use ExUnit.Case, async: false
-  use Core.MqWriterContract, impl: Core.Mq.Stream.Writer
+  use ExUnit.Case,
+    async: false
+
+  use Core.MqWriterContract,
+    impl: Core.Mq.Stream.Writer
 
   alias Core.Mq
   alias Core.Mq.Stream

@@ -1,7 +1,8 @@
 Code.require_file("../../scripts/credo_checks.exs", __DIR__)
 
 defmodule CredoChecks.FunctionExportedTest do
-  use Credo.Test.Case, async: true
+  use Credo.Test.Case,
+    async: true
 
   alias CredoChecks.FunctionExported
 
@@ -75,7 +76,8 @@ defmodule CredoChecks.FunctionExportedTest do
 end
 
 defmodule CredoChecks.UseOptsTest do
-  use Credo.Test.Case, async: true
+  use Credo.Test.Case,
+    async: true
 
   alias Credo.Check.ConfigComment
   alias Credo.Check.ConfigCommentFinder
@@ -249,7 +251,8 @@ defmodule CredoChecks.UseOptsTest do
 end
 
 defmodule CredoChecks.OptsSchemaTest do
-  use Credo.Test.Case, async: true
+  use Credo.Test.Case,
+    async: true
 
   alias CredoChecks.OptsSchema
 
@@ -482,12 +485,51 @@ defmodule CredoChecks.UseOptsPerLineTest do
     |> assert_issues(fn issues -> assert Enum.map(issues, & &1.line_no) == [2, 5, 8] end)
   end
 
-  test "одна опция в строке use, опции построчно и use без опций — без нарушений" do
+  test "единственная опция в строке use — нарушение" do
     """
     defmodule A do
       use ExUnit.Case, async: true
+      use Core.Struct, fields: [id: [type: :integer]]
+      use Core.Codec, [name: "Кодек"]
+    end
+    """
+    |> to_source_file()
+    |> run_check(UseOptsPerLine)
+    |> assert_issues(fn issues -> assert Enum.map(issues, & &1.line_no) == [2, 3, 4] end)
+  end
+
+  test "опция-выражение в строке use — нарушение" do
+    """
+    defmodule A do
+      def f(builder, opts) do
+        quote do
+          use Core.Es.Cmd, @opts
+          use Core.Repo, Keyword.new()
+          use unquote(builder), unquote(opts)
+        end
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(UseOptsPerLine)
+    |> assert_issues(fn issues -> assert Enum.map(issues, & &1.line_no) == [4, 5, 6] end)
+  end
+
+  test "единственная опция не в строке use, опции построчно и use без опций — без нарушений" do
+    """
+    defmodule A do
       use GenServer
-      use Core.Struct, fields: [id: [type: :integer], total: [type: :integer]]
+      use ExUnit.Case,
+        async: true
+      use Core.Struct,
+        fields: [id: [type: :integer], total: [type: :integer]]
+
+      def f(builder, opts) do
+        use Core.Es.Cmd,
+          @opts
+        use unquote(builder),
+          unquote(opts)
+      end
 
       use Core.Enum,
         name: "Статус",
@@ -507,7 +549,8 @@ defmodule CredoChecks.UseOptsPerLineTest do
 end
 
 defmodule CredoChecks.ConstantMapPerLineTest do
-  use Credo.Test.Case, async: true
+  use Credo.Test.Case,
+    async: true
 
   alias CredoChecks.ConstantMapPerLine
 
@@ -797,7 +840,8 @@ defmodule CredoChecks.EnumValuesTableTest do
 end
 
 defmodule CredoChecks.ShortDoTest do
-  use Credo.Test.Case, async: true
+  use Credo.Test.Case,
+    async: true
 
   alias CredoChecks.ShortDo
 
@@ -1089,7 +1133,8 @@ defmodule CredoChecks.ShortDoTest do
 end
 
 defmodule CredoChecks.ShortdocTest do
-  use Credo.Test.Case, async: true
+  use Credo.Test.Case,
+    async: true
 
   alias CredoChecks.Shortdoc
 

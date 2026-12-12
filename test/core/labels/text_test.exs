@@ -1,5 +1,6 @@
 defmodule Core.Labels.TextTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Labels.Text
   alias Core.LabelsFixture.Name
@@ -57,7 +58,8 @@ defmodule Core.Labels.TextTest do
                 max_len: 10
 
               @text "Текст"
-              use Core.Labels.Text, with: @text
+              use Core.Labels.Text,
+                with: @text
             end
           end
         )
@@ -69,7 +71,8 @@ defmodule Core.Labels.TextTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Labels.TextTest.NotPrim do
-              use Core.Labels.Text, with: &Kernel.inspect/1
+              use Core.Labels.Text,
+                with: &Kernel.inspect/1
             end
           end
         )
@@ -85,9 +88,11 @@ defmodule Core.Labels.TextTest do
                 name: "Id",
                 version: 7
 
-              use Core.Labels.ID, kind: :id
+              use Core.Labels.ID,
+                kind: :id
 
-              use Core.Labels.Text, with: &Kernel.inspect/1
+              use Core.Labels.Text,
+                with: &Kernel.inspect/1
             end
           end
         )
@@ -102,7 +107,8 @@ defmodule Core.Labels.TextTest do
           name: "Объявлен",
           max_len: 10
 
-        use Core.Labels.Text, with: &Core.LabelsFixture.Texts.unit/1
+        use Core.Labels.Text,
+          with: &Core.LabelsFixture.Texts.unit/1
 
         @declared Core.Labels.Text.declared?(__MODULE__)
 
@@ -137,7 +143,8 @@ defmodule Core.Labels.TextTest do
             min_len: 1,
             max_len: 10
 
-          use Core.Labels.Text, unquote(opts)
+          use Core.Labels.Text,
+              unquote(opts)
         end
       end
     )

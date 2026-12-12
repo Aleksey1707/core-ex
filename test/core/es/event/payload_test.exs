@@ -1,5 +1,6 @@
 defmodule Core.Es.Event.PayloadTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.CodecFixture.Internal, as: InCodec
   alias Core.Error
@@ -84,7 +85,8 @@ defmodule Core.Es.Event.PayloadTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Es.Event.PayloadTest.NotPrim do
-              use Core.Es.Event.Payload, fields: [name: [prim: Core.Es.Event.PayloadTest.Status]]
+              use Core.Es.Event.Payload,
+                fields: [name: [prim: Core.Es.Event.PayloadTest.Status]]
             end
           end
         )
@@ -98,7 +100,8 @@ defmodule Core.Es.Event.PayloadTest do
                      Code.eval_quoted(
                        quote do
                          defmodule Core.Es.Event.PayloadTest.ViewField do
-                           use Core.Es.Event.Payload, fields: [name: [view: Core.ViewFixture.Nested]]
+                           use Core.Es.Event.Payload,
+                             fields: [name: [view: Core.ViewFixture.Nested]]
                          end
                        end
                      )
@@ -120,7 +123,8 @@ defmodule Core.Es.Event.PayloadTest do
           quote do
             defmodule Core.Es.Event.PayloadTest.AttrFields do
               @fields [name: [prim: Core.EsFixture.Account.Name]]
-              use Core.Es.Event.Payload, fields: @fields
+              use Core.Es.Event.Payload,
+                fields: @fields
             end
           end
         )
@@ -193,7 +197,8 @@ defmodule Core.Es.Event.PayloadTest do
   describe "интроспекция нагрузки" do
     test "поля нагрузки, которая ещё собирается, читает Core.Field.introspect/1" do
       defmodule DeclaredFields do
-        use Core.Es.Event.Payload, fields: [name: [prim: Account.Name]]
+        use Core.Es.Event.Payload,
+          fields: [name: [prim: Account.Name]]
 
         @declared Core.Field.introspect(__MODULE__)
 

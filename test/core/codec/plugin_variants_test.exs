@@ -1,5 +1,6 @@
 defmodule Core.Codec.PluginVariantsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Codec.Redump
   alias Core.Error
@@ -20,11 +21,13 @@ defmodule Core.Codec.PluginVariantsTest do
 
   defmodule Shape do
     defmodule Circle do
-      use Core.Struct, fields: [radius: [type: :pos_integer]]
+      use Core.Struct,
+        fields: [radius: [type: :pos_integer]]
     end
 
     defmodule Square do
-      use Core.Struct, fields: [side: [type: :pos_integer]]
+      use Core.Struct,
+        fields: [side: [type: :pos_integer]]
     end
 
     defmodule Rect do
@@ -37,7 +40,8 @@ defmodule Core.Codec.PluginVariantsTest do
     end
 
     defmodule Triangle do
-      use Core.Struct, fields: [sides: [list: [type: :pos_integer]]]
+      use Core.Struct,
+        fields: [sides: [list: [type: :pos_integer]]]
     end
 
     defmodule Blob do
@@ -45,7 +49,8 @@ defmodule Core.Codec.PluginVariantsTest do
     end
 
     defmodule Label do
-      use Core.Struct, fields: [name: [prim: Name]]
+      use Core.Struct,
+        fields: [name: [prim: Name]]
     end
 
     use Core.Union,
@@ -87,7 +92,8 @@ defmodule Core.Codec.PluginVariantsTest do
     end
 
     defmodule Dog do
-      use Core.Struct, fields: [name: [prim: Name]]
+      use Core.Struct,
+        fields: [name: [prim: Name]]
     end
 
     use Core.Union,
@@ -98,7 +104,8 @@ defmodule Core.Codec.PluginVariantsTest do
   end
 
   defmodule PetPlugin do
-    use Core.Codec.Plugin, union: Pet
+    use Core.Codec.Plugin,
+      union: Pet
   end
 
   defmodule Drawing do
@@ -113,10 +120,12 @@ defmodule Core.Codec.PluginVariantsTest do
 
   defmodule Frame do
     defmodule Box do
-      use Core.Struct, fields: [shape: [union: Shape]]
+      use Core.Struct,
+        fields: [shape: [union: Shape]]
     end
 
-    use Core.Union, variants: [{Core.Codec.PluginVariantsTest.Frame.Box, "box"}]
+    use Core.Union,
+      variants: [{Core.Codec.PluginVariantsTest.Frame.Box, "box"}]
   end
 
   defmodule DrawingPlugin do
@@ -127,11 +136,13 @@ defmodule Core.Codec.PluginVariantsTest do
 
   defmodule Mood do
     defmodule Calm do
-      use Core.Struct, fields: [level: [type: :pos_integer]]
+      use Core.Struct,
+        fields: [level: [type: :pos_integer]]
     end
 
     defmodule Angry do
-      use Core.Struct, fields: [level: [type: :pos_integer]]
+      use Core.Struct,
+        fields: [level: [type: :pos_integer]]
     end
 
     @tag_by_mod %{
@@ -139,11 +150,13 @@ defmodule Core.Codec.PluginVariantsTest do
       Core.Codec.PluginVariantsTest.Mood.Angry => "angry"
     }
 
-    use Core.Union, variants: Enum.map(@tag_by_mod, fn {mod, tag} -> {mod, tag} end)
+    use Core.Union,
+      variants: Enum.map(@tag_by_mod, fn {mod, tag} -> {mod, tag} end)
   end
 
   defmodule MoodPlugin do
-    use Core.Codec.Plugin, union: Mood
+    use Core.Codec.Plugin,
+      union: Mood
   end
 
   defmodule Facade do

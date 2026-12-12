@@ -1,5 +1,6 @@
 defmodule Core.Es.Personal.KeyStoreCaseTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Es.Personal.KeyStoreCase
 
@@ -36,7 +37,8 @@ defmodule Core.Es.Personal.KeyStoreCaseTest do
     Code.eval_quoted(
       quote do
         defmodule Core.Es.Personal.KeyStoreCaseTest.Case do
-          use Core.Es.Personal.KeyStoreCase, unquote(opts)
+          use Core.Es.Personal.KeyStoreCase,
+              unquote(opts)
         end
       end
     )

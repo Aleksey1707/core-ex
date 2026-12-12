@@ -1,7 +1,8 @@
 defmodule Project.Domain.Orders.OrderTest do
   @moduledoc "Сценарий `app-es`: решение и свёртка event-sourced агрегата без БД."
 
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import Core.Es.Aggregate.Test, only: [given: 3]
 

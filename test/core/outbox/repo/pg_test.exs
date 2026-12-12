@@ -1,5 +1,6 @@
 defmodule Core.Outbox.Repo.PgTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Context
   alias Core.Outbox

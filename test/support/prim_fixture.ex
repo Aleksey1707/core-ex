@@ -4,13 +4,15 @@ defmodule Core.PrimFixture do
   defmodule Purgeable do
     @moduledoc false
 
-    use Core.Prim.UUID, name: "Фикстура"
+    use Core.Prim.UUID,
+      name: "Фикстура"
   end
 
   defmodule PurgeableDump do
     @moduledoc false
 
-    use Core.Prim.UUID, name: "Фикстура dump"
+    use Core.Prim.UUID,
+      name: "Фикстура dump"
   end
 
   # Чувствительные фикстуры живут здесь, а не в тесте: `@derive Inspect`

@@ -25,7 +25,8 @@ defmodule Core.ViewFixture do
   defmodule CreatedAt do
     @moduledoc false
 
-    use Core.Prim.DateTime, name: "Дата создания"
+    use Core.Prim.DateTime,
+      name: "Дата создания"
   end
 
   defmodule MeasuredAt do
@@ -39,7 +40,8 @@ defmodule Core.ViewFixture do
   defmodule Day do
     @moduledoc false
 
-    use Core.Prim.Date, name: "Дата"
+    use Core.Prim.Date,
+      name: "Дата"
   end
 
   defmodule Weight do
@@ -105,7 +107,8 @@ defmodule Core.ViewFixture do
   defmodule Reading.Codec do
     @moduledoc false
 
-    use Core.Codec.Plugin, types: [Core.ViewFixture.Reading]
+    use Core.Codec.Plugin,
+      types: [Core.ViewFixture.Reading]
   end
 
   defmodule Stock do
@@ -123,7 +126,8 @@ defmodule Core.ViewFixture do
   defmodule Stock.Codec do
     @moduledoc false
 
-    use Core.Codec.Plugin, types: [Core.ViewFixture.Stock]
+    use Core.Codec.Plugin,
+      types: [Core.ViewFixture.Stock]
   end
 
   defmodule Nested do

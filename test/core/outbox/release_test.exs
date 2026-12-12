@@ -1,5 +1,6 @@
 defmodule Core.Outbox.ReleaseTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import Core.EsAggregateRepoContract, only: [write!: 3]
   import Ecto.Query

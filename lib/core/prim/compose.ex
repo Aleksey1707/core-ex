@@ -47,7 +47,8 @@ defmodule Core.Prim.Compose do
         Core.Prim.Compose.cast(raw, @base, __MODULE__)
       end
 
-      use Core.Prim, unquote(base_opts)
+      use Core.Prim,
+          unquote(base_opts)
 
       @doc "Модуль базового Prim."
       @spec __domain_base__() :: module()

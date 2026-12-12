@@ -136,7 +136,8 @@ defmodule Core.Es.ProjectionCase do
     :ok = ensure_sync!(opts)
 
     quote do
-      use ExUnit.Case, async: false
+      use ExUnit.Case,
+        async: false
 
       setup do
         :ok = Ecto.Adapters.SQL.Sandbox.checkout(unquote(projection).__es_projection__().dao)

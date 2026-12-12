@@ -133,7 +133,8 @@ defmodule Core.WebEventFixture do
   defmodule Plain do
     @moduledoc "Событие страницы событий без ссылки на учётную запись: автор — дамп id."
 
-    use Core.Web.Event, codec: Core.CodecFixture.External
+    use Core.Web.Event,
+      codec: Core.CodecFixture.External
   end
 
   defmodule WithUser do

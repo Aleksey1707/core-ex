@@ -1,5 +1,6 @@
 defmodule Core.Es.ProjectionCaseTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.Error
   alias Core.Es.Personal.Event.KeyDestroyed
@@ -376,7 +377,8 @@ defmodule Core.Es.ProjectionCaseTest do
     Code.eval_quoted(
       quote do
         defmodule Core.Es.ProjectionCaseTest.Case do
-          use Core.Es.ProjectionCase, unquote(opts)
+          use Core.Es.ProjectionCase,
+              unquote(opts)
         end
       end
     )

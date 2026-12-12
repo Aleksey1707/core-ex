@@ -1,5 +1,6 @@
 defmodule Core.Prim.PersonalTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import ExUnit.CaptureIO
 
@@ -145,11 +146,13 @@ defmodule Core.Prim.PersonalTest do
           Code.eval_quoted(
             quote do
               defmodule unquote(name) do
-                use unquote(wrapper), unquote([name: "X", personal: true] ++ opts)
+                use unquote(wrapper),
+                    unquote([name: "X", personal: true] ++ opts)
               end
 
               defmodule unquote(default) do
-                use unquote(wrapper), unquote([name: "X"] ++ opts)
+                use unquote(wrapper),
+                    unquote([name: "X"] ++ opts)
               end
             end
           )

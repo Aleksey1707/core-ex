@@ -1,5 +1,6 @@
 defmodule Core.Es.Aggregate.ReadRepo.SnapshottedTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   use Core.EsAggregateReadRepoContract,
     impl: Core.EsFixture.Account.AtVersion.Snapshotted.ReadRepo.Pg,

@@ -1,5 +1,6 @@
 defmodule Core.Repo.Pg.ChildrenTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Repo
 

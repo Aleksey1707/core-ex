@@ -16,5 +16,6 @@ defmodule Consumer.Domain.Sales.Account.Event.Opened do
     family: Account.Event,
     payload: Payload
 
-  use Core.Labels.Event, title: "Счёт открыт"
+  use Core.Labels.Event,
+    title: "Счёт открыт"
 end

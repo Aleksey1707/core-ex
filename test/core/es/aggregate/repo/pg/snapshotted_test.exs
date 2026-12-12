@@ -1,6 +1,9 @@
 defmodule Core.Es.Aggregate.Repo.Pg.SnapshottedTest do
-  use Core.DataCase, async: true
-  use Core.EsAggregateRepoContract, impl: Core.EsFixture.Account.Repo.Pg.Snapshotted
+  use Core.DataCase,
+    async: true
+
+  use Core.EsAggregateRepoContract,
+    impl: Core.EsFixture.Account.Repo.Pg.Snapshotted
 
   import ExUnit.CaptureLog
 

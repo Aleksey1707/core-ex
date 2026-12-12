@@ -1,5 +1,6 @@
 defmodule Core.Prim.UseOptsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule Base do
     use Core.Prim.String,
@@ -250,7 +251,9 @@ defmodule Core.Prim.UseOptsTest do
         quote do
           defmodule unquote(name) do
             unquote(attrs)
-            use unquote(builder), unquote(opts)
+
+            use unquote(builder),
+                unquote(opts)
           end
         end
       )

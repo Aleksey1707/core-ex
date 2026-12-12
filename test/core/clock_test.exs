@@ -1,5 +1,6 @@
 defmodule Core.ClockTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Clock
 
@@ -10,7 +11,8 @@ defmodule Core.ClockTest do
   end
 
   defmodule Day do
-    use Core.Prim.Date, name: "День"
+    use Core.Prim.Date,
+      name: "День"
   end
 
   @at ~U[2026-03-01 10:00:00.000000Z]
@@ -141,7 +143,8 @@ end
 
 defmodule Core.ClockStartTest do
   # Подмена app env видна всем процессам VM: параллельный тест увидел бы чужой `:clock`.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Clock
 
@@ -168,7 +171,8 @@ end
 
 defmodule Core.ClockGlobalTest do
   # Глобальный режим виден всем процессам VM: параллельный тест увидел бы это время.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Clock
 

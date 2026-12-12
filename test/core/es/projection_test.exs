@@ -1,7 +1,8 @@
 defmodule Core.Es.ProjectionTest do
   # Блокировка пачки и строка чекпоинта держатся до конца sandbox-транзакции теста, экспортёр
   # span'ов — глобальный ресурс SDK.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [close: 0, dump: 1, freeze: 0, open: 1, write!: 3]
   import ExUnit.CaptureIO
@@ -1138,7 +1139,8 @@ defmodule Core.Es.ProjectionTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(Module.concat(__MODULE__, name)) do
-          use Core.Es.Projection, unquote(opts)
+          use Core.Es.Projection,
+              unquote(opts)
 
           unquote(body)
         end

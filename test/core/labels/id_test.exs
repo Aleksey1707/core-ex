@@ -1,5 +1,6 @@
 defmodule Core.Labels.IDTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Labels.ID
   alias Core.LabelsFixture.ItemID
@@ -119,7 +120,8 @@ defmodule Core.Labels.IDTest do
         Code.eval_quoted(
           quote do
             defmodule Core.Labels.IDTest.NotPrim do
-              use Core.Labels.ID, kind: :id
+              use Core.Labels.ID,
+                kind: :id
             end
           end
         )
@@ -135,9 +137,11 @@ defmodule Core.Labels.IDTest do
                 name: "Id",
                 version: 7
 
-              use Core.Labels.Text, with: &Kernel.inspect/1
+              use Core.Labels.Text,
+                with: &Kernel.inspect/1
 
-              use Core.Labels.ID, kind: :id
+              use Core.Labels.ID,
+                kind: :id
             end
           end
         )
@@ -152,7 +156,8 @@ defmodule Core.Labels.IDTest do
           name: "Объявлен",
           version: 7
 
-        use Core.Labels.ID, kind: :id
+        use Core.Labels.ID,
+          kind: :id
 
         @declared Core.Labels.ID.declared?(__MODULE__)
 
@@ -186,7 +191,8 @@ defmodule Core.Labels.IDTest do
             name: "Id",
             version: 7
 
-          use Core.Labels.ID, unquote(opts)
+          use Core.Labels.ID,
+              unquote(opts)
         end
       end
     )

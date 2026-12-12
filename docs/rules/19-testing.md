@@ -60,12 +60,14 @@
 
 ```elixir
 # плохо — участники в sandbox теста: соединение и транзакция у них одни, второму нечего ждать
-use ProjectTest.DataCase, async: true
+use ProjectTest.DataCase,
+  async: true
 
 defp participant(test), do: Task.async(fn -> Transact.run(DAO, fn -> serve(test) end) end)
 
 # хорошо — участник на своём соединении мимо sandbox, запись убирается в on_exit
-use ExUnit.Case, async: false
+use ExUnit.Case,
+  async: false
 
 setup do
   on_exit(fn -> Sandbox.unboxed_run(DAO, fn -> DAO.query!("TRUNCATE es_events") end) end)
@@ -381,12 +383,14 @@ sandbox-транзакции, и пачка соседнего теста пол
 {:ok, view} = Account.ReadRepo.get(id, :current, context)
 
 # плохо — прогон в async: true: пачку проекции держит sandbox-транзакция соседнего теста
-use ProjectTest.DataCase, async: true
+use ProjectTest.DataCase,
+  async: true
 
 assert :ok = Core.Es.Projection.Test.run_until_idle(Project.Domain.<BC>.Account.Projection)
 
 # хорошо — test/project/domain/<bc>/account/client/usecases_test.exs
-use ProjectTest.DataCase, async: false
+use ProjectTest.DataCase,
+  async: false
 
 {:ok, {:accepted, id, _version}} = Account.Client.Usecases.open(params, context)
 assert :ok = Core.Es.Projection.Test.run_until_idle(Project.Domain.<BC>.Account.Projection)
@@ -528,11 +532,19 @@ end
 
 ```elixir
 # плохо — общий набор на моке: проверяет то, что тест сам задал
-use ProjectTest.StorageContract, impl: ProjectTest.StorageMock
+use ProjectTest.StorageContract,
+  impl: ProjectTest.StorageMock
 
 # хорошо — набор на боевой реализации и на дублёре, по модулю теста на каждую
-defmodule Project.Storage.S3Test, do: use(ProjectTest.StorageContract, impl: Project.Storage.S3)
-defmodule ProjectTest.Storage.InMemoryTest, do: use(ProjectTest.StorageContract, impl: ProjectTest.Storage.InMemory)
+defmodule Project.Storage.S3Test do
+  use ProjectTest.StorageContract,
+    impl: Project.Storage.S3
+end
+
+defmodule ProjectTest.Storage.InMemoryTest do
+  use ProjectTest.StorageContract,
+    impl: ProjectTest.Storage.InMemory
+end
 ```
 
 ```elixir
@@ -559,7 +571,9 @@ end
 ```elixir
 # плохо — golden нет: правка формата шифротекста пройдёт набор и сломает чтение истории
 defmodule Project.Infra.KeyStoreTest do
-  use Core.Es.Personal.KeyStoreCase, impl: Project.Infra.KeyStore, async: true
+  use Core.Es.Personal.KeyStoreCase,
+    impl: Project.Infra.KeyStore,
+    async: true
 end
 
 # хорошо — test/project/infra/key_store_golden_test.exs
@@ -695,7 +709,8 @@ config :project, Account.Process, enabled: false
 Ecto.Adapters.SQL.Sandbox.allow(DAO, self(), tree)
 
 # хорошо — async: false: ProjectTest.DataCase ставит shared mode, соединение теста видят все процессы
-use ProjectTest.DataCase, async: false
+use ProjectTest.DataCase,
+  async: false
 {:ok, _tree} = start_supervised({Account.Process, enabled: true})
 ```
 

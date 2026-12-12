@@ -1,5 +1,6 @@
 defmodule Core.Mq.Dlq.ReleaseTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import ExUnit.CaptureIO
 

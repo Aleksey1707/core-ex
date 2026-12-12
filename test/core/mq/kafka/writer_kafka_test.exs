@@ -1,5 +1,6 @@
 defmodule Core.Mq.Kafka.WriterKafkaTest do
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   @moduletag :kafka
 

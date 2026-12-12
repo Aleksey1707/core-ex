@@ -1,5 +1,6 @@
 defmodule Core.EnumTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Error
   alias Core.Exc
@@ -242,7 +243,8 @@ defmodule Core.EnumTest do
         Code.compile_quoted(
           quote do
             defmodule Core.EnumTest.NoSource do
-              use Core.Enum, name: "x"
+              use Core.Enum,
+                name: "x"
             end
           end
         )

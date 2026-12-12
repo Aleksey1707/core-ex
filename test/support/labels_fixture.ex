@@ -156,7 +156,8 @@ defmodule Core.LabelsFixture do
       name: "Снимок",
       version: 7
 
-    use Core.Labels.ID, kind: :id
+    use Core.Labels.ID,
+      kind: :id
   end
 
   defmodule BareID do
@@ -183,7 +184,8 @@ defmodule Core.LabelsFixture do
       min_len: 1,
       max_len: 10
 
-    use Core.Labels.Text, with: &Core.LabelsFixture.Texts.unit/1
+    use Core.Labels.Text,
+      with: &Core.LabelsFixture.Texts.unit/1
   end
 
   defmodule BaseUnit do
@@ -365,7 +367,8 @@ defmodule Core.LabelsFixture do
   defmodule Shape.Codec do
     @moduledoc "Варианты фигуры: форма без обёртки, дискриминатор `kind`."
 
-    use Core.Codec.Plugin, union: Core.LabelsFixture.Shape
+    use Core.Codec.Plugin,
+      union: Core.LabelsFixture.Shape
   end
 
   defmodule Contact do
@@ -379,7 +382,8 @@ defmodule Core.LabelsFixture do
         min_len: 5,
         max_len: 32
 
-      use Core.Labels.Text, with: &Core.LabelsFixture.Texts.phone/1
+      use Core.Labels.Text,
+        with: &Core.LabelsFixture.Texts.phone/1
     end
 
     defmodule Code do
@@ -402,13 +406,15 @@ defmodule Core.LabelsFixture do
     defmodule Due do
       @moduledoc "Вариант: срок без объявления вида — plain-вид даты."
 
-      use Core.Prim.Date, name: "Срок"
+      use Core.Prim.Date,
+        name: "Срок"
     end
 
     defmodule Seen do
       @moduledoc "Вариант: отметка времени без объявления вида — plain-вид дата-времени."
 
-      use Core.Prim.DateTime, name: "Отметка"
+      use Core.Prim.DateTime,
+        name: "Отметка"
     end
 
     defmodule Item do
@@ -443,7 +449,8 @@ defmodule Core.LabelsFixture do
         name: "Снимок",
         version: 7
 
-      use Core.Labels.ID, kind: :id
+      use Core.Labels.ID,
+        kind: :id
     end
 
     defmodule Alias do
@@ -471,7 +478,8 @@ defmodule Core.LabelsFixture do
   defmodule Contact.Codec do
     @moduledoc "Варианты способа связи: форма без обёртки, тег адреса."
 
-    use Core.Codec.Plugin, union: Core.LabelsFixture.Contact
+    use Core.Codec.Plugin,
+      union: Core.LabelsFixture.Contact
   end
 
   defmodule Seal do
@@ -680,7 +688,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Запись изменена"
+      use Core.Labels.Event,
+        title: "Запись изменена"
     end
 
     defmodule StatusChanged do
@@ -706,7 +715,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Статус сменён"
+      use Core.Labels.Event,
+        title: "Статус сменён"
     end
 
     defmodule Shipped do
@@ -742,7 +752,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Заказ отправлен"
+      use Core.Labels.Event,
+        title: "Заказ отправлен"
     end
 
     defmodule Tagged do
@@ -773,7 +784,8 @@ defmodule Core.LabelsFixture do
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Метки расставлены"
+      use Core.Labels.Event,
+        title: "Метки расставлены"
     end
 
     defmodule Raising do
@@ -799,7 +811,8 @@ defmodule Core.LabelsFixture do
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Источник не прочитан"
+      use Core.Labels.Event,
+        title: "Источник не прочитан"
     end
 
     defmodule Packed do
@@ -808,16 +821,19 @@ defmodule Core.LabelsFixture do
       defmodule Payload do
         @moduledoc "Нагрузка со структурой по полям."
 
-        use Core.Es.Event.Payload, fields: [parcel: [entity: Core.LabelsFixture.Parcel]]
+        use Core.Es.Event.Payload,
+          fields: [parcel: [entity: Core.LabelsFixture.Parcel]]
 
-        use Core.Labels.Fields, labels: [parcel: "Посылка"]
+        use Core.Labels.Fields,
+          labels: [parcel: "Посылка"]
       end
 
       use Core.Es.Event,
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Посылка собрана"
+      use Core.Labels.Event,
+        title: "Посылка собрана"
     end
 
     defmodule NameChanged do
@@ -829,14 +845,16 @@ defmodule Core.LabelsFixture do
         use Core.Es.ValueChanged,
           type: Core.LabelsFixture.Name
 
-        use Core.Labels.Fields, change: "Название"
+        use Core.Labels.Fields,
+          change: "Название"
       end
 
       use Core.Es.Event,
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Название изменено"
+      use Core.Labels.Event,
+        title: "Название изменено"
     end
 
     defmodule StatusSwitched do
@@ -849,14 +867,16 @@ defmodule Core.LabelsFixture do
           type: Core.LabelsFixture.Status,
           nilable: true
 
-        use Core.Labels.Fields, change: "Статус"
+        use Core.Labels.Fields,
+          change: "Статус"
       end
 
       use Core.Es.Event,
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Статус переключён"
+      use Core.Labels.Event,
+        title: "Статус переключён"
     end
 
     defmodule OriginChanged do
@@ -876,7 +896,8 @@ defmodule Core.LabelsFixture do
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Источник изменён"
+      use Core.Labels.Event,
+        title: "Источник изменён"
     end
 
     defmodule TagsChanged do
@@ -896,7 +917,8 @@ defmodule Core.LabelsFixture do
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Метки изменены"
+      use Core.Labels.Event,
+        title: "Метки изменены"
     end
 
     defmodule Carried do
@@ -924,7 +946,8 @@ defmodule Core.LabelsFixture do
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Связь подтверждена"
+      use Core.Labels.Event,
+        title: "Связь подтверждена"
     end
 
     defmodule ContactChanged do
@@ -944,7 +967,8 @@ defmodule Core.LabelsFixture do
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Способ связи изменён"
+      use Core.Labels.Event,
+        title: "Способ связи изменён"
     end
 
     defmodule Linked do
@@ -986,7 +1010,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Позиция связана"
+      use Core.Labels.Event,
+        title: "Позиция связана"
     end
 
     defmodule Assigned do
@@ -1020,7 +1045,8 @@ defmodule Core.LabelsFixture do
         family: ItemFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Исполнитель назначен"
+      use Core.Labels.Event,
+        title: "Исполнитель назначен"
     end
 
     defmodule Sealed do
@@ -1058,7 +1084,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Позиция опломбирована"
+      use Core.Labels.Event,
+        title: "Позиция опломбирована"
     end
 
     defmodule Moved do
@@ -1070,14 +1097,16 @@ defmodule Core.LabelsFixture do
         use Core.Es.ValueChanged,
           type: Core.LabelsFixture.ItemID
 
-        use Core.Labels.Fields, change: "Позиция"
+        use Core.Labels.Fields,
+          change: "Позиция"
       end
 
       use Core.Es.Event,
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Позиция перенесена"
+      use Core.Labels.Event,
+        title: "Позиция перенесена"
     end
 
     defmodule Quoted do
@@ -1107,7 +1136,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Источник процитирован"
+      use Core.Labels.Event,
+        title: "Источник процитирован"
     end
 
     defmodule Requoted do
@@ -1127,7 +1157,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Цитата изменена"
+      use Core.Labels.Event,
+        title: "Цитата изменена"
     end
 
     defmodule RequotedMany do
@@ -1147,7 +1178,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Цитаты изменены"
+      use Core.Labels.Event,
+        title: "Цитаты изменены"
     end
 
     defmodule Unmarked do
@@ -1156,16 +1188,19 @@ defmodule Core.LabelsFixture do
       defmodule Payload do
         @moduledoc "Нагрузка с id без вида."
 
-        use Core.Es.Event.Payload, fields: [ref: [prim: Core.LabelsFixture.BareID]]
+        use Core.Es.Event.Payload,
+          fields: [ref: [prim: Core.LabelsFixture.BareID]]
 
-        use Core.Labels.Fields, labels: [ref: "Ссылка"]
+        use Core.Labels.Fields,
+          labels: [ref: "Ссылка"]
       end
 
       use Core.Es.Event,
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Ссылка без вида"
+      use Core.Labels.Event,
+        title: "Ссылка без вида"
     end
 
     defmodule Limited do
@@ -1185,7 +1220,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Лимиты заданы"
+      use Core.Labels.Event,
+        title: "Лимиты заданы"
     end
 
     defmodule Contacted do
@@ -1219,7 +1255,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Контакт указан"
+      use Core.Labels.Event,
+        title: "Контакт указан"
     end
 
     defmodule HolderChanged do
@@ -1236,14 +1273,16 @@ defmodule Core.LabelsFixture do
             new_value: [prim: LabelsFixture.Holder, subject: :aggregate_id]
           ]
 
-        use Core.Labels.Fields, change: "Владелец"
+        use Core.Labels.Fields,
+          change: "Владелец"
       end
 
       use Core.Es.Event,
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Владелец сменён"
+      use Core.Labels.Event,
+        title: "Владелец сменён"
     end
 
     defmodule Renamed do
@@ -1295,7 +1334,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Позиции сгруппированы"
+      use Core.Labels.Event,
+        title: "Позиции сгруппированы"
     end
 
     defmodule Kinds do
@@ -1335,7 +1375,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: Payload
 
-      use Core.Labels.Event, title: "Все виды полей"
+      use Core.Labels.Event,
+        title: "Все виды полей"
     end
 
     defmodule Reachable do
@@ -1349,14 +1390,16 @@ defmodule Core.LabelsFixture do
         use Core.Es.Event.Payload,
           fields: [contact: [union: LabelsFixture.Contact, personal: true, optional: true]]
 
-        use Core.Labels.Fields, labels: [contact: "Способ связи"]
+        use Core.Labels.Fields,
+          labels: [contact: "Способ связи"]
       end
 
       use Core.Es.Event,
         family: ContactFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Способ связи указан"
+      use Core.Labels.Event,
+        title: "Способ связи указан"
     end
 
     defmodule Reached do
@@ -1370,14 +1413,16 @@ defmodule Core.LabelsFixture do
         use Core.Es.Event.Payload,
           fields: [contact: [union: LabelsFixture.Contact, personal: false]]
 
-        use Core.Labels.Fields, labels: [contact: "Способ связи"]
+        use Core.Labels.Fields,
+          labels: [contact: "Способ связи"]
       end
 
       use Core.Es.Event,
         family: ContactFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Способ связи получен"
+      use Core.Labels.Event,
+        title: "Способ связи получен"
     end
 
     defmodule Closed do
@@ -1387,7 +1432,8 @@ defmodule Core.LabelsFixture do
         family: Family,
         payload: nil
 
-      use Core.Labels.Event, title: "Запись закрыта"
+      use Core.Labels.Event,
+        title: "Запись закрыта"
     end
 
     defmodule Blended do
@@ -1432,7 +1478,8 @@ defmodule Core.LabelsFixture do
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Смешанная форма"
+      use Core.Labels.Event,
+        title: "Смешанная форма"
     end
 
     defmodule Shifted do
@@ -1452,7 +1499,8 @@ defmodule Core.LabelsFixture do
         family: ManualFamily,
         payload: Payload
 
-      use Core.Labels.Event, title: "Позиция передвинута"
+      use Core.Labels.Event,
+        title: "Позиция передвинута"
     end
   end
 
@@ -1535,7 +1583,8 @@ defmodule Core.LabelsFixture do
 
     alias Core.LabelsFixture
 
-    use Core.Codec.Plugin, types: [LabelsFixture.Address, LabelsFixture.Line]
+    use Core.Codec.Plugin,
+      types: [LabelsFixture.Address, LabelsFixture.Line]
   end
 
   defmodule Event.Limited.Codec do

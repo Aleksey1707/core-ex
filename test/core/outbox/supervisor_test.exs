@@ -1,6 +1,7 @@
 defmodule Core.Outbox.SupervisorTest do
   # Отметка дерева в `:persistent_term`, имя супервизора и уровень логов модуля — глобальное состояние.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureLog
 

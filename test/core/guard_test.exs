@@ -1,5 +1,6 @@
 defmodule Core.GuardTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule SampleEnum do
     @moduledoc false

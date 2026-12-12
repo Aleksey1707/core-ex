@@ -1,5 +1,6 @@
 defmodule Core.Labels.CompletenessCaseFamilyTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Labels.CompletenessCase
   alias Core.LabelsFamilyFixture.Event

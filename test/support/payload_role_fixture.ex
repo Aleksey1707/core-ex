@@ -24,7 +24,8 @@ defmodule Core.PayloadRoleFixture do
   defmodule Entity.Codec do
     @moduledoc "Плагин структуры: wire выводится по её декларации, а не кодеком события."
 
-    use Core.Codec.Plugin, types: [Core.PayloadRoleFixture.Entity]
+    use Core.Codec.Plugin,
+      types: [Core.PayloadRoleFixture.Entity]
   end
 
   defmodule Sealed do
@@ -45,13 +46,15 @@ defmodule Core.PayloadRoleFixture do
   defmodule Single do
     @moduledoc "Однополевое представление: `new/1` у View — не признак нагрузки по полям."
 
-    use Core.View, fields: [status: [enum: Core.DerivedFixture.Status]]
+    use Core.View,
+      fields: [status: [enum: Core.DerivedFixture.Status]]
   end
 
   defmodule OpenRole do
     @moduledoc "Роль, прочитанная в теле модуля: собранной интроспекции ещё нет, читается атрибут."
 
-    use Core.Es.Event.Payload, fields: [name: [prim: Core.EventFixture.Name]]
+    use Core.Es.Event.Payload,
+      fields: [name: [prim: Core.EventFixture.Name]]
 
     @open_role Core.Es.Event.Payload.wire_payload?(__MODULE__)
 
@@ -99,7 +102,8 @@ defmodule Core.PayloadRoleFixture do
     defmodule Payload do
       @moduledoc "Вложенная нагрузка по полям."
 
-      use Core.Es.Event.Payload, fields: [name: [prim: Core.EventFixture.Name]]
+      use Core.Es.Event.Payload,
+        fields: [name: [prim: Core.EventFixture.Name]]
     end
 
     use Core.Es.Event,

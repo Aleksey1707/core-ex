@@ -1,6 +1,7 @@
 defmodule Core.Otel.MessagingTest do
   # Экспортёр span'ов — глобальный ресурс SDK.
-  use ExUnit.Case, async: false
+  use ExUnit.Case,
+    async: false
 
   alias Core.Otel
   alias Core.OtelFixture

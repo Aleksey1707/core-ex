@@ -1,5 +1,6 @@
 defmodule Core.Prim.IntegerTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule Age do
     use Core.Prim.Integer,
@@ -202,7 +203,8 @@ defmodule Core.Prim.IntegerTest do
       Code.eval_quoted(
         quote do
           defmodule unquote(name) do
-            use Core.Prim.Integer, unquote(opts)
+            use Core.Prim.Integer,
+                unquote(opts)
           end
         end
       )

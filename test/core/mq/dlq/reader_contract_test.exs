@@ -1,7 +1,10 @@
 defmodule Core.Mq.Dlq.ReaderContractTest do
   # Читатель — процесс со своим соединением: sandbox в shared mode.
-  use Core.DataCase, async: false
-  use Core.MqReaderContract, impl: Core.Mq.Dlq.Reader
+  use Core.DataCase,
+    async: false
+
+  use Core.MqReaderContract,
+    impl: Core.Mq.Dlq.Reader
 
   alias Core.Mq
   alias Core.Mq.Dlq

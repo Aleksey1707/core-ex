@@ -1,5 +1,6 @@
 defmodule Core.Es.KeyReservationTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   import Core.EsAggregateRepoContract,
     only: [close: 0, dump: 1, execute!: 2, freeze: 0, open: 1, outbox_names: 1, rename: 1, stream_tags: 1, write!: 3]
@@ -340,7 +341,9 @@ defmodule Core.Es.KeyReservationTest do
       quote do
         defmodule unquote(Module.concat(__MODULE__, name)) do
           unquote(prelude)
-          use Core.Es.KeyReservation, unquote(opts)
+
+          use Core.Es.KeyReservation,
+              unquote(opts)
 
           def reservation(_event), do: :keep
           def to_key(name), do: Core.EsFixture.Account.Name.value(name)
@@ -360,7 +363,8 @@ defmodule Core.Es.KeyReservationTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(Module.concat(__MODULE__, name)) do
-          use Core.Es.Aggregate.Repo.Pg, unquote(opts)
+          use Core.Es.Aggregate.Repo.Pg,
+              unquote(opts)
         end
       end
     )

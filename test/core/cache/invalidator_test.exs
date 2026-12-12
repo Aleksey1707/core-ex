@@ -1,6 +1,7 @@
 defmodule Core.Cache.InvalidatorTest do
   # Кеш — именованный процесс, общий app env и sandbox: тесты не параллелятся.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [open: 0, rename: 1, write!: 3]
   import ExUnit.CaptureLog

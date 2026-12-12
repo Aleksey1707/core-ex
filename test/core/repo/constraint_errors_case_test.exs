@@ -1,5 +1,6 @@
 defmodule Core.Repo.ConstraintErrorsCaseTest do
-  use Core.DataCase, async: true
+  use Core.DataCase,
+    async: true
 
   alias Core.ConstraintErrorsFixture
   alias Core.EventFixture
@@ -238,7 +239,8 @@ defmodule Core.Repo.ConstraintErrorsCaseTest do
     Code.eval_quoted(
       quote do
         defmodule Core.Repo.ConstraintErrorsCaseTest.Ratchet do
-          use Core.Repo.ConstraintErrorsCase, unquote(opts)
+          use Core.Repo.ConstraintErrorsCase,
+              unquote(opts)
         end
       end
     )

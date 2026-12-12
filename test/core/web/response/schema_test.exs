@@ -1,5 +1,6 @@
 defmodule Core.Web.Response.SchemaTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import OpenApiSpex.TestAssertions
 

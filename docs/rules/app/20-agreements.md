@@ -141,7 +141,7 @@ Expected after deploy: fold events p99 <= 100.
 | Чек | Правило |
 |---|---|
 | `Readability.Specs` | `@spec` у публичных функций; исключены `test/` и контроллеры (`**/controller.ex`) |
-| `CredoChecks.UseOptsPerLine` | два и более параметра `use` — каждый на своей строке (`deps/core/docs/rules/20-agreements.md`, «Стиль кодирования») |
+| `CredoChecks.UseOptsPerLine` | каждая опция `use`, в том числе единственная, — на своей строке (`deps/core/docs/rules/20-agreements.md`, «Стиль кодирования») |
 | `CredoChecks.EnumValuesTable` | строка таблицы значений в `@moduledoc` у каждого значения `Core.Enum` (`deps/core/docs/rules/11-domain.md`, «Описание значений в `@moduledoc`»); область — `lib/` и `test/support/`: `{CredoChecks.EnumValuesTable, [files: %{included: ["lib/", "test/support/"]}]}` |
 | `Warning.UnsafeToAtom` | атомы из внешних данных; исключён `test/` |
 | `Warning.LeakyEnvironment` | утечка окружения в подпроцессы |

@@ -1,7 +1,8 @@
 defmodule Core.Es.Projection.AwaitTest do
   # Отметка дерева — глобальное состояние ноды; блокировка пачки и строка чекпоинта держатся до конца
   # sandbox-транзакции теста, экспортёр span'ов — глобальный ресурс SDK.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import Core.EsAggregateRepoContract, only: [close: 0, dump: 1, open: 1, write!: 3]
 

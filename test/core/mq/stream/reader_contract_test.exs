@@ -1,6 +1,9 @@
 defmodule Core.Mq.Stream.ReaderContractTest do
-  use ExUnit.Case, async: false
-  use Core.MqReaderContract, impl: Core.Mq.Stream.Reader
+  use ExUnit.Case,
+    async: false
+
+  use Core.MqReaderContract,
+    impl: Core.Mq.Stream.Reader
 
   @moduletag :rabbit_stream
 

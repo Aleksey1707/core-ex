@@ -1,5 +1,6 @@
 defmodule Core.Web.Event.DetailsTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   import OpenApiSpex.TestAssertions
 
@@ -501,7 +502,8 @@ defmodule Core.Web.Event.DetailsTest do
     Code.eval_quoted(
       quote do
         defmodule unquote(module) do
-          use Core.Web.Event, unquote(opts)
+          use Core.Web.Event,
+              unquote(opts)
         end
       end
     )

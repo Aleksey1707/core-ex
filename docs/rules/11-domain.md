@@ -485,7 +485,8 @@ defmodule Item do
 end
 
 defmodule Item.Codec do
-  use Core.Codec.Plugin, types: [Item]
+  use Core.Codec.Plugin,
+    types: [Item]
 end
 ```
 
@@ -627,7 +628,8 @@ defmodule Shape do
     ]
 end
 
-use Core.Codec.Plugin, union: Shape
+use Core.Codec.Plugin,
+  union: Shape
 
 @impl true
 def dump_variant(%Shape.Blob{} = blob, codec), do: %{"points" => dump_many(blob.points, codec)}
@@ -811,10 +813,12 @@ end
 
 ```elixir
 # плохо — значение по умолчанию вычислено при сборке: у всех struct один и тот же момент
-use Core.Struct, fields: [created_at: [prim: CreatedAt, default: CreatedAt.now!()]]
+use Core.Struct,
+  fields: [created_at: [prim: CreatedAt, default: CreatedAt.now!()]]
 
 # хорошо — момент указывает каждая сборка struct
-use Core.Struct, fields: [created_at: [prim: CreatedAt]]
+use Core.Struct,
+  fields: [created_at: [prim: CreatedAt]]
 ```
 
 Проверяется: `test/core/struct_test.exs`; роли — тесты своих builder'ов; вывод типов —
@@ -1246,7 +1250,8 @@ defmodule Renamed do
     family: Agg.Event,
     payload: Payload
 
-  use Core.Labels.Event, title: "Запись переименована"
+  use Core.Labels.Event,
+    title: "Запись переименована"
 end
 ```
 
@@ -1348,7 +1353,8 @@ defmodule Payload do
   use Core.Es.ValueChanged,
     type: Agg.Name
 
-  use Core.Labels.Fields, change: "Название"
+  use Core.Labels.Fields,
+    change: "Название"
 end
 
 defmodule Payload do
@@ -1455,7 +1461,8 @@ use Core.Prim.String,
   name: "Валюта",
   len: 3
 
-use Core.Labels.Text, with: &Agg.Currency.title/1
+use Core.Labels.Text,
+  with: &Agg.Currency.title/1
 ```
 
 - `with:` не захватом функции арности 1 (`&Mod.fun/1`) — `CompileError`: анонимная функция модуля,

@@ -1,6 +1,7 @@
 defmodule Core.TransactTest do
   # Экспортёр span'ов — глобальный ресурс SDK: layering-тест трогает `Core.OtelFixture.attach/0`.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureLog
 

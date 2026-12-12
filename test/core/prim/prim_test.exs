@@ -1,5 +1,6 @@
 defmodule Core.PrimTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   defmodule Sample do
     use Core.Prim,

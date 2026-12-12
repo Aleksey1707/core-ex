@@ -1,6 +1,7 @@
 defmodule Core.Mq.Dlq.ReaderTest do
   # Читатель — процесс со своим соединением: sandbox в shared mode.
-  use Core.DataCase, async: false
+  use Core.DataCase,
+    async: false
 
   import ExUnit.CaptureLog
 

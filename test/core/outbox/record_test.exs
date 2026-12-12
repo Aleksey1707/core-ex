@@ -1,5 +1,6 @@
 defmodule Core.Outbox.RecordTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.Outbox
   alias Core.Outbox.Record

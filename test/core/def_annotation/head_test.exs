@@ -1,5 +1,6 @@
 defmodule Core.DefAnnotation.HeadTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case,
+    async: true
 
   alias Core.DefAnnotation.Head
 
