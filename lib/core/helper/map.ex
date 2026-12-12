@@ -5,7 +5,7 @@ defmodule Core.Helper.Map do
   `field/2` — чтение значения по atom-или-string ключу: JSON из БД приходит со
   строковыми ключами, домен работает с атомами.
 
-  Смена регистра ключей (camelCase ↔ snake_case) — `Core.Helper.Keys`.
+  Смена регистра ключей (camelCase ↔ snake_case) — `Core.Web.Keys`.
   """
 
   @doc "Значение по atom- или одноимённому string-ключу."
@@ -50,7 +50,7 @@ defmodule Core.Helper.Map do
   Top-level atom-ключи → строки; регистр не меняется.
 
   Нужно там, где map собирается кодом (atom-ключи), а уезжает в JSON-колонку или наружу,
-  где ключи обязаны быть строками. Смена регистра — `Core.Helper.Keys`.
+  где ключи обязаны быть строками. Смена регистра — `Core.Web.Keys`.
   """
   @spec stringify_keys(map()) :: map()
 

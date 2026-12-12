@@ -1,4 +1,4 @@
-defmodule Core.Helper.Keys do
+defmodule Core.Web.Keys do
   @moduledoc """
   Преобразование ключей map: camelCase ↔ snake_case.
 

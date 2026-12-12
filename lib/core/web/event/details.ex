@@ -1,8 +1,8 @@
 defmodule Core.Web.Event.Details do
   @moduledoc false
 
-  alias Core.Helper
   alias Core.Labels
+  alias Core.Web.Keys
 
   # ===== дамп =====
 
@@ -39,7 +39,7 @@ defmodule Core.Web.Event.Details do
   defp value(%{kind: :user}, id, env), do: env.user_dump.(env.codec.dump(id), name!(env.refs, id, "id сведения"))
 
   defp value(%{kind: :ref, entity: entity}, id, env),
-    do: %{entity: Helper.Keys.camelize_key(entity), id: env.codec.dump(id), name: name!(env.refs, id, "id сведения")}
+    do: %{entity: Keys.camelize_key(entity), id: env.codec.dump(id), name: name!(env.refs, id, "id сведения")}
 
   defp value(%{kind: :map}, pairs, env),
     do: for(%{key: key, value: value} <- pairs, do: %{key: detail(key, env), value: detail(value, env)})

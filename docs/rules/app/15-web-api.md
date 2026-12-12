@@ -8,7 +8,7 @@
 
 Общую часть границы даёт библиотека: обёртка ответа и её схема (`Core.Web.Response`,
 `Core.Web.Response.Schema`), разбор параметров (`Core.Web.Params`), таблица `%Error{}` → статус
-(`Core.Web.ErrorMapper`), camelCase (`Core.Helper.Keys`), сервер метрик (`Core.Web.MetricsPlug`),
+(`Core.Web.ErrorMapper`), camelCase (`Core.Web.Keys`), сервер метрик (`Core.Web.MetricsPlug`),
 проверки живости и готовности (`Core.Web.HealthPlug`), событие страницы событий на wire с названием
 и сведениями (`Core.Web.Event`) —
 `deps/core/docs/rules/10-architecture.md`, «Граница HTTP». Приложение её конфигурирует, а не
@@ -487,7 +487,7 @@ end
 
 | Concern | Convention |
 |---|---|
-| Ключи | camelCase (`Core.Helper.Keys.camelize/1,2`) |
+| Ключи | camelCase (`Core.Web.Keys.camelize/1,2`) |
 | Представление | `OutCodec.dump(view)` — формат задаёт `<Aggregate>.View.Codec` |
 | Агрегат | `OutCodec.dump(agg)` либо ручной маппинг полей под форму API |
 | События | презентера нет: `to_wire/2` модуля с `use Core.Web.Event` («Событие страницы событий») |

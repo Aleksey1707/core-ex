@@ -4,6 +4,11 @@
 
 ### Ломающие изменения контракта
 
+- **`Core.Helper.Keys` → `Core.Web.Keys`.** Преобразование ключей camelCase ↔ snake_case нужно
+  только на границе HTTP, а её namespace — `Core.Web` (ADR-0112). Было:
+  `Core.Helper.Keys.camelize/2`, `snakify/2`, `camelize_key/1`, `snakify_key/1` → стало: те же
+  функции у `Core.Web.Keys`.
+
 - **Namespace модуля — у владельца контракта; `Core.Mq.Client` → `Core.Helper.OptionalClient`.**
   Норма — `docs/rules/20-agreements.md`, «Владение модулем»: helper, реализующий контракт
   подсистемы, живёт в её namespace, а `Core.Helper` — только helper'ы без внешних библиотек

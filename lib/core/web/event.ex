@@ -101,6 +101,7 @@ defmodule Core.Web.Event do
   alias Core.Helper
   alias Core.Labels.Check
   alias Core.Web.Event.Details
+  alias Core.Web.Keys
 
   @typedoc "Событие страницы событий для JSON."
   @type t :: %{
@@ -424,7 +425,7 @@ defmodule Core.Web.Event do
       aggregateId: fields.aggregate_id,
       aggregateVersion: fields.aggregate_version,
       type: fields.type,
-      payload: Helper.Keys.camelize(open(fields.payload)),
+      payload: Keys.camelize(open(fields.payload)),
       at: fields.at,
       by: by(fields.by, by, refs, user_dump)
     }
