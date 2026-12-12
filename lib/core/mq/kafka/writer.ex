@@ -29,8 +29,8 @@ if Code.ensure_loaded?(:brod) do
 
     @behaviour Core.Mq.Writer
 
+    alias Core.DAO.Transact
     alias Core.Error
-    alias Core.Helper.Transact
     alias Core.Mq
     alias Core.Mq.Kafka.Partitioner
     alias Core.Mq.Message

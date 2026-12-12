@@ -4,6 +4,13 @@
 
 ### Ломающие изменения контракта
 
+- **DB-хелперы переезжают в `Core.DAO.*`.** Транзакция, savepoint, advisory-lock и after-commit
+  хуки — обвязка `Ecto.Repo` потребителя, то есть `DAO` (`CONTEXT.md`, «Хранение»; ADR-0112).
+  Было: `Core.Helper.Transact`, `Core.Helper.AfterCommit`, `Core.Helper.Savepoint`,
+  `Core.Helper.Lock` → стало: `Core.DAO.Transact`, `Core.DAO.AfterCommit`, `Core.DAO.Savepoint`,
+  `Core.DAO.Lock` с теми же функциями. `Core.Transact` (аннотация `@transact`) и
+  `Core.Es.Transact` не меняются.
+
 - **`Core.Helper.Keys` → `Core.Web.Keys`.** Преобразование ключей camelCase ↔ snake_case нужно
   только на границе HTTP, а её namespace — `Core.Web` (ADR-0112). Было:
   `Core.Helper.Keys.camelize/2`, `snakify/2`, `camelize_key/1`, `snakify_key/1` → стало: те же

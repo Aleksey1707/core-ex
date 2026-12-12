@@ -8,7 +8,7 @@ defmodule Core.Es.Transact do
              do: @repo.append(events, context)
       end)
 
-  `fun` исполняется в транзакции `dao:` (`Core.Helper.Transact.run/3`; по умолчанию
+  `fun` исполняется в транзакции `dao:` (`Core.DAO.Transact.run/3`; по умолчанию
   `Core.Config.dao/0`, прочитанный в рантайме вызова) и, если она отказала отказом хранилища,
   повторяется целиком новой транзакцией — до `retries:` повторов.
   Колбэк MUST быть идемпотентным: при повторе он зовётся заново, включая сопутствующие записи.
@@ -53,8 +53,8 @@ defmodule Core.Es.Transact do
   """
 
   alias Core.Config
+  alias Core.DAO.Transact
   alias Core.Error
-  alias Core.Helper
 
   require Logger
 
@@ -126,7 +126,7 @@ defmodule Core.Es.Transact do
   end
 
   defp attempt(fun, dao, limit, retries) do
-    result = Helper.Transact.run(dao, fun)
+    result = Transact.run(dao, fun)
 
     case refusal(result) do
       {:storage, aggregate_id} -> refused(fun, dao, limit, retries, aggregate_id, result)

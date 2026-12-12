@@ -7,6 +7,7 @@ defmodule Core.Es.Personal.EventsRaceTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.Es.Personal
@@ -14,7 +15,6 @@ defmodule Core.Es.Personal.EventsRaceTest do
   alias Core.Es.Personal.Port
   alias Core.EsFixture.Account
   alias Core.EsFixture.UserID
-  alias Core.Helper.Transact
   alias Core.TestRepo
   alias Ecto.Adapters.SQL.Sandbox
 

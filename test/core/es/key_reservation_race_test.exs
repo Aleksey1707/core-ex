@@ -7,10 +7,10 @@ defmodule Core.Es.KeyReservationRaceTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.EsFixture.Account
-  alias Core.Helper.Transact
   alias Core.TestRepo
   alias Ecto.Adapters.SQL.Sandbox
 

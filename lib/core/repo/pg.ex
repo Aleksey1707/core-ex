@@ -38,7 +38,7 @@ defmodule Core.Repo.Pg do
     потому что у вызывающего нет модуля реализации. Сгенерированный `save/2,3` идёт через
     `persist/2,3` и зовёт переопределённые в модуле `insert`/`update`.
   - Ни один метод не открывает транзакцию: `save/4` — это 2-3 запроса, `delete/5` — 2.
-    Атомарность обеспечивает call site (`Helper.Transact.run/3`).
+    Атомарность обеспечивает call site (`Core.DAO.Transact.run/3`).
   - `constraint_errors:` объявляется типом ограничения (`unique:` / `foreign_key:` / `check:` /
     `exclusion:`), а сверяется с `error_type` ошибки changeset: у `foreign_key_constraint/3` это
     `:foreign`, а не `:foreign_key`. Перевод делает макрос (`@error_types`) — иначе маппинг FK
@@ -68,6 +68,7 @@ defmodule Core.Repo.Pg do
   import Ecto.Query, only: [dynamic: 1, from: 2, exclude: 2]
 
   alias Core.Context
+  alias Core.DAO.AfterCommit
   alias Core.Error
   alias Core.Helper
   alias Core.Pagination
@@ -899,7 +900,7 @@ defmodule Core.Repo.Pg do
   # Эталон кладётся после commit: при откате транзакции он остался бы «как будто записано»,
   # и следующая запись по этому контексту считала бы diff от несуществующего состояния.
   defp put_baseline_after_commit(pg, entity, context) do
-    Helper.AfterCommit.register(fn -> put_baseline(pg, entity, context) end)
+    AfterCommit.register(fn -> put_baseline(pg, entity, context) end)
 
     entity
   end

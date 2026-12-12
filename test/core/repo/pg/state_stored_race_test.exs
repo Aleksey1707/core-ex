@@ -5,11 +5,11 @@ defmodule Core.Repo.Pg.StateStoredRaceTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.EventFixture
   alias Core.EventFixture.AggID
-  alias Core.Helper.Transact
   alias Core.StateStoredFixture
   alias Core.StateStoredFixture.Entity
   alias Core.TestRepo

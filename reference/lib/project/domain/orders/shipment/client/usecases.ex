@@ -8,7 +8,7 @@ defmodule Project.Domain.Orders.Shipment.Client.Usecases do
 
   alias Core.Context
   alias Core.Error
-  alias Core.Helper.Transact
+  alias Core.DAO.Transact
   alias Core.Prim
   alias Core.Result
   alias Core.Version

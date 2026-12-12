@@ -243,7 +243,7 @@ MAY стоять только колбэк и `opts \\ []`, ровно в так
 # плохо — колбэк в середине, хвост вызова не виден за телом функции
 with_lock(id, fn -> ... end, context, opts)
 
-# хорошо — так же устроен `Core.Helper.Transact.run/3`
+# хорошо — так же устроен `Core.DAO.Transact.run/3`
 with_lock(id, context, fn -> ... end, opts)
 
 # хорошо — контекст и есть субъект: он первый и единственный
@@ -535,7 +535,7 @@ def same(value), do: value
 - Несколько причин — объединение в параметре: `Result.unit(:locked | Error.t())`.
 - В `quote` — полный путь `Core.Result.t(…)`, как и у прочих модулей генерируемого кода.
 - Форма с третьим вариантом (`{:skip, _}` у `Core.PubSub.handler_result`) и объединение unit с
-  valued (`Core.Helper.Savepoint.result`) MAY оставаться таплом: через типы она длиннее и читается
+  valued (`Core.DAO.Savepoint.result`) MAY оставаться таплом: через типы она длиннее и читается
   хуже. Конструктор одного варианта (`@spec error(a) :: {:error, a}`) — не результат.
 - `a | nil` через `Option.t(a)` — не требуется.
 
@@ -627,7 +627,7 @@ end
 ## Алиасы модулей
 
 Лист MAY алиаситься напрямую — короткое имя стоит рядом с вызовом и читается как имя операции:
-`alias Core.Helper.Transact` → `Transact.warn_in_transaction(...)`.
+`alias Core.DAO.Transact` → `Transact.warn_in_transaction(...)`.
 
 Условие одно: короткое имя MUST быть свободно в этом файле. Занято модулем стандартной
 библиотеки, зависимости или другим алиасом — leaf-алиас MUST NOT, конфликт разрешается алиасом
@@ -640,7 +640,7 @@ alias Core.Helper.Opts, as: UseOpts
 UseOpts.validate!(...)
 
 # хорошо — имя свободно, лист алиасится напрямую
-alias Core.Helper.Transact
+alias Core.DAO.Transact
 Transact.warn_in_transaction("публикация пачки в stream")
 
 # хорошо — `String` занят стандартной библиотекой, поэтому через родителя
@@ -1004,7 +1004,7 @@ SHOULD. В `lib/` библиотеки `Keyword.validate!` и ручная кл�
   или по его конфигурации от фреймворка: строка дерева → `start_link/1`, `plug Mod, opts` →
   `init/1`. У места использования она стоит, только когда точка входа нести её не может: функция
   генерируется в `quote`, объявлена `defdelegate` или отдаёт `opts` целиком функции со своим
-  контрактом (Ecto, `Core.Helper.Transact.run/3`, функция со схемой) — такая точка входа схему
+  контрактом (Ecto, `Core.DAO.Transact.run/3`, функция со схемой) — такая точка входа схему
   MUST NOT: ключи проверяет тот, кому они переданы. На одном пути схема одна: скрытый получатель
   (`init/1` за `start_link/1`) её не несёт.
 - Опции в голове функции со схемой MUST быть переменной; guard на них — только `is_list/1`.
@@ -1134,7 +1134,7 @@ def dump(value) when value in @enum_values, do: Atom.to_string(value)
 ### Вложенные колбэки: `bind`
 
 Bracket-функция принимает колбэк последним аргументом (`File.open/3`,
-`Core.Helper.Transact.run/3`, `:timer.tc/1`), и цепочка таких вызовов растёт вправо.
+`Core.DAO.Transact.run/3`, `:timer.tc/1`), и цепочка таких вызовов растёт вправо.
 Разворачивать её MAY `Core.Bind.bind/1` (`import Core.Bind`): строка `pattern <- call`
 становится колбэком для всего, что ниже.
 

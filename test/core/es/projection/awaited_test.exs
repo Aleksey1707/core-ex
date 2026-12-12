@@ -6,11 +6,11 @@ defmodule Core.Es.Projection.AwaitedTest do
   import Core.EsAggregateRepoContract, only: [close: 0, open: 1, write!: 3]
 
   alias Core.Config
+  alias Core.DAO.Transact
   alias Core.Es
   alias Core.EsFixture
   alias Core.EsFixture.Account
   alias Core.EventFixture
-  alias Core.Helper.Transact
   alias Core.Telemetry
   alias Core.Version
 

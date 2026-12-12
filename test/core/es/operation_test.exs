@@ -3,6 +3,7 @@ defmodule Core.Es.OperationTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.Es.ContextKey
@@ -10,7 +11,6 @@ defmodule Core.Es.OperationTest do
   alias Core.EsAggregateRepoContract
   alias Core.EsFixture.Account
   alias Core.EsFixture.UserID
-  alias Core.Helper.Transact
   alias Core.Outbox
   alias Core.Outbox.Delivery
   alias Core.Pagination

@@ -31,8 +31,8 @@ defmodule Core.Mq.Stream.Writer do
   use GenServer
   use Core.Options
 
+  alias Core.DAO.Transact
   alias Core.Error
-  alias Core.Helper.Transact
   alias Core.Mq
   alias Core.Mq.Message
   alias Core.Mq.Stream.Codec

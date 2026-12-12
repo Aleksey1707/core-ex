@@ -1,9 +1,9 @@
-defmodule Core.Helper.AfterCommitTest do
+defmodule Core.DAO.AfterCommitTest do
   use Core.DataCase, async: true
 
   import ExUnit.CaptureLog
 
-  alias Core.Helper.AfterCommit
+  alias Core.DAO.AfterCommit
 
   test "вне TX — callback сразу" do
     parent = self()

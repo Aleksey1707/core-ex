@@ -2,7 +2,7 @@ defmodule Core.Bind do
   @moduledoc """
   `bind/1` — аналог `use` из Gleam: последовательность строк вместо лестницы колбэков.
 
-  Снимает вложенность у bracket-функций (`File.open/3`, `Core.Helper.Transact.run/3`,
+  Снимает вложенность у bracket-функций (`File.open/3`, `Core.DAO.Transact.run/3`,
   `Agent.get_and_update/3`, `:timer.tc/1`), где колбэк — последний аргумент, а тело
   следующего шага живёт внутри него.
 

@@ -9,13 +9,13 @@ defmodule Core.Es.ProjectionTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.Es.Personal
   alias Core.EsFixture
   alias Core.EsFixture.Account
   alias Core.EventFixture
-  alias Core.Helper.Transact
   alias Core.Otel
   alias Core.OtelFixture
   alias Core.StateStoredFixture

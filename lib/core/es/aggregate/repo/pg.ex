@@ -32,7 +32,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
     version}`; все расхождения — одна `:version_mismatch` со списком detail в порядке пар; `[]` —
     `{:ok, []}` без запросов; повтор id — `ArgumentError`.
   - `append(events, context, opts)` — `[]` — `:ok` без запросов; иначе в
-    `Core.Helper.Transact.run/3` — запись событий и outbox `Core.Es.Store.Write` с непрерывностью
+    `Core.DAO.Transact.run/3` — запись событий и outbox `Core.Es.Store.Write` с непрерывностью
     потока и резервами ключей `key_reservations:`.
     События нескольких потоков одного типа пишутся пачкой, отказ в любом потоке откатывает всю;
     событие не из `tags:` кодека — `FunctionClauseError`.
@@ -93,7 +93,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
     `binary_to_term(bin, [:safe])`, ключи struct, `id` или версия не совпали, `fold/2` хвоста от
     снапшота поднял исключение. Исключение наружу — только если не читается сам поток.
   - Запись — у потоков, где вызов свернул не меньше `every` событий (после снапшота или от
-    состояния): один upsert на вызов после commit (`Core.Helper.AfterCommit`), вне транзакции —
+    состояния): один upsert на вызов после commit (`Core.DAO.AfterCommit`), вне транзакции —
     сразу. Строка перезаписывается, если маркер другой или версия выше; отказ записи —
     `Logger.warning`, успех — `Logger.debug`. `append` снапшоты не пишет.
   - Правку кода, от которого `evolve` зависит вне этих модулей, маркер не видит — поднять
@@ -164,6 +164,7 @@ defmodule Core.Es.Aggregate.Repo.Pg do
   import Ecto.Query
 
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.Es.Aggregate.Load
@@ -175,7 +176,6 @@ defmodule Core.Es.Aggregate.Repo.Pg do
   alias Core.Es.Store.Schema
   alias Core.Es.Store.Write.Plan
   alias Core.Helper
-  alias Core.Helper.Transact
   alias Core.Result
   alias Core.Version
 

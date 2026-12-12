@@ -1,4 +1,4 @@
-defmodule Core.Helper.AfterCommit do
+defmodule Core.DAO.AfterCommit do
   @moduledoc """
   Хуки после успешного outermost DB-commit.
 

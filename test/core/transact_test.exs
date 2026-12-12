@@ -6,12 +6,12 @@ defmodule Core.TransactTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.EsFixture
   alias Core.EventFixture
   alias Core.EventFixture.AggID
-  alias Core.Helper.Transact
   alias Core.Outbox
   alias Core.StateStoredFixture
   alias Core.StateStoredFixture.Entity

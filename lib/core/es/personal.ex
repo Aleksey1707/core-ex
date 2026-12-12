@@ -11,14 +11,14 @@ defmodule Core.Es.Personal do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.AfterCommit
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.Es.Personal.ActorID
   alias Core.Es.Personal.Event
   alias Core.Es.Personal.Port
   alias Core.Es.Personal.SubjectID
-  alias Core.Helper.AfterCommit
-  alias Core.Helper.Transact
   alias Core.Prim
   alias Core.Result
   alias Core.Version

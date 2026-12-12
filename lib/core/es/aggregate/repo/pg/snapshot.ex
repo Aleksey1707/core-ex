@@ -16,6 +16,7 @@ defmodule Core.Es.Aggregate.Repo.Pg.Snapshot do
 
   import Ecto.Query, only: [from: 2]
 
+  alias Core.DAO.AfterCommit
   alias Core.Error
   alias Core.Es
   alias Core.Es.Aggregate.Repo.Pg.Config
@@ -24,7 +25,6 @@ defmodule Core.Es.Aggregate.Repo.Pg.Snapshot do
   alias Core.Es.Personal.KeyStore
   alias Core.Es.Personal.Port
   alias Core.Helper
-  alias Core.Helper.AfterCommit
   alias Core.Telemetry
   alias Core.Version
 
@@ -215,7 +215,7 @@ defmodule Core.Es.Aggregate.Repo.Pg.Snapshot do
 
   @doc """
   Записать снапшоты состояний `states` одним upsert после commit
-  (`Core.Helper.AfterCommit.register/1`), вне транзакции — сразу.
+  (`Core.DAO.AfterCommit.register/1`), вне транзакции — сразу.
 
   Строка потока перезаписывается, только если её маркер другой или версия ниже. Отказ записи —
   `Logger.warning`, а не исключение: снапшот — кэш. `[]` — `:ok` без запроса.

@@ -1,9 +1,9 @@
-defmodule Core.Helper.TransactTest do
+defmodule Core.DAO.TransactTest do
   use Core.DataCase, async: true
 
   import ExUnit.CaptureLog
 
-  alias Core.Helper.Transact
+  alias Core.DAO.Transact
 
   describe "run/3" do
     test "голое :ok остаётся :ok" do

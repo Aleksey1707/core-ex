@@ -421,7 +421,7 @@ Read-репозиторий над таблицей (исключение — re
 - Scope: `read_scope` = query + `default_filters`; `write_scope` = без order/preload/select.
 - `insert`/`update`/`save` возвращают **входной** агрегат, а не декодированную строку: сразу
   после записи у строки не прогружены `has_many`, и её decode потерял бы детей. Он же уходит
-  эталоном в `Repo.Sc` — регистрацией после commit (`Helper.AfterCommit.register/1`).
+  эталоном в `Repo.Sc` — регистрацией после commit (`Core.DAO.AfterCommit.register/1`).
 - Возврат — состояние, от которого мутируют дальше. Call site связывает его, если после записи
   продолжает работу с агрегатом (`save` → mutate → `save`); игнорирует, если на записи
   заканчивает — обычный случай по «Load/save агрегата — в одной функции» (`20-agreements.md`).
@@ -991,7 +991,7 @@ use Core.Es.KeyReservation,
 ### Транзакция команды (`Core.Es.Transact`)
 
 Команда event-sourced агрегата, написанная телом usecase, MUST идти через
-`Core.Es.Transact.run/2`, а не через `Core.Helper.Transact.run/3`: отказ хранилища снимается
+`Core.Es.Transact.run/2`, а не через `Core.DAO.Transact.run/3`: отказ хранилища снимается
 только повтором, и обёртка повтора в приложении MUST NOT — она уже есть здесь. Команда
 state-stored агрегата MAY идти тем же путём (`14-events-outbox.md`). Опции, исходы и
 классификация — moduledoc `Core.Es.Transact`, обоснование —

@@ -54,10 +54,10 @@ defmodule Core.Es.Personal.KeyStore.Pg do
   @behaviour Core.Es.Personal.KeyStore
 
   alias Core.Config
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es.Personal.KeyStore
   alias Core.Es.Personal.Port
-  alias Core.Helper.Transact
   alias Core.Result
 
   require Error

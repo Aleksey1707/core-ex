@@ -3,7 +3,7 @@ defmodule ConsumerTest.CallPath do
 
   alias Consumer.Domain.Sales.Order
   alias Core.Context
-  alias Core.Helper.Transact
+  alias Core.DAO.Transact
 
   require Core.Config
 

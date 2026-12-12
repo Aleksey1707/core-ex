@@ -44,7 +44,7 @@ defmodule Core.Es.Store do
 
   Отказ не переводит транзакцию в aborted, она пригодна для дальнейших запросов. Но события,
   прошедшие проверки, к этому моменту уже записаны — транзакцию откатывает вызывающий
-  (`Core.Helper.Transact.run/3` по `{:error, _}`).
+  (`Core.DAO.Transact.run/3` по `{:error, _}`).
 
   Ошибки программиста — исключения: событие не из `tags:` кодека — `FunctionClauseError`;
   версии потока в пачке не по возрастанию, а с `continuous?: true` — не подряд, —
@@ -108,11 +108,11 @@ defmodule Core.Es.Store do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.AfterCommit
   alias Core.Error
   alias Core.Es
   alias Core.Es.Personal
   alias Core.Es.Store.Schema
-  alias Core.Helper.AfterCommit
   alias Core.Pagination
   alias Core.Result
 

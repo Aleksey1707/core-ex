@@ -68,6 +68,8 @@ defmodule Core.Es.ProjectionCase do
     `Credo.Check.Refactor.PassAsyncInTestCases`
   """
 
+  alias Core.DAO.Savepoint
+  alias Core.DAO.Transact
   alias Core.Es.Personal
   alias Core.Es.Personal.ActorID
   alias Core.Es.Personal.Destroyed
@@ -76,8 +78,6 @@ defmodule Core.Es.ProjectionCase do
   alias Core.Es.Personal.SubjectID
   alias Core.Es.Store
   alias Core.Helper
-  alias Core.Helper.Savepoint
-  alias Core.Helper.Transact
   alias Core.Result
 
   @label "Es.ProjectionCase"

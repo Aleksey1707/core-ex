@@ -5,6 +5,7 @@ defmodule Core.Es.Personal.DestroyKeyTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es.Personal
   alias Core.Es.Personal.ActorID
@@ -15,7 +16,6 @@ defmodule Core.Es.Personal.DestroyKeyTest do
   alias Core.Es.Store
   alias Core.EsFixture.Account
   alias Core.EsFixture.UserID
-  alias Core.Helper.Transact
   alias Core.Version
 
   describe "destroy_key/3" do

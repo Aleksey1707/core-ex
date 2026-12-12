@@ -9,9 +9,9 @@ defmodule Core.Outbox.Repo.Pg do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.AfterCommit
   alias Core.Error
   alias Core.Exc
-  alias Core.Helper.AfterCommit
   alias Core.Outbox
   alias Core.Outbox.Poller
   alias Core.Outbox.Record

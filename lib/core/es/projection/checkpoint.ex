@@ -17,7 +17,7 @@ defmodule Core.Es.Projection.Checkpoint do
   require Error
 
   # Блокировка парой ключей `(int4, int4)` не пересекается с блокировками одним bigint-ключом
-  # (`Core.Helper.Lock`); первый ключ отделяет проекции от прочих пар. Имена с одним `hashtext`
+  # (`Core.DAO.Lock`); первый ключ отделяет проекции от прочих пар. Имена с одним `hashtext`
   # делят блокировку: их пачки не идут одновременно, корректность держит CAS.
   @lock_sql "SELECT pg_try_advisory_xact_lock(hashtext('core.es.projection'), hashtext($1))"
   @find_sql "SELECT xid, number, version, target_xid, target_number FROM es_checkpoints WHERE name = $1"

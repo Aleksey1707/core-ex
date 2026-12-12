@@ -4,11 +4,11 @@ defmodule Core.Es.StoreRaceTest do
   use ExUnit.Case, async: false
 
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.EventFixture
   alias Core.EventFixture.AggID
-  alias Core.Helper.Transact
   alias Core.TestRepo
   alias Core.Version
   alias Ecto.Adapters.SQL.Sandbox

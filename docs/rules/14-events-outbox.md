@@ -76,7 +76,7 @@ state-stored агрегата целиком — тем же `Core.Es.Transact.r
   `Core.Es.ContextKey.Basis`. Значение из контекста имеет приоритет. Сеанс кладёт приложение
   (`deps/core/docs/rules/app/11-domain.md`, «Context»).
 - Без операции в контексте библиотека создаёт UUID v7 на внешнюю транзакцию `DAO`
-  (`Core.Helper.AfterCommit.get_or_put_in_transaction/2`): события нескольких агрегатов одной
+  (`Core.DAO.AfterCommit.get_or_put_in_transaction/2`): события нескольких агрегатов одной
   транзакции получают одну операцию, повтор `Core.Es.Transact` — новую, вне транзакции —
   операция на вызов. Наружу сгенерированный id не отдаётся; несколько транзакций одного действия —
   одна операция, только если usecase положил её в контекст.
@@ -344,7 +344,7 @@ File.write!("#{dir}/destroyed/account.holder_set.json", Jason.encode!(destroyed,
   заранее: иначе непрерывный `append` при лежащем брокере держит интервал на минимуме.
 - Входящие `:wake` coalesce'ятся (`flush_wakes` в начале/конце цикла) — mailbox не растёт
   пропорционально RPS `append`.
-- `Outbox.Repo.append` регистрирует через `Helper.AfterCommit` вызов `Poller.wake/1` для поллеров
+- `Outbox.Repo.append` регистрирует через `Core.DAO.AfterCommit` вызов `Poller.wake/1` для поллеров
   из отметки дерева (после outermost commit; вне TX — сразу). Same-VM only; другие ноды — safety
   poll.
 - `DAO` объявляется через `use Core.DAO`: `transact` / `transaction` обёрнуты в `AfterCommit.wrap`

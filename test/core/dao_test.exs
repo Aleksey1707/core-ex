@@ -1,7 +1,7 @@
 defmodule Core.DAOTest do
   use Core.DataCase, async: true
 
-  alias Core.Helper.AfterCommit
+  alias Core.DAO.AfterCommit
 
   describe "transact/1" do
     test "хуки после commit" do

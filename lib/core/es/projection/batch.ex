@@ -9,12 +9,12 @@ defmodule Core.Es.Projection.Batch do
   `@moduledoc` `Core.Es.Projection.Listener`.
   """
 
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.Es.Projection
   alias Core.Es.Projection.Checkpoint
   alias Core.Es.Projection.Listener
-  alias Core.Helper.Transact
   alias Core.Otel
 
   require Error

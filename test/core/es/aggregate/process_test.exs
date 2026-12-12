@@ -8,11 +8,11 @@ defmodule Core.Es.Aggregate.ProcessTest do
   import ExUnit.CaptureLog
 
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.EsFixture
   alias Core.EsFixture.Account
-  alias Core.Helper.Transact
   alias Core.Otel
   alias Core.OtelFixture
   alias Core.Repo

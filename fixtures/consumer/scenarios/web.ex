@@ -11,7 +11,7 @@ defmodule ConsumerWeb do
   alias Consumer.Domain.Sales.Account
   alias Consumer.Infra.DAO
   alias Core.Context
-  alias Core.Helper.Transact
+  alias Core.DAO.Transact
 
   # Экспорт контекста — модуль usecases и тип ID: предупреждений быть не должно.
   def history(%Account.ID{} = id, limit, offset, %Context{} = context),

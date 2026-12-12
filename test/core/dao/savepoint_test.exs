@@ -1,7 +1,7 @@
-defmodule Core.Helper.SavepointTest do
+defmodule Core.DAO.SavepointTest do
   use Core.DataCase, async: true
 
-  alias Core.Helper.Savepoint
+  alias Core.DAO.Savepoint
 
   test "успех — RELEASE, внешняя TX жива" do
     assert {:ok, :ok} =

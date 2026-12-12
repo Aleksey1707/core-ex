@@ -8,7 +8,7 @@ defmodule Core.DAO do
           adapter: Ecto.Adapters.Postgres
       end
 
-  Это `use Ecto.Repo` плюс обёртка транзакций в `Core.Helper.AfterCommit.wrap/1`.
+  Это `use Ecto.Repo` плюс обёртка транзакций в `Core.DAO.AfterCommit.wrap/1`.
   Без обёртки after-commit хуки — wake поллера в `Core.Outbox.Repo.append/3` и эталон
   `Repo.Sc` в `Core.Repo.Pg.StateStored` — молча остаются невыполненными: ошибка не видна ни на
   компиляции, ни в рантайме, а проявляется отложенной доставкой outbox и перезаписью
@@ -43,14 +43,14 @@ defmodule Core.DAO do
       @spec transact(fun() | Ecto.Multi.t(), keyword()) :: Core.Result.t(term(), term())
 
       def transact(fun_or_multi, opts \\ []) do
-        Core.Helper.AfterCommit.wrap(fn -> super(fun_or_multi, opts) end)
+        Core.DAO.AfterCommit.wrap(fn -> super(fun_or_multi, opts) end)
       end
 
       @doc false
       @spec transaction(fun() | Ecto.Multi.t(), keyword()) :: Core.Result.t(term(), term())
 
       def transaction(fun_or_multi, opts \\ []) do
-        Core.Helper.AfterCommit.wrap(fn -> super(fun_or_multi, opts) end)
+        Core.DAO.AfterCommit.wrap(fn -> super(fun_or_multi, opts) end)
       end
     end
   end

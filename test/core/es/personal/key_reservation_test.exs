@@ -6,13 +6,13 @@ defmodule Core.Es.Personal.KeyReservationTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.Es.Personal
   alias Core.Es.Personal.Port
   alias Core.EsFixture.Account
   alias Core.EsFixture.UserID
-  alias Core.Helper.Transact
 
   require Config
 

@@ -1,4 +1,4 @@
-defmodule Core.Helper.Savepoint do
+defmodule Core.DAO.Savepoint do
   @moduledoc """
   Выполнение блока в SAVEPOINT внутри текущей транзакции Ecto.
 

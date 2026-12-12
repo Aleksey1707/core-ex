@@ -15,13 +15,13 @@ defmodule Core.EsAggregateRepoContract do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.EsFixture.Account
   alias Core.EsFixture.Account.Cmd
   alias Core.EsFixture.UserID
   alias Core.EventFixture
-  alias Core.Helper.Transact
   alias Core.Outbox
   alias Core.Pagination
   alias Core.Version

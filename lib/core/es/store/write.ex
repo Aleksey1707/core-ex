@@ -9,7 +9,7 @@ defmodule Core.Es.Store.Write do
   `{:error, _}` прерывает конвейер и отдаётся как есть.
 
   Транзакцию открывает вызывающий: отказ шага оставляет записанным то, что прошло до него, и
-  `{:error, _}` MUST выйти из его `Core.Helper.Transact.run/3`, откатывая транзакцию.
+  `{:error, _}` MUST выйти из его `Core.DAO.Transact.run/3`, откатывая транзакцию.
 
   Различия builder'ов — данными `t:Core.Es.Store.Write.Plan.t/0`, а не развилкой:
 

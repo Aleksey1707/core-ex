@@ -26,9 +26,9 @@ defmodule Core.Outbox.Release do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Es
   alias Core.Exc
-  alias Core.Helper.Transact
   alias Core.Outbox
   alias Core.Result
 

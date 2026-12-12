@@ -14,11 +14,11 @@ defmodule Core.Es.Aggregate.Repo.DaoTest do
   import Ecto.Query, only: [from: 2]
 
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Es.Aggregate.Process
   alias Core.Es.KeyReservation
   alias Core.Es.Store.Schema
   alias Core.EsFixture.Account
-  alias Core.Helper.Transact
   alias Core.Version
 
   setup do

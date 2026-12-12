@@ -27,7 +27,7 @@ defmodule Core.Repo.Pg.Children do
 
   import Ecto.Query, only: [dynamic: 2, from: 2]
 
-  alias Core.Helper
+  alias Core.DAO.Savepoint
   alias Core.Repo
   alias Core.Result
 
@@ -134,7 +134,7 @@ defmodule Core.Repo.Pg.Children do
   defp guarded(_pg, %{constraint_errors: mapping}, fun) when map_size(mapping) == 0, do: fun.()
 
   defp guarded(pg, spec, fun) do
-    Helper.Savepoint.run(Repo.Pg.dao(pg), fn -> rescue_constraint(pg, spec, fun) end)
+    Savepoint.run(Repo.Pg.dao(pg), fn -> rescue_constraint(pg, spec, fun) end)
   end
 
   defp rescue_constraint(pg, spec, fun) do

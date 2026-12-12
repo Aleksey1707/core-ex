@@ -156,7 +156,7 @@ defmodule Core.Repo.Pg.StateStored do
       @impl true
       def insert(%unquote(cfg.entity){} = entity, %Core.Context{} = context, opts \\ [])
           when is_list(opts) do
-        Core.Helper.Transact.run(
+        Core.DAO.Transact.run(
           unquote(dao),
           fn ->
             written = %{entity | events: Core.Es.Events.clear(entity.events)}
@@ -174,7 +174,7 @@ defmodule Core.Repo.Pg.StateStored do
       @impl true
       def update(%unquote(cfg.entity){} = entity, %Core.Context{} = context, opts \\ [])
           when is_list(opts) do
-        Core.Helper.Transact.run(
+        Core.DAO.Transact.run(
           unquote(dao),
           fn ->
             baseline = Core.Repo.Pg.baseline(@pg, entity, context)
@@ -196,7 +196,7 @@ defmodule Core.Repo.Pg.StateStored do
           when is_list(opts) do
         # Проверка существования и запись — в одной транзакции: между ними строку
         # могли создать или удалить, и ветка ушла бы не туда.
-        Core.Helper.Transact.run(
+        Core.DAO.Transact.run(
           unquote(dao),
           fn -> Core.Repo.Pg.persist(@pg, __MODULE__, entity, context, opts) end,
           opts

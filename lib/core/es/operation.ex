@@ -15,14 +15,14 @@ defmodule Core.Es.Operation do
 
   Операция внешней транзакции — UUID v7, один на внешнюю транзакцию `DAO`: события нескольких
   агрегатов одной транзакции получают одну операцию. Сбрасывается на commit и rollback
-  (`Core.Helper.AfterCommit.get_or_put_in_transaction/2`), поэтому повтор `Core.Es.Transact` —
+  (`Core.DAO.AfterCommit.get_or_put_in_transaction/2`), поэтому повтор `Core.Es.Transact` —
   новая операция. Вне транзакции — операция на вызов. Наружу сгенерированный id не отдаётся.
   """
 
   alias Core.Context
+  alias Core.DAO.AfterCommit
   alias Core.Es
   alias Core.Es.ContextKey
-  alias Core.Helper.AfterCommit
 
   @doc "Проставить событиям операцию, сеанс инициатора и основание из `context`."
   @spec stamp([event], Context.t()) :: [event] when event: Es.Event.t()

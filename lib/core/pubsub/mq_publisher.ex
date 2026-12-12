@@ -6,7 +6,7 @@ defmodule Core.PubSub.MqPublisher do
   @behaviour Core.PubSub.Publisher
 
   alias Core.Context
-  alias Core.Helper.Transact
+  alias Core.DAO.Transact
   alias Core.Mq.Message
   alias Core.Result
 

@@ -3,10 +3,10 @@ defmodule Core.Es.TransactTest do
 
   import ExUnit.CaptureLog
 
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
   alias Core.EsFixture
-  alias Core.Helper.Transact
 
   require Error
 

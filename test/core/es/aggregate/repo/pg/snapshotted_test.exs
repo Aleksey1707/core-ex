@@ -6,11 +6,11 @@ defmodule Core.Es.Aggregate.Repo.Pg.SnapshottedTest do
 
   alias Core.Config
   alias Core.Context
+  alias Core.DAO.Transact
   alias Core.Es.Aggregate.Load.Request
   alias Core.Es.Aggregate.Repo.Pg.Snapshot
   alias Core.Es.Personal.Port
   alias Core.EsFixture.Account
-  alias Core.Helper.Transact
   alias Core.Telemetry
 
   @repo Account.Repo.Pg.Snapshotted

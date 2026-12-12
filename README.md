@@ -256,7 +256,7 @@ end
 ## Что предоставляет потребитель
 
 1. **`Ecto.Repo`** — через `Core.DAO`: это `use Ecto.Repo` плюс обёртка `transact/1,2`
-   и `transaction/1,2` в `Core.Helper.AfterCommit.wrap/1`, без которой after-commit хуки
+   и `transaction/1,2` в `Core.DAO.AfterCommit.wrap/1`, без которой after-commit хуки
    (wake поллера outbox и читателей проекций, эталон `Repo.Sc` в `Repo.Pg.StateStored`) молча не
    выполняются:
 

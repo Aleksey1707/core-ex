@@ -28,7 +28,7 @@ defmodule Core.Repo.Sc do
   эталонами. В чужом процессе он создаёт собственную таблицу, а прежнюю не трогает.
 
   Эталон в ETS расходится с БД только при прямом `Repo.Pg.put_baseline/3` внутри транзакции:
-  штатная запись регистрирует эталон после commit (`Helper.AfterCommit.register/1`).
+  штатная запись регистрирует эталон после commit (`Core.DAO.AfterCommit.register/1`).
   """
 
   alias Core.Context

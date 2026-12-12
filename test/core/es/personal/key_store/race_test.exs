@@ -3,9 +3,9 @@ defmodule Core.Es.Personal.KeyStore.RaceTest do
   # `async: false` и уборка строк ключей после теста.
   use ExUnit.Case, async: false
 
+  alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es.Personal.KeyStore.Pg
-  alias Core.Helper.Transact
   alias Core.TestRepo
   alias Ecto.Adapters.SQL.Sandbox
 

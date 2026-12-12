@@ -8,10 +8,10 @@ defmodule Core.Es.Projection.AwaitCommitTest do
   import Ecto.Query, only: [from: 2]
 
   alias Core.Config
+  alias Core.DAO.Transact
   alias Core.Es
   alias Core.EsFixture
   alias Core.EsFixture.Account
-  alias Core.Helper.Transact
   alias Core.Telemetry
   alias Core.TestRepo
   alias Ecto.Adapters.SQL.Sandbox

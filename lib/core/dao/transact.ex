@@ -1,4 +1,4 @@
-defmodule Core.Helper.Transact do
+defmodule Core.DAO.Transact do
   @moduledoc """
   Обёртка над `c:Ecto.Repo.transact/2` для CQS-команд.
 

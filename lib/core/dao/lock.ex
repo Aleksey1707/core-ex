@@ -1,4 +1,4 @@
-defmodule Core.Helper.Lock do
+defmodule Core.DAO.Lock do
   @moduledoc """
   Блокировки уровня БД (PostgreSQL advisory locks).
 
@@ -100,7 +100,7 @@ defmodule Core.Helper.Lock do
 
   defp ensure_outside_transaction!(true) do
     raise ArgumentError,
-          "Core.Helper.Lock.with_advisory!: вызван внутри транзакции — сессионная блокировка " <>
+          "Core.DAO.Lock.with_advisory!: вызван внутри транзакции — сессионная блокировка " <>
             "пережила бы её откат"
   end
 
