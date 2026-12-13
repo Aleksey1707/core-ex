@@ -901,11 +901,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Response Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         },
         "overrides": []
@@ -950,11 +952,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Response Size",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "decbytes"
         },
         "overrides": []
@@ -999,11 +1003,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Requests",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "locale"
         },
         "overrides": []
@@ -1048,11 +1054,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Requests",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -1123,11 +1131,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Channel joins",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -1244,11 +1254,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Response Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         },
         "overrides": []
@@ -1307,11 +1319,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Channel joins",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -1423,11 +1437,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Response Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         },
         "overrides": []

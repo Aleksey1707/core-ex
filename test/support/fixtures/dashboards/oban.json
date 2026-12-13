@@ -696,11 +696,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Execution Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         },
         "overrides": []
@@ -745,11 +747,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "In Queue Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         },
         "overrides": []
@@ -794,11 +798,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Job Attempts",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "locale"
         },
         "overrides": []
@@ -1001,11 +1007,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Execution Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         },
         "overrides": []
@@ -1050,11 +1058,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "In Queue Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         },
         "overrides": []
@@ -1099,11 +1109,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Job Attempts",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "locale"
         },
         "overrides": []
@@ -1162,11 +1174,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Jobs",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -1211,11 +1225,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Jobs",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -1260,11 +1276,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Jobs",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -1309,11 +1327,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Jobs",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -1516,6 +1536,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Jobs",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1565,6 +1586,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Jobs",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1614,6 +1636,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Jobs",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1917,11 +1940,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Circuit Trips",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []
@@ -1966,11 +1991,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Number of Circuit Opens",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "short"
         },
         "overrides": []

@@ -790,7 +790,7 @@
                     "text": "Thread Pool Size",
                     "to": "",
                     "type": 1,
-                    "value": "beam_system_thread_pool_size_info"
+                    "value": "my_app_prom_ex_beam_system_thread_pool_size_info"
                   }
                 ]
               }
@@ -812,7 +812,7 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "{__name__=~\"my_app_prom_ex_beam_system_ets_limit_info|my_app_prom_ex_beam_system_port_limit_info|my_app_prom_ex_beam_system_process_limit_info|my_app_prom_ex_beam_system_atom_limit_info\", job=\"$job\", instance=\"$instance\"}",
+          "expr": "{__name__=~\"my_app_prom_ex_beam_system_ets_limit_info|my_app_prom_ex_beam_system_port_limit_info|my_app_prom_ex_beam_system_process_limit_info|my_app_prom_ex_beam_system_atom_limit_info|my_app_prom_ex_beam_system_thread_pool_size_info\", job=\"$job\", instance=\"$instance\"}",
           "format": "table",
           "instant": true,
           "interval": "",
@@ -1010,6 +1010,7 @@
               "type": 1
             }
           ],
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1099,6 +1100,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Garbage Collections",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1124,7 +1126,55 @@
           },
           "unit": "locale"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Garbage Collections"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "left"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Garbage Collections"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Bytes Reclaimed"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Reclaimed Bytes"
+              },
+              {
+                "id": "custom.scaleDistribution",
+                "value": {
+                  "log": 2,
+                  "type": "log"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 15,
@@ -1173,6 +1223,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Normal Run Queue (-) / Normal Tasks (+)",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1247,6 +1298,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Dirty Run Queue (-) / Dirty Tasks (+)",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1321,6 +1373,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Reduction Count (in Millions)",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1346,7 +1399,48 @@
           },
           "unit": "locale"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reductions"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "left"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Reduction Count (in Millions)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Context Switches"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Context Switch Count"
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 15,
@@ -1395,6 +1489,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Processes",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1409,6 +1504,7 @@
               "type": 1
             }
           ],
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1462,6 +1558,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Atoms",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1476,6 +1573,7 @@
               "type": 1
             }
           ],
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1529,6 +1627,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Data Received (-) / Data Sent (+)",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1602,6 +1701,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Tables",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1616,6 +1716,7 @@
               "type": 1
             }
           ],
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -1669,6 +1770,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Ports",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
@@ -1683,6 +1785,7 @@
               "type": 1
             }
           ],
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [

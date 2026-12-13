@@ -65,6 +65,72 @@ defmodule Core.PromEx.DashboardsStandardTest do
     refute Map.has_key?(panel, "transformations")
   end
 
+  test "beam: Garbage Collection — вторая ось bytes с лог-шкалой и подписями" do
+    panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam)), "Garbage Collection")
+    defaults = panel["fieldConfig"]["defaults"]
+
+    assert defaults["unit"] == "locale"
+    assert defaults["custom"]["axisLabel"] == "Garbage Collections"
+
+    assert properties(panel, "Garbage Collections") == [
+             %{"id" => "custom.axisPlacement", "value" => "left"},
+             %{"id" => "unit", "value" => "locale"},
+             %{"id" => "custom.axisLabel", "value" => "Garbage Collections"}
+           ]
+
+    assert properties(panel, "Bytes Reclaimed") == [
+             %{"id" => "custom.axisPlacement", "value" => "right"},
+             %{"id" => "unit", "value" => "bytes"},
+             %{"id" => "custom.axisLabel", "value" => "Reclaimed Bytes"},
+             %{"id" => "custom.scaleDistribution", "value" => %{"type" => "log", "log" => 2}}
+           ]
+  end
+
+  test "beam: VM Load — Context Switches на правой оси" do
+    panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam)), "VM Load")
+
+    assert properties(panel, "Context Switches") == [
+             %{"id" => "custom.axisPlacement", "value" => "right"},
+             %{"id" => "unit", "value" => "locale"},
+             %{"id" => "custom.axisLabel", "value" => "Context Switch Count"}
+           ]
+  end
+
+  test "мигрированные панели сохраняют подпись и min левой оси" do
+    beam = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
+    allocated = panel(beam, "Allocated Memory")
+
+    assert allocated["fieldConfig"]["defaults"]["min"] == 0
+    refute Map.has_key?(allocated["fieldConfig"]["defaults"]["custom"], "axisLabel")
+
+    processes = panel(beam, "Active BEAM Processes")
+    assert processes["fieldConfig"]["defaults"]["min"] == 0
+    assert processes["fieldConfig"]["defaults"]["custom"]["axisLabel"] == "Processes"
+
+    phoenix = Jason.decode!(Dashboards.render(PromExFixture.Standard, :phoenix))
+    requests = panel(phoenix, "Path Requests")
+    assert requests["fieldConfig"]["defaults"]["min"] == 0
+    assert requests["fieldConfig"]["defaults"]["custom"]["axisLabel"] == "Requests"
+  end
+
+  test "beam: System Limits — Thread Pool Size в regex и mapping" do
+    dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
+    panel = panel(dashboard, "System Limits")
+    [target] = panel["targets"]
+
+    assert target["expr"] =~ "my_app_prom_ex_beam_system_thread_pool_size_info"
+    assert system_limit_mapping(panel, "Thread Pool Size") == "my_app_prom_ex_beam_system_thread_pool_size_info"
+  end
+
+  test "beam: префикс System Limits — из beam_metric_prefix, а не литерал" do
+    dashboard = Jason.decode!(Dashboards.render(PromExFixture.BeamPrefix, :beam))
+    panel = panel(dashboard, "System Limits")
+    [target] = panel["targets"]
+
+    assert target["expr"] =~ "custom_beam_system_thread_pool_size_info"
+    assert system_limit_mapping(panel, "Thread Pool Size") == "custom_beam_system_thread_pool_size_info"
+  end
+
   test "application: панели меток получают labelsToFields" do
     dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :application))
 
@@ -164,7 +230,8 @@ defmodule Core.PromEx.DashboardsStandardTest do
                "lineWidth" => 2,
                "fillOpacity" => 10,
                "drawStyle" => "line",
-               "showPoints" => "never"
+               "showPoints" => "never",
+               "axisLabel" => "Response Time"
              }
 
       assert migrated["options"] == %{
@@ -183,6 +250,67 @@ defmodule Core.PromEx.DashboardsStandardTest do
                ~w(yaxes yaxis xaxis legend tooltip lines fill points bars thresholds pluginVersion),
                &(not Map.has_key?(migrated, &1))
              )
+    end
+
+    test "вторая ось: seriesOverrides → overrides byName с осью, единицей, подписью и лог-шкалой" do
+      existing = %{
+        "matcher" => %{"id" => "byName", "options" => "Keep"},
+        "properties" => [%{"id" => "unit", "value" => "short"}]
+      }
+
+      graph = %{
+        "type" => "graph",
+        "title" => "P",
+        "targets" => [],
+        "yaxes" => [
+          %{"format" => "locale", "label" => "Left", "min" => "0", "max" => "2048", "logBase" => 2},
+          %{"format" => "bytes", "label" => "Right", "min" => "0", "max" => "1024", "logBase" => 2}
+        ],
+        "seriesOverrides" => [
+          %{"alias" => "Left Series", "yaxis" => 1},
+          %{"alias" => "Right Series", "yaxis" => 2},
+          %{"alias" => "Ignored", "yaxis" => 3}
+        ],
+        "fieldConfig" => %{"defaults" => %{"custom" => %{}}, "overrides" => [existing]}
+      }
+
+      [panel] = Dashboards.migrate_graph_panels(%{"panels" => [graph]})["panels"]
+      defaults = panel["fieldConfig"]["defaults"]
+
+      assert defaults["unit"] == "locale"
+      assert defaults["min"] == 0
+      assert defaults["max"] == 2048
+
+      assert defaults["custom"] == %{
+               "lineWidth" => 1,
+               "fillOpacity" => 0,
+               "drawStyle" => "line",
+               "showPoints" => "never",
+               "axisLabel" => "Left",
+               "scaleDistribution" => %{"type" => "log", "log" => 2}
+             }
+
+      assert panel["fieldConfig"]["overrides"] == [
+               existing,
+               %{
+                 "matcher" => %{"id" => "byName", "options" => "Left Series"},
+                 "properties" => [
+                   %{"id" => "custom.axisPlacement", "value" => "left"},
+                   %{"id" => "unit", "value" => "locale"},
+                   %{"id" => "custom.axisLabel", "value" => "Left"},
+                   %{"id" => "custom.scaleDistribution", "value" => %{"type" => "log", "log" => 2}}
+                 ]
+               },
+               %{
+                 "matcher" => %{"id" => "byName", "options" => "Right Series"},
+                 "properties" => [
+                   %{"id" => "custom.axisPlacement", "value" => "right"},
+                   %{"id" => "unit", "value" => "bytes"},
+                   %{"id" => "custom.axisLabel", "value" => "Right"},
+                   %{"id" => "custom.scaleDistribution", "value" => %{"type" => "log", "log" => 2}}
+                 ]
+               }
+             ]
     end
 
     test "points → showPoints always" do
@@ -227,4 +355,25 @@ defmodule Core.PromEx.DashboardsStandardTest do
   defp panel(dashboard, title), do: Enum.find(panels(dashboard), &(&1["title"] == title))
 
   defp panels(dashboard), do: Enum.flat_map(dashboard["panels"], &[&1 | Map.get(&1, "panels", [])])
+
+  defp properties(panel, name) do
+    panel["fieldConfig"]["overrides"]
+    |> Enum.find(&(&1["matcher"]["options"] == name))
+    |> Map.fetch!("properties")
+  end
+
+  defp system_limit_mapping(panel, text) do
+    panel["fieldConfig"]["overrides"]
+    |> Enum.flat_map(& &1["properties"])
+    |> Enum.find_value(fn
+      %{"id" => "mappings", "value" => mappings} ->
+        Enum.find_value(mappings, fn
+          %{"text" => ^text, "value" => value} -> value
+          _ -> nil
+        end)
+
+      _ ->
+        nil
+    end)
+  end
 end

@@ -5,7 +5,8 @@ defmodule Core.PromExFixture do
   приложения в заголовке и с неверным его типом, с порогами и префиксом из `dashboard_assigns/0`, с
   префиксом и единицей длительности из опций плагина, без плагинов подсистем, без `datasource_id`, с
   плагинами es и cache; с плагинами процессов, памяти контейнера и внешних вызовов со своими опциями и
-  порогами; с `Core.Mq.PromEx` и разными наборами опций читателей.
+  порогами; с префиксом beam из `dashboard_assigns/0`; с `Core.Mq.PromEx` и разными наборами опций
+  читателей.
   """
 
   @doc false
@@ -118,6 +119,19 @@ defmodule Core.PromExFixture do
 
     @impl true
     def dashboard_assigns, do: [datasource_id: "prometheus", default_selected_interval: "30s"]
+  end
+
+  defmodule BeamPrefix do
+    @moduledoc "Плагин beam с префиксом метрик из `dashboard_assigns/0`."
+
+    use PromEx,
+      otp_app: :my_app
+
+    @impl true
+    def plugins, do: [PromEx.Plugins.Beam]
+
+    @impl true
+    def dashboard_assigns, do: [datasource_id: "prometheus", beam_metric_prefix: "custom_beam"]
   end
 
   defmodule Custom do

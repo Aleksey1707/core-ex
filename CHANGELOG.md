@@ -133,7 +133,11 @@
   плагина в `plugins/0`), `Core.PromEx.Dashboards.defaults/1` включает их, `standard/0` — единственный
   API имён штатных дашбордов (`standard?/1` нет), а `stale/2` / `assert_fresh!/2` покрывают их
   наравне с подсистемными. Панели `graph` мигрируют в `timeseries`
-  Grafana 11, снимаются мёртвые аннотации и демо-значения переменных; панели-метки (`Application
+  Grafana 11 с сохранением осей: единица, подпись, `min`/`max` и лог-шкала левой оси переходят в
+  `fieldConfig`, вторая ось — в `fieldConfig.overrides` с `axisPlacement: right` из
+  `seriesOverrides` (панели Garbage Collection и VM Load снова с двумя осями); в `System Limits`
+  строка Thread Pool Size берётся с префиксом метрик приложения. Снимаются мёртвые аннотации и
+  демо-значения переменных; панели-метки (`Application
   Name`, `Application Version`, `Application Modules Loaded`, `Application Git SHA`, `Application
   Git Author`, `Server URL`) получают `labelsToFields`, а панель `OTP Major Version` рендерится как
   в шаблоне PromEx — без `labelsToFields` и фильтра несуществующей метки `version`: PromEx отдаёт

@@ -439,21 +439,26 @@ defmodule Core.PromEx.Dashboards do
 
   defp standard_fixes(dashboard, name, assigns) do
     dashboard
-    |> fix_panels(name)
+    |> fix_panels(name, assigns)
     |> drop_tag_annotations()
     |> Map.put("refresh", Keyword.fetch!(assigns, :dashboard_refresh))
   end
 
-  defp fix_panels(dashboard, :application), do: update_panels(dashboard, &fix_application_panel/1)
-  defp fix_panels(dashboard, :phoenix), do: update_panels(dashboard, &fix_phoenix_panel/1)
+  defp fix_panels(dashboard, :application, _assigns), do: update_panels(dashboard, &fix_application_panel/1)
+  defp fix_panels(dashboard, :phoenix, _assigns), do: update_panels(dashboard, &fix_phoenix_panel/1)
 
-  defp fix_panels(dashboard, :oban) do
+  defp fix_panels(dashboard, :beam, assigns) do
+    prefix = Keyword.fetch!(assigns, :beam_metric_prefix)
+    update_panels(dashboard, &fix_beam_panel(&1, prefix))
+  end
+
+  defp fix_panels(dashboard, :oban, _assigns) do
     dashboard
     |> update_panels(&fix_oban_panel/1)
     |> blank_oban_variables()
   end
 
-  defp fix_panels(dashboard, _name), do: dashboard
+  defp fix_panels(dashboard, _name, _assigns), do: dashboard
 
   defp update_panels(%{"panels" => panels} = dashboard, fun) when is_list(panels),
     do: %{dashboard | "panels" => Enum.map(panels, &update_panel(&1, fun))}
@@ -505,6 +510,66 @@ defmodule Core.PromEx.Dashboards do
   end
 
   defp fix_phoenix_panel(panel), do: panel
+
+  defp fix_beam_panel(%{"title" => "System Limits"} = panel, prefix) do
+    metric = "#{prefix}_system_thread_pool_size_info"
+
+    panel
+    |> put_thread_pool_targets(metric)
+    |> put_thread_pool_overrides(metric)
+  end
+
+  defp fix_beam_panel(panel, _prefix), do: panel
+
+  defp put_thread_pool_targets(%{"targets" => targets} = panel, metric) when is_list(targets) do
+    targets =
+      Enum.map(targets, fn
+        %{"expr" => expr} = target when is_binary(expr) ->
+          Map.put(target, "expr", put_thread_pool_expr(expr, metric))
+
+        target ->
+          target
+      end)
+
+    Map.put(panel, "targets", targets)
+  end
+
+  defp put_thread_pool_targets(panel, _metric), do: panel
+
+  defp put_thread_pool_expr(expr, metric) do
+    Regex.replace(~r/__name__=~"([^"]*)"/, expr, fn match, names ->
+      if String.contains?(names, metric),
+        do: match,
+        else: ~s(__name__=~"#{names}|#{metric}")
+    end)
+  end
+
+  defp put_thread_pool_overrides(%{"fieldConfig" => %{"overrides" => overrides} = field_config} = panel, metric)
+       when is_list(overrides) do
+    overrides = Enum.map(overrides, &put_thread_pool_override(&1, metric))
+
+    Map.put(panel, "fieldConfig", Map.put(field_config, "overrides", overrides))
+  end
+
+  defp put_thread_pool_overrides(panel, _metric), do: panel
+
+  defp put_thread_pool_override(%{"properties" => properties} = override, metric) when is_list(properties) do
+    Map.put(override, "properties", Enum.map(properties, &put_thread_pool_property(&1, metric)))
+  end
+
+  defp put_thread_pool_override(override, _metric), do: override
+
+  defp put_thread_pool_property(%{"id" => "mappings", "value" => mappings} = property, metric)
+       when is_list(mappings) do
+    Map.put(property, "value", Enum.map(mappings, &put_thread_pool_mapping_value(&1, metric)))
+  end
+
+  defp put_thread_pool_property(property, _metric), do: property
+
+  defp put_thread_pool_mapping_value(%{"text" => "Thread Pool Size"} = mapping, metric),
+    do: Map.put(mapping, "value", metric)
+
+  defp put_thread_pool_mapping_value(mapping, _metric), do: mapping
 
   defp put_labels_to_fields(panel) do
     transformations = Map.get(panel, "transformations") || []
@@ -595,11 +660,14 @@ defmodule Core.PromEx.Dashboards do
   Мигрировать панели `graph` дашборда в `timeseries` Grafana 11 — декодированный JSON дашборда.
 
   Панель `graph` теряет angular-ключи (`yaxes`, `xaxis`, `legend`, `tooltip`, `lines`, `fill`,
-  `points`, `bars`, `thresholds` и др.); единица оси (`yaxes[0].format`) переносится в
-  `fieldConfig.defaults.unit`, `lineWidth`, `fillOpacity`, `drawStyle` и `showPoints` — в
-  `fieldConfig.defaults.custom`, легенда становится таблицей справа (`lastNotNull`, `max`,
-  сортировка по `max` desc), подсказка — `multi`. Панели других типов не меняются; повторный вызов
-  на мигрированном дашборде ничего не меняет.
+  `points`, `bars`, `thresholds` и др.). Оси переносятся в `fieldConfig`: `yaxes[0].format` — в
+  `fieldConfig.defaults.unit`, `label` — в `fieldConfig.defaults.custom.axisLabel`, `min` и `max` — в
+  `fieldConfig.defaults.min` и `max`, `logBase > 1` — в `fieldConfig.defaults.custom.scaleDistribution`.
+  `seriesOverrides` с `yaxis` становятся `fieldConfig.overrides` с matcher `byName`: `axisPlacement`
+  (`left`/`right`), `unit`, `axisLabel` и `scaleDistribution` выбранной оси; существующие overrides
+  сохраняются. `lineWidth`, `fillOpacity`, `drawStyle` и `showPoints` — в `fieldConfig.defaults.custom`,
+  легенда становится таблицей справа (`lastNotNull`, `max`, сортировка по `max` desc), подсказка —
+  `multi`. Панели других типов не меняются; повторный вызов на мигрированном дашборде ничего не меняет.
   """
   @spec migrate_graph_panels(map()) :: map()
 
@@ -626,17 +694,142 @@ defmodule Core.PromEx.Dashboards do
   defp migrate_panel(panel), do: panel
 
   defp put_timeseries_field_config(panel) do
-    axis = List.first(Map.get(panel, "yaxes", [])) || %{}
+    axes = Map.get(panel, "yaxes") || []
+    axis = List.first(axes) || %{}
     field_config = Map.get(panel, "fieldConfig") || %{}
     defaults = Map.get(field_config, "defaults") || %{}
     custom = Map.get(defaults, "custom") || %{}
 
     defaults =
       defaults
-      |> Map.put("unit", Map.get(axis, "format", "short"))
-      |> Map.put("custom", Map.merge(custom, timeseries_custom(panel)))
+      |> Map.put("unit", Map.get(axis, "format") || "short")
+      |> put_axis_bounds(axis)
+      |> Map.put("custom", put_axis_custom(custom, panel, axis))
 
-    Map.put(panel, "fieldConfig", Map.put(field_config, "defaults", defaults))
+    field_config =
+      field_config
+      |> Map.put("defaults", defaults)
+      |> put_series_overrides(panel, axes)
+
+    Map.put(panel, "fieldConfig", field_config)
+  end
+
+  defp put_axis_custom(custom, panel, axis) do
+    custom
+    |> Map.merge(timeseries_custom(panel))
+    |> put_axis_label(axis)
+    |> put_scale_distribution(axis)
+  end
+
+  defp put_axis_bounds(defaults, axis) do
+    defaults
+    |> put_axis_bound("min", Map.get(axis, "min"))
+    |> put_axis_bound("max", Map.get(axis, "max"))
+  end
+
+  defp put_axis_bound(defaults, _key, nil), do: defaults
+
+  defp put_axis_bound(defaults, key, value) do
+    case axis_number(value) do
+      nil -> defaults
+      number -> Map.put(defaults, key, number)
+    end
+  end
+
+  defp axis_number(value) when is_number(value), do: value
+
+  defp axis_number(value) when is_binary(value) do
+    case Integer.parse(value) do
+      {number, ""} -> number
+      _ -> axis_float(value)
+    end
+  end
+
+  defp axis_number(_value), do: nil
+
+  defp axis_float(value) do
+    case Float.parse(value) do
+      {number, ""} -> number
+      _ -> nil
+    end
+  end
+
+  defp put_axis_label(custom, axis) do
+    case axis_label(axis) do
+      nil -> custom
+      label -> Map.put(custom, "axisLabel", label)
+    end
+  end
+
+  defp axis_label(axis) do
+    case Map.get(axis, "label") do
+      label when is_binary(label) and label != "" -> label
+      _ -> nil
+    end
+  end
+
+  defp put_scale_distribution(custom, axis) do
+    case scale_distribution(axis) do
+      nil -> custom
+      distribution -> Map.put(custom, "scaleDistribution", distribution)
+    end
+  end
+
+  defp scale_distribution(%{"logBase" => base}) when is_number(base) and base > 1,
+    do: %{"type" => "log", "log" => base}
+
+  defp scale_distribution(_axis), do: nil
+
+  defp put_series_overrides(field_config, panel, axes) do
+    case axis_overrides(Map.get(panel, "seriesOverrides") || [], axes) do
+      [] -> field_config
+      overrides -> Map.put(field_config, "overrides", Map.get(field_config, "overrides", []) ++ overrides)
+    end
+  end
+
+  defp axis_overrides(series_overrides, axes) do
+    for %{"alias" => alias_name, "yaxis" => index} <- series_overrides,
+        is_binary(alias_name),
+        index in [1, 2],
+        axis = Enum.at(axes, index - 1),
+        axis != nil,
+        do: %{
+          "matcher" => %{"id" => "byName", "options" => alias_name},
+          "properties" => axis_properties(axis, index)
+        }
+  end
+
+  defp axis_properties(axis, index) do
+    placement =
+      if index == 2,
+        do: "right",
+        else: "left"
+
+    [
+      %{"id" => "custom.axisPlacement", "value" => placement}
+      | axis_unit_property(axis) ++ axis_label_property(axis) ++ axis_scale_property(axis)
+    ]
+  end
+
+  defp axis_unit_property(axis) do
+    case Map.get(axis, "format") do
+      unit when is_binary(unit) and unit != "" -> [%{"id" => "unit", "value" => unit}]
+      _ -> []
+    end
+  end
+
+  defp axis_label_property(axis) do
+    case axis_label(axis) do
+      nil -> []
+      label -> [%{"id" => "custom.axisLabel", "value" => label}]
+    end
+  end
+
+  defp axis_scale_property(axis) do
+    case scale_distribution(axis) do
+      nil -> []
+      distribution -> [%{"id" => "custom.scaleDistribution", "value" => distribution}]
+    end
   end
 
   defp timeseries_custom(panel) do

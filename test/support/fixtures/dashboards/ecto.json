@@ -612,11 +612,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Response Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         }
       },
@@ -732,11 +734,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Response Time",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "ms"
         }
       },
@@ -852,11 +856,13 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Source Operations",
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
             "showPoints": "never"
           },
+          "min": 0,
           "unit": "locale"
         },
         "overrides": []
