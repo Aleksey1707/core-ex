@@ -306,6 +306,12 @@
       "timeFrom": null,
       "timeShift": null,
       "title": "Application Name",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {}
+        }
+      ],
       "type": "stat"
     },
     {
@@ -362,6 +368,12 @@
       "timeFrom": null,
       "timeShift": null,
       "title": "Application Git SHA",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {}
+        }
+      ],
       "type": "stat"
     },
     {
@@ -418,6 +430,12 @@
       "timeFrom": null,
       "timeShift": null,
       "title": "Application Git Author",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {}
+        }
+      ],
       "type": "stat"
     },
     {
@@ -474,6 +492,12 @@
       "timeFrom": null,
       "timeShift": null,
       "title": "Application Version",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {}
+        }
+      ],
       "type": "stat"
     },
     {
@@ -530,6 +554,12 @@
       "timeFrom": null,
       "timeShift": null,
       "title": "Application Modules Loaded",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {}
+        }
+      ],
       "type": "stat"
     }
   ],

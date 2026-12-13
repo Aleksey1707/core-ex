@@ -646,6 +646,10 @@ PromEx — одной задачей `mix core.dashboards.export`.
   angular-полей, легенда — таблица справа, подсказка — `multi`; мёртвые аннотации и демо-значения
   переменных снимаются. Pipeline ключуется по заголовкам и expr панелей PromEx; дрейф при
   обновлении prom_ex ловят golden-выгрузки теста библиотеки.
+- Панели штатных дашбордов, выбирающие поле по метке, получают `labelsToFields`: `Application
+  Name`, `Application Version`, `Application Modules Loaded`, `Application Git SHA`, `Application
+  Git Author`, `Server URL`. `OTP Major Version` остаётся как в шаблоне PromEx: метрика не несёт
+  метку `version`, версия — значение.
 - `dashboard_refresh` в `dashboard_assigns/0` — интервал обновления, умолчание `"15s"`.
 - `stale/2` / `assert_fresh!/2` покрывают оба набора; `surplus/2` / `assert_no_surplus!/2` —
   выгрузки вне `defaults/1` (файл остался после смены `plugins/0`). Нормы потребителя —

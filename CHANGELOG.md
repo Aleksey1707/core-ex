@@ -133,7 +133,11 @@
   плагина в `plugins/0`), `Core.PromEx.Dashboards.defaults/1` включает их, `standard/0` — единственный
   API имён штатных дашбордов (`standard?/1` нет), а `stale/2` / `assert_fresh!/2` покрывают их
   наравне с подсистемными. Панели `graph` мигрируют в `timeseries`
-  Grafana 11, снимаются мёртвые аннотации и демо-значения переменных. Было: штатный дашборд —
+  Grafana 11, снимаются мёртвые аннотации и демо-значения переменных; панели-метки (`Application
+  Name`, `Application Version`, `Application Modules Loaded`, `Application Git SHA`, `Application
+  Git Author`, `Server URL`) получают `labelsToFields`, а панель `OTP Major Version` рендерится как
+  в шаблоне PromEx — без `labelsToFields` и фильтра несуществующей метки `version`: PromEx отдаёт
+  версию значением метрики, и фильтр оставлял панель без данных. Было: штатный дашборд —
   выгрузка `mix prom_ex.dashboard.export` (или вендоренная копия), проверкой свежести не покрыт →
   стало: выгрузка `mix core.dashboards.export`, `mix prom_ex.dashboard.export` для штатных
   дашбордов больше не используется. Правка потребителя: переэкспортировать каталог

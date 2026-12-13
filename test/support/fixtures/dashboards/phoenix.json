@@ -238,6 +238,12 @@
         }
       ],
       "title": "Server URL",
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {}
+        }
+      ],
       "type": "stat"
     },
     {

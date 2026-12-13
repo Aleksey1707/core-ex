@@ -444,7 +444,7 @@ defmodule Core.PromEx.Dashboards do
     |> Map.put("refresh", Keyword.fetch!(assigns, :dashboard_refresh))
   end
 
-  defp fix_panels(dashboard, :beam), do: update_panels(dashboard, &fix_beam_panel/1)
+  defp fix_panels(dashboard, :application), do: update_panels(dashboard, &fix_application_panel/1)
   defp fix_panels(dashboard, :phoenix), do: update_panels(dashboard, &fix_phoenix_panel/1)
 
   defp fix_panels(dashboard, :oban) do
@@ -472,18 +472,24 @@ defmodule Core.PromEx.Dashboards do
     end
   end
 
-  @otp_version_panel "OTP Major Version"
+  @application_label_panels [
+    "Application Name",
+    "Application Version",
+    "Application Modules Loaded",
+    "Application Git SHA",
+    "Application Git Author"
+  ]
   @phoenix_http_panels ["Average HTTP Request Time", "Average HTTP Response Size"]
+  @phoenix_label_panels ["Server URL"]
   @oban_poll_interval "_init_poll_interval_milliseconds"
 
-  defp fix_beam_panel(%{"title" => @otp_version_panel, "type" => "stat"} = panel) do
-    Map.put(panel, "transformations", [
-      %{"id" => "labelsToFields", "options" => %{}},
-      %{"id" => "filterFieldsByName", "options" => %{"include" => %{"pattern" => "/^version$/"}}}
-    ])
-  end
+  defp fix_application_panel(%{"title" => title} = panel) when title in @application_label_panels,
+    do: put_labels_to_fields(panel)
 
-  defp fix_beam_panel(panel), do: panel
+  defp fix_application_panel(panel), do: panel
+
+  defp fix_phoenix_panel(%{"title" => title} = panel) when title in @phoenix_label_panels,
+    do: put_labels_to_fields(panel)
 
   defp fix_phoenix_panel(%{"title" => title, "targets" => targets} = panel) when title in @phoenix_http_panels do
     targets =
@@ -499,6 +505,14 @@ defmodule Core.PromEx.Dashboards do
   end
 
   defp fix_phoenix_panel(panel), do: panel
+
+  defp put_labels_to_fields(panel) do
+    transformations = Map.get(panel, "transformations") || []
+
+    if Enum.any?(transformations, &(&1["id"] == "labelsToFields")),
+      do: panel,
+      else: Map.put(panel, "transformations", [%{"id" => "labelsToFields", "options" => %{}} | transformations])
+  end
 
   defp fix_oban_panel(%{"title" => "Oban Time Limit Settings"} = panel) do
     panel

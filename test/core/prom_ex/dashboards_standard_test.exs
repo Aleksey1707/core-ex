@@ -59,11 +59,39 @@ defmodule Core.PromEx.DashboardsStandardTest do
     assert Jason.decode!(Dashboards.render(PromExFixture.Tuned, :beam))["refresh"] == "30s"
   end
 
-  test "beam: OTP Major Version читает метку version" do
+  test "beam: OTP Major Version не фильтрует несуществующую метку version" do
     panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam)), "OTP Major Version")
 
-    assert [%{"id" => "labelsToFields"}, %{"id" => "filterFieldsByName"}] = panel["transformations"]
-    assert get_in(panel, ["transformations", Access.at(1), "options", "include"]) == %{"pattern" => "/^version$/"}
+    refute Map.has_key?(panel, "transformations")
+  end
+
+  test "application: панели меток получают labelsToFields" do
+    dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :application))
+
+    for title <- [
+          "Application Name",
+          "Application Version",
+          "Application Modules Loaded",
+          "Application Git SHA",
+          "Application Git Author"
+        ] do
+      assert panel(dashboard, title)["transformations"] ==
+               [%{"id" => "labelsToFields", "options" => %{}}]
+    end
+
+    refute Map.has_key?(panel(dashboard, "Application Uptime"), "transformations")
+  end
+
+  test "phoenix: Server URL получает labelsToFields" do
+    dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :phoenix))
+
+    assert panel(dashboard, "Server URL")["transformations"] ==
+             [%{"id" => "labelsToFields", "options" => %{}}]
+
+    assert panel(dashboard, "Server Endpoint")["transformations"] ==
+             [%{"id" => "labelsToFields", "options" => %{}}]
+
+    refute Map.has_key?(panel(dashboard, "Apdex Score (Last 1h)"), "transformations")
   end
 
   test "phoenix: method в агрегациях среднего времени и размера" do

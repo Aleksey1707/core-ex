@@ -327,20 +327,6 @@
       "timeFrom": null,
       "timeShift": null,
       "title": "OTP Major Version",
-      "transformations": [
-        {
-          "id": "labelsToFields",
-          "options": {}
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "pattern": "/^version$/"
-            }
-          }
-        }
-      ],
       "type": "stat"
     },
     {
