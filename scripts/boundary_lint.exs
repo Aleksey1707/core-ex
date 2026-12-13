@@ -13,9 +13,11 @@
 # (`docs/rules/app/10-architecture.md`, «Раскладка»), проекция лежит в каталоге read-модели
 # (`docs/rules/app/13-repos.md`), а корень web состоит из поверхностей и модулей своей таблицы
 # (`docs/rules/app/15-web-api.md`), а точка входа не ссылается на `Query` контекста
-# (`docs/rules/app/10-architecture.md`, «Usecases»), а `Core.Helper` не тянет внешнюю библиотеку
-# (`docs/rules/20-agreements.md`, «Владение модулем»). Направления между контекстами держит Boundary
-# при сборке, а не линтер. Норму ввела библиотека, поэтому инструмент живёт здесь: потребитель
+# (`docs/rules/app/10-architecture.md`, «Usecases»), роли внутри контекста — агрегат не делает I/O,
+# транзакция и процесс агрегата живут в usecases (`docs/rules/app/10-architecture.md`, «Роли внутри
+# контекста»), а `Core.Helper` не тянет внешнюю библиотеку (`docs/rules/20-agreements.md», «Владение
+# модулем»). Направления между контекстами держит Boundary при сборке, а не линтер: линтер проверяет
+# роли внутри контекста. Норму ввела библиотека, поэтому инструмент живёт здесь: потребитель
 # зовёт скрипт из `deps/core/scripts/`, и путь правил в его сообщениях — от корня потребителя.
 
 defmodule BoundaryLint do
@@ -35,6 +37,8 @@ defmodule BoundaryLint do
   @repos_layout "deps/core/docs/rules/app/13-repos.md"
   @web_root "web-root"
   @entry_query "entry-query"
+  @aggregate_io "aggregate-io"
+  @orchestration_location "orchestration-location"
   @web_layout "deps/core/docs/rules/app/15-web-api.md"
   @agreements "docs/rules/20-agreements.md"
   @helper_purity "helper-purity"
@@ -134,6 +138,8 @@ defmodule BoundaryLint do
        web_root_violations(ast, path, known) ++
        entry_query_violations(ast, path, known) ++
        projection_violations(ast, path, root) ++
+       aggregate_io_violations(ast, path, root, known) ++
+       orchestration_violations(ast, path, root, known) ++
        context_key_violations(ast, path, mode, root) ++
        helper_purity_violations(ast, path, mode))
     |> Enum.reject(&allowed?(&1, markers))
@@ -151,7 +157,8 @@ defmodule BoundaryLint do
       roots: MapSet.new(),
       domain_roots: MapSet.new(),
       names: MapSet.new(),
-      web_anchors: %{}
+      web_anchors: %{},
+      entity_targets: MapSet.new()
     }
 
   defp known(files, _root) do
@@ -183,7 +190,14 @@ defmodule BoundaryLint do
           do: first
         ),
       domain_roots: for({%{parts: [root, :Domain | _rest]}, _} <- all, into: MapSet.new(), do: root),
-      names: names
+      names: names,
+      entity_targets:
+        for(
+          {%{entities: entities}, _markers} <- all,
+          entity <- entities,
+          into: MapSet.new(),
+          do: module_name(entity)
+        )
     }
 
     Map.put(known, :web_anchors, web_anchors(placed, known))
@@ -685,6 +699,129 @@ defmodule BoundaryLint do
       "данные отдаёт модуль usecases с декларацией"
   end
 
+  # ===== потребитель: роли внутри контекста =====
+
+  # Агрегат — доменное решение: I/O из его тела (репозиторий, чтение без проверки доступа, схема,
+  # транзакция, брокер, внешний вызов, инфраструктура) выносится в usecase, а хранилище — в
+  # репозиторий. Агрегат — модуль с `use Core.Es.Aggregate` или модуль, на который указывает
+  # `entity:` репозитория; сам репозиторий (`use Core.Repo*`) агрегатом не становится. Нарушение
+  # ставится на строку вызова, маркер гасит его по правилу.
+  defp aggregate_io_violations(_ast, _path, nil, _known), do: []
+
+  defp aggregate_io_violations(ast, path, _root, known) do
+    for module <- top_level_modules(ast),
+        aggregate?(module, known),
+        call <- module.calls,
+        io_call?(call),
+        do: violation(path, call_line(call), aggregate_io_message(module.name, call), @aggregate_io, @layout)
+  end
+
+  # ---
+
+  # Вложенный модуль агрегата живёт своей ролью: проверяется тело самого агрегата.
+  defp top_level_modules(ast) do
+    names = MapSet.new(top_modules(ast), &elem(&1, 0))
+
+    Enum.filter(modules(ast), &MapSet.member?(names, &1.name))
+  end
+
+  defp aggregate?(%{name: name, uses: uses}, known) do
+    not Enum.any?(uses, &repo_use?/1) and
+      ([:Core, :Es, :Aggregate] in uses or MapSet.member?(known.entity_targets, name))
+  end
+
+  defp repo_use?([:Core, :Repo | _rest]), do: true
+  defp repo_use?(_target), do: false
+
+  defp io_call?({[:Core | rest], fun, _arity, _line}), do: core_io_call?(rest, fun)
+  defp io_call?({[root | _rest], _fun, _arity, _line}) when root in [:Ecto, :Req, :Oban, :File], do: true
+  defp io_call?({parts, fun, arity, _line}), do: infra_io?(parts, fun, arity) or data_call?(parts)
+
+  # `Core.Repo` и прочие `Core.*` — не I/O агрегата: запрет про модули приложения.
+  defp core_io_call?([:Clock | _rest], _fun), do: false
+  defp core_io_call?([:Config], fun), do: fun in [:repo, :repo!]
+  defp core_io_call?([:External | _rest], _fun), do: true
+  defp core_io_call?([:Mq | _rest], _fun), do: true
+  defp core_io_call?([:PubSub | _rest], _fun), do: true
+  defp core_io_call?([:Es, :Store | _rest], _fun), do: true
+  defp core_io_call?([:DAO, :Lock | _rest], _fun), do: true
+  defp core_io_call?(_rest, _fun), do: false
+
+  # `StreamID.namespace/0` — доменное имя потока, а не обращение к инфраструктуре.
+  defp infra_io?([_root, :Infra | _rest] = parts, fun, arity),
+    do: not (List.last(parts) == :StreamID and fun == :namespace and arity == 0)
+
+  defp infra_io?(_parts, _fun, _arity), do: false
+
+  defp data_call?(parts), do: Enum.any?(parts, &(&1 in [:Repo, :ReadRepo])) or List.last(parts) == :Query
+
+  defp aggregate_io_message(aggregate, {parts, fun, _arity, _line}) do
+    "aggregate-io: агрегат #{aggregate} вызывает #{module_name(parts)}.#{fun} — I/O в доменном " <>
+      "решении (docs/rules/app/10-architecture.md, «Роли внутри контекста»)"
+  end
+
+  # ===== потребитель: место оркестрации =====
+
+  # Транзакция и процесс агрегата — оркестрация usecase; адаптер (`Repo.Pg`, `Process`) держит
+  # технику, а `Core.*` — публичный API библиотеки. Прочие функции тех же модулей не ограничены.
+  defp orchestration_violations(_ast, _path, nil, _known), do: []
+
+  defp orchestration_violations(ast, path, _root, _known) do
+    for module <- top_level_modules(ast),
+        call <- module.calls,
+        message <- orchestration_message(module.parts, call),
+        do: violation(path, call_line(call), message, @orchestration_location, @layout)
+  end
+
+  # ---
+
+  defp orchestration_message(module, {parts, fun, arity, _line}) do
+    cond do
+      transact_run?(parts, fun, arity) and not usecases?(module) ->
+        [orchestration_error(fun, arity)]
+
+      process_execute?(parts, fun) and not usecases?(module) ->
+        [orchestration_error(fun, arity)]
+
+      dao_transact_run?(parts, fun, arity) and not dao_allowed?(module) ->
+        [dao_orchestration_error(arity)]
+
+      true ->
+        []
+    end
+  end
+
+  defp transact_run?([:Core, :Es, :Transact], fun, arity) when fun in [:run, :run_counted] and arity in [1, 2], do: true
+  defp transact_run?(_parts, _fun, _arity), do: false
+
+  defp process_execute?([:Core | _rest], _fun), do: false
+  defp process_execute?(parts, fun), do: fun == :execute and List.last(parts) == :Process
+
+  defp dao_transact_run?([:Core, :DAO, :Transact], :run, arity) when arity in [2, 3], do: true
+  defp dao_transact_run?(_parts, _fun, _arity), do: false
+
+  defp usecases?(module), do: List.last(module) == :Usecases
+
+  # Процесс агрегата — модуль домена контекста с последним сегментом `Process`, а не любое имя.
+  defp aggregate_process?([_root, :Domain | _rest] = module), do: List.last(module) == :Process
+  defp aggregate_process?(_module), do: false
+
+  defp dao_allowed?(module),
+    do: usecases?(module) or aggregate_process?(module) or Enum.take(module, -2) == [:Repo, :Pg]
+
+  defp orchestration_error(fun, arity) do
+    "orchestration-location: #{fun}/#{arity} вне Usecases — транзакция и процесс агрегата в адаптере " <>
+      "(docs/rules/app/10-architecture.md, «Роли внутри контекста»)"
+  end
+
+  defp dao_orchestration_error(arity) do
+    "orchestration-location: Core.DAO.Transact.run/#{arity} вне Usecases — транзакция и процесс " <>
+      "агрегата в адаптере; разрешено в *.Usecases, *.Repo.Pg, <Root>.Domain.*.Process " <>
+      "(docs/rules/app/10-architecture.md, «Роли внутри контекста»)"
+  end
+
+  defp call_line({_parts, _fun, _arity, line}), do: line
+
   # ===== модули файла =====
 
   # Все модули файла с полными именами — верхнеуровневые, вложенные и `defprotocol` — вместе с `use`,
@@ -712,9 +849,22 @@ defmodule BoundaryLint do
       {module, env} ->
         inner = %{env | module: module}
         {_env, nested} = collect_modules(body, inner)
-        {_env, uses} = use_targets(body, inner)
+        {_env, calls} = use_calls(body, inner)
         {_env, refs} = references(body, inner)
-        {env, [%{parts: module, name: module_name(module), line: meta[:line], uses: uses, refs: refs} | nested]}
+        {_env, remote} = remote_calls(body, inner)
+
+        module =
+          %{
+            parts: module,
+            name: module_name(module),
+            line: meta[:line],
+            uses: Enum.map(calls, &elem(&1, 0)),
+            entities: for({target, _opts, entity} <- calls, repo_use?(target), entity, do: entity),
+            refs: refs,
+            calls: remote
+          }
+
+        {env, [module | nested]}
     end
   end
 
@@ -727,28 +877,81 @@ defmodule BoundaryLint do
 
   defp collected(nodes, env), do: Enum.flat_map(nodes, &elem(collect_modules(&1, env), 1))
 
-  defp use_targets({:__block__, _meta, exprs}, env) do
+  # `use` вместе с опциями: цель — разрешённый модуль, `entity:` — разрешённая сущность
+  # репозитория (агрегат state-stored, на который указывает `use Core.Repo*`).
+  defp use_calls({:__block__, _meta, exprs}, env) do
     Enum.reduce(exprs, {env, []}, fn expr, {env, found} ->
-      {env, more} = use_targets(expr, env)
+      {env, more} = use_calls(expr, env)
       {env, found ++ more}
     end)
   end
 
-  defp use_targets({:use, _meta, [{:__aliases__, _, parts} | _opts]}, env) do
+  defp use_calls({:use, _meta, [{:__aliases__, _, parts} | opts]}, env) do
     case expand(parts, env) do
       nil -> {env, []}
-      module -> {env, [module]}
+      module -> {env, [{module, opts, use_entity(opts, env)}]}
     end
   end
 
-  defp use_targets({:alias, _meta, [target | opts]}, env), do: {define_aliases(target, List.flatten(opts), env), []}
-  defp use_targets({kind, _meta, _args}, env) when kind in [:defmodule, :defprotocol, :quote], do: {env, []}
-  defp use_targets({form, _meta, args}, env) when is_list(args), do: {env, used([form | args], env)}
-  defp use_targets({left, right}, env), do: {env, used([left, right], env)}
-  defp use_targets(list, env) when is_list(list), do: {env, used(list, env)}
-  defp use_targets(_node, env), do: {env, []}
+  defp use_calls({:use, _meta, [{:__MODULE__, _, _} | opts]}, %{module: module} = env) when is_list(module),
+    do: {env, [{module, opts, use_entity(opts, env)}]}
 
-  defp used(nodes, env), do: Enum.flat_map(nodes, &elem(use_targets(&1, env), 1))
+  defp use_calls({:alias, _meta, [target | opts]}, env), do: {define_aliases(target, List.flatten(opts), env), []}
+  defp use_calls({kind, _meta, _args}, env) when kind in [:defmodule, :defprotocol, :quote], do: {env, []}
+  defp use_calls({form, _meta, args}, env) when is_list(args), do: {env, called([form | args], env)}
+  defp use_calls({left, right}, env), do: {env, called([left, right], env)}
+  defp use_calls(list, env) when is_list(list), do: {env, called(list, env)}
+  defp use_calls(_node, env), do: {env, []}
+
+  defp called(nodes, env), do: Enum.flat_map(nodes, &elem(use_calls(&1, env), 1))
+
+  defp use_entity([opts | _rest], env) when is_list(opts) do
+    case Enum.find(opts, &match?({:entity, _value}, &1)) do
+      {:entity, value} -> entity_module(value, env)
+      nil -> nil
+    end
+  end
+
+  defp use_entity(_opts, _env), do: nil
+
+  defp entity_module({:__aliases__, _meta, parts}, env), do: expand(parts, env)
+  defp entity_module({:__MODULE__, _meta, _args}, %{module: module}) when is_list(module), do: module
+  defp entity_module(_value, _env), do: nil
+
+  # Обходчик remote-вызовов: `{module_parts, fun, arity, line}`. `alias` разрешается через
+  # `define_aliases/3` по ходу тела, `&M.f/1` — имя функции, а не вызов; `&M.f(&1)` — вызов.
+  # Вложенные `defmodule` / `defprotocol` / `quote` не обходятся, как и в `references/2`.
+  defp remote_calls({:__block__, _meta, exprs}, env) do
+    Enum.reduce(exprs, {env, []}, fn expr, {env, found} ->
+      {env, more} = remote_calls(expr, env)
+      {env, found ++ more}
+    end)
+  end
+
+  defp remote_calls({:&, _meta, [{:/, _slash_meta, [_call, _arity]}]}, env), do: {env, []}
+
+  # Тип в `@spec` / `@type` — ссылка на модуль, а не вызов: I/O им не является.
+  defp remote_calls({:@, _meta, [{name, _name_meta, _args}]}, env)
+       when name in [:spec, :type, :typep, :opaque, :callback, :macrocallback],
+       do: {env, []}
+
+  defp remote_calls({{:., meta, [{:__aliases__, _, parts}, fun]}, _call_meta, args}, env) when is_list(args) do
+    {env, nested} = remote_calls(args, env)
+
+    case expand(parts, env) do
+      nil -> {env, nested}
+      module -> {env, [{module, fun, length(args), meta[:line]} | nested]}
+    end
+  end
+
+  defp remote_calls({:alias, _meta, [target | opts]}, env), do: {define_aliases(target, List.flatten(opts), env), []}
+  defp remote_calls({kind, _meta, _args}, env) when kind in [:defmodule, :defprotocol, :quote], do: {env, []}
+  defp remote_calls({form, _meta, args}, env) when is_list(args), do: {env, remote_children([form | args], env)}
+  defp remote_calls({left, right}, env), do: {env, remote_children([left, right], env)}
+  defp remote_calls(list, env) when is_list(list), do: {env, remote_children(list, env)}
+  defp remote_calls(_node, env), do: {env, []}
+
+  defp remote_children(nodes, env), do: Enum.flat_map(nodes, &elem(remote_calls(&1, env), 1))
 
   defp references({:__block__, _meta, exprs}, env) do
     Enum.reduce(exprs, {env, []}, fn expr, {env, found} ->

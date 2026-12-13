@@ -512,6 +512,30 @@
   шапки тестов. Правка потребителя: было `use ExUnit.Case, async: true` → стало
   `use ExUnit.Case,` и `  async: true`; `.credo.exs` не меняется.
 
+- **`boundary_lint` проверяет роли внутри контекста: `aggregate-io` и
+  `orchestration-location`.** Норма — `docs/rules/app/10-architecture.md`, «Роли
+  внутри контекста»: контекст остаётся одной Boundary, но доменное решение
+  не делает I/O, usecase оркестрирует, исходящий адаптер не выбирает,
+  не фильтрует и не сортирует по смыслу операции и не зовёт usecases.
+  Термины — `CONTEXT.md`, «Доменное решение», «Исходящий адаптер»;
+  решение — ADR-0115. Почему: сборка видит границу контекста, но не
+  роль модуля внутри неё, и адаптер с сортировкой оставался вне
+  проверки. Агрегат (`use Core.Es.Aggregate` или
+  `entity:` репозитория) не делает I/O: `Repo` / `ReadRepo` / `Query`,
+  `Ecto.*`, `Req.*`, `Oban.*`, `File.*`, `Core.Config.repo!/1` и
+  `repo/1`, `Core.External`, `Core.Mq`, `Core.PubSub`, `Core.Es.Store`,
+  `Core.DAO.Lock`, `<Root>.Infra.*`. Транзакция и процесс агрегата — в
+  usecase: `Core.Es.Transact.run/run_counted` и
+  `<Aggregate>.Process.execute` вне `*.Usecases`,
+  `Core.DAO.Transact.run/2,3` вне `*.Usecases`, `*.Repo.Pg` и
+  `<Root>.Domain.*.Process`. Шаг `boundary-check` (и
+  `boundary_lint --consumer`) начнёт падать на коде потребителя,
+  только в `lib/`. Было: агрегат зовёт `Repo` / `Ecto` / `Req`, а
+  транзакция живёт в контроллере или адаптере → стало: агрегат
+  возвращает решение, usecase зовёт решение и репозиторий в
+  транзакции. Осознанное отступление — маркер правила над `defmodule`
+  и раздел в `DEBT.md`.
+
 ### Новое
 
 - **Ожидание проекции по `wait:` — сгенерированные `awaited/3` и `awaited/4`.** `use

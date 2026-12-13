@@ -869,6 +869,278 @@ defmodule BoundaryLintTest do
     assert {_out, 0} = lint(dir)
   end
 
+  test "aggregate-io: ES-агрегат через alias вызывает репозиторий", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/order.ex", """
+    defmodule MyApp.Orders.Order do
+      alias Core.Es
+      use Es.Aggregate, event_codec: MyApp.Orders.Order.Event.Codec
+
+      def load(id), do: MyApp.Orders.Order.Repo.get(id)
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "lib/my_app/orders/order.ex:5: aggregate-io: агрегат MyApp.Orders.Order"
+    assert out =~ "вызывает MyApp.Orders.Order.Repo.get"
+    assert out =~ "правила — #{@layout}"
+    assert out =~ "нарушений — 1"
+  end
+
+  test "aggregate-io: state-stored агрегат по `entity:` через alias", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/item.ex", """
+    defmodule MyApp.Orders.Item do
+      use Core.Struct, fields: []
+
+      def touch(item), do: Ecto.Changeset.change(item)
+    end
+    """)
+
+    write(dir, "lib/my_app/orders/item/repo.ex", """
+    defmodule MyApp.Orders.Item.Repo do
+      alias MyApp.Orders.Item
+
+      use Core.Repo, entity: Item, only: [:get]
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "lib/my_app/orders/item.ex:4: aggregate-io: агрегат MyApp.Orders.Item"
+    assert out =~ "вызывает Ecto.Changeset.change"
+    refute out =~ "item/repo.ex"
+    assert out =~ "нарушений — 1"
+  end
+
+  test "aggregate-io: state-stored агрегат по `entity:` литералом", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/shipment.ex", """
+    defmodule MyApp.Orders.Shipment do
+      use Core.Struct, fields: []
+
+      def load(id), do: MyApp.Orders.Shipment.Repo.get(id)
+    end
+    """)
+
+    write(dir, "lib/my_app/orders/shipment/repo.ex", """
+    defmodule MyApp.Orders.Shipment.Repo do
+      use Core.Repo, entity: MyApp.Orders.Shipment, only: [:get]
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "lib/my_app/orders/shipment.ex:4: "
+    assert out =~ "вызывает MyApp.Orders.Shipment.Repo.get"
+    assert out =~ "нарушений — 1"
+  end
+
+  test "aggregate-io: `use Core.Struct` без `entity:` — не агрегат", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/value.ex", """
+    defmodule MyApp.Orders.Value do
+      use Core.Struct, fields: []
+
+      def load(id), do: MyApp.Orders.Value.Repo.get(id)
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "aggregate-io: опции `use`, capture `&M.f/1`, `Core.Clock` и `StreamID.namespace/0` разрешены",
+       %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/order.ex", """
+    defmodule MyApp.Orders.Order do
+      use Core.Es.Aggregate,
+        event_codec: MyApp.Orders.Order.Event.Codec,
+        resolver: MyApp.Orders.Order.Query
+
+      @type repo :: MyApp.Orders.Order.Repo.t()
+      @spec handler() :: repo()
+      def now, do: Core.Clock.utc_now()
+      def stream, do: MyApp.Infra.StreamID.namespace()
+      def handler, do: &MyApp.Orders.Order.Repo.get/1
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "aggregate-io: `Core.Config.repo!`, `Core.Mq`, `<Root>.Infra` в агрегате", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/order.ex", """
+    defmodule MyApp.Orders.Order do
+      use Core.Es.Aggregate, event_codec: MyApp.Orders.Order.Event.Codec
+
+      @repo Core.Config.repo!(MyApp.Orders.Order.Repo)
+
+      def publish, do: Core.Mq.publish(:orders, :placed)
+      def http, do: MyApp.Infra.Http.get("/orders")
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "lib/my_app/orders/order.ex:4: "
+    assert out =~ "вызывает Core.Config.repo!"
+    assert out =~ "lib/my_app/orders/order.ex:6: "
+    assert out =~ "вызывает Core.Mq.publish"
+    assert out =~ "lib/my_app/orders/order.ex:7: "
+    assert out =~ "вызывает MyApp.Infra.Http.get"
+    assert out =~ "нарушений — 3"
+  end
+
+  test "orchestration-location: транзакция и процесс агрегата — в usecases, адаптер и `Repo.Pg`", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/web/controller.ex", """
+    defmodule MyApp.Web.Controller do
+      def run(fun), do: Core.Es.Transact.run(fun)
+      def warn(fun), do: Core.Es.Transact.warn_in_transaction(fun)
+    end
+    """)
+
+    write(dir, "lib/my_app/client/usecases.ex", """
+    defmodule MyApp.Client.Usecases do
+      def run(fun), do: Core.Es.Transact.run(fun)
+      def counted(fun), do: Core.Es.Transact.run_counted(fun)
+      def process(id), do: MyApp.Orders.Order.Process.execute(id, :current, :cmd)
+    end
+    """)
+
+    write(dir, "lib/my_app/orders/repo/pg.ex", """
+    defmodule MyApp.Orders.Repo.Pg do
+      def run, do: Core.DAO.Transact.run(MyApp.Infra.DAO, fn -> :ok end)
+      def run_opts, do: Core.DAO.Transact.run(MyApp.Infra.DAO, fn -> :ok end, timeout: 100)
+    end
+    """)
+
+    write_index(dir, "Sales")
+
+    write(dir, "lib/my_app/domain/sales/order/process.ex", """
+    defmodule MyApp.Domain.Sales.Order.Process do
+      def run, do: Core.DAO.Transact.run(MyApp.Infra.DAO, fn -> :ok end)
+    end
+    """)
+
+    write(dir, "lib/my_app/web/process.ex", """
+    defmodule MyApp.Web.Process do
+      def run, do: Core.DAO.Transact.run(MyApp.Infra.DAO, fn -> :ok end)
+    end
+    """)
+
+    write(dir, "lib/my_app/web/dao.ex", """
+    defmodule MyApp.Web.Dao do
+      def run, do: Core.DAO.Transact.run(MyApp.Infra.DAO, fn -> :ok end)
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "lib/my_app/web/controller.ex:2: orchestration-location: run/1 вне Usecases"
+    assert out =~ "lib/my_app/web/dao.ex:2: orchestration-location: Core.DAO.Transact.run/2 вне Usecases"
+    assert out =~ "lib/my_app/web/process.ex:2: orchestration-location: Core.DAO.Transact.run/2"
+    assert out =~ "разрешено в *.Usecases, *.Repo.Pg, <Root>.Domain.*.Process"
+    refute out =~ "client/usecases.ex"
+    refute out =~ "sales/order/process.ex"
+    refute out =~ "orders/repo/pg.ex"
+    refute out =~ "warn_in_transaction"
+    assert out =~ "нарушений — 3"
+  end
+
+  test "aggregate-io: `Query`, `Req`, `Core.DAO.Lock` и `File` в агрегате", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/order.ex", """
+    defmodule MyApp.Orders.Order do
+      use Core.Es.Aggregate, event_codec: MyApp.Orders.Order.Event.Codec
+
+      def read, do: MyApp.Orders.Order.ReadRepo.get!(:id)
+      def query, do: MyApp.Orders.Order.Query.by_name("x")
+      def api, do: Req.get!("https://example.org")
+      def lock, do: Core.DAO.Lock.acquire!(MyApp.Infra.DAO, :stream, :owner)
+      def file, do: File.read!("/tmp/order")
+      def external, do: Core.External.call(fn -> :ok end, [])
+      def pubsub, do: Core.PubSub.broadcast(:orders, :placed)
+      def store, do: Core.Es.Store.read_stream(MyApp.Infra.Repo, :orders)
+      def job, do: Oban.insert(:job)
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "ReadRepo.get!"
+    assert out =~ "Query.by_name"
+    assert out =~ "Req.get!"
+    assert out =~ "Core.DAO.Lock.acquire!"
+    assert out =~ "File.read!"
+    assert out =~ "Core.External.call"
+    assert out =~ "Core.PubSub.broadcast"
+    assert out =~ "Core.Es.Store.read_stream"
+    assert out =~ "Oban.insert"
+    assert out =~ "нарушений — 9"
+  end
+
+  test "роли: адаптер с `Req`, `Core.External.call` и `warn_in_transaction` — без нарушений",
+       %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/order/http.ex", """
+    defmodule MyApp.Orders.Order.Http do
+      def fetch(id), do: Req.get!("https://example.org/\#{id}")
+
+      def call(id) do
+        Core.External.call(fn -> Req.get!("https://example.org/\#{id}") end, [])
+      end
+
+      def transaction(fun), do: Core.Es.Transact.warn_in_transaction(fun)
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "маркер `orchestration-location` гасит своё правило", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/web/controller.ex", """
+    # boundary-lint: allow orchestration-location — DEBT.md, «Транзакция в контроллере»
+    defmodule MyApp.Web.Controller do
+      def run(fun), do: Core.Es.Transact.run(fun)
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "роли внутри контекста проверяются только в `lib/`, не в `test/`", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/order.ex", """
+    defmodule MyApp.Orders.Order do
+      use Core.Es.Aggregate, event_codec: MyApp.Orders.Order.Event.Codec
+
+      def publish, do: Core.Mq.publish(:orders, :placed)
+    end
+    """)
+
+    write(dir, "test/my_app/orders/order_test.exs", """
+    defmodule MyApp.Orders.Order do
+      use Core.Es.Aggregate, event_codec: MyApp.Orders.Order.Event.Codec
+
+      def publish, do: Core.Mq.publish(:orders, :placed)
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "lib/my_app/orders/order.ex:4: "
+    refute out =~ "order_test.exs"
+    assert out =~ "нарушений — 1"
+  end
+
+  test "маркер `aggregate-io` гасит своё правило, но не `orchestration-location`", %{tmp_dir: dir} do
+    write(dir, "lib/my_app/orders/order.ex", """
+    # boundary-lint: allow aggregate-io — DEBT.md, «I/O в агрегате»
+    defmodule MyApp.Orders.Order do
+      use Core.Es.Aggregate, event_codec: MyApp.Orders.Order.Event.Codec
+
+      def publish, do: Core.Mq.publish(:orders, :placed)
+      def run(fun), do: Core.Es.Transact.run(fun)
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    refute out =~ "aggregate-io"
+    assert out =~ "lib/my_app/orders/order.ex:6: orchestration-location"
+    assert out =~ "нарушений — 1"
+  end
+
   defp write(dir, path, source) do
     path = Path.join(dir, path)
     File.mkdir_p!(Path.dirname(path))

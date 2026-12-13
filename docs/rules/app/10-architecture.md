@@ -2,7 +2,7 @@
 
 - **Область.** `lib/**`, `config/**`: namespaces, раскладка файлов, границы `boundary`, акторы,
   usecases, DI, композиционный корень, конфигурация библиотеки.
-- **Читать перед.** Новым BC, актором, usecase или модулем; переносом модулей между слоями;
+- **Читать перед.** Новым BC, актором, usecase или модулем; переносом модулей между ролями;
   правкой DI, дерева `boundary` и конфигурации `:core`.
 - **Словарь.** Плейсхолдеры и модальность — `deps/core/docs/rules/00-index.md`.
 
@@ -295,8 +295,9 @@ end
   строкой `DEBT.md` с причиной и условием снятия: склеить контексты или развернуть зависимость —
   решение карты контекстов. Ненужный `dirty_xrefs` `boundary` репортит сам, и исключение не
   переживает свою причину (`deps/core/docs/adr/0037-vertical-layout-context-boundary.md`).
-- Внутри контекста направлений нет: каталоги агрегатов, акторов и уровня контекста — одна
-  граница. Место операции над несколькими агрегатами — «Usecases».
+- Boundary держит направления между контекстами, а направления ролей внутри контекста —
+  `boundary_lint --consumer` («Роли внутри контекста»). Каталоги агрегатов, акторов и уровня
+  контекста — одна граница. Место операции над несколькими агрегатами — «Usecases».
 - Контекст MAY звать подсистему `Project.<Subsystem>`, объявив её в `deps`: связь остаётся
   односторонней.
 - Проверку доступа контекст MUST звать через порт `Project.Authz`, а не через контекст, который её
@@ -357,6 +358,8 @@ defmodule Project.Domain.<BC>.<Aggregate>.Repo do
 | `projection-layout` | проекция не ровно `<BC>.<ReadModel>.Projection`, отдельный модуль записи `*.Projector` под `ReadRepo` (`13-repos.md`, «Проекции read-модели») |
 | `web-root` | модуль в корне `ProjectWeb` вне таблицы и не поверхность (`15-web-api.md`, «Раскладка») |
 | `entry-query` | точка входа (`ProjectWeb`, `ProjectIngest`, `ProjectApp`, `Mix.Tasks`) ссылается на `Project.Domain.**.Query` («Usecases») |
+| `aggregate-io` | I/O в агрегате: `Repo` / `ReadRepo` / `Query`, `Ecto`, `Req`, `Oban`, `File`, MQ, `Core.External`, `Core.Es.Store`, `Core.DAO.Lock`, конфигурация репозитория, `<Root>.Infra` («Роли внутри контекста») |
+| `orchestration-location` | `Core.Es.Transact.run/run_counted` и `<Aggregate>.Process.execute` вне `*.Usecases`, `Core.DAO.Transact.run` вне `*.Usecases`, `*.Repo.Pg` и `<Root>.Domain.*.Process` («Роли внутри контекста») |
 | `context-key` | модуль с `use Core.Context.Accessor` не под `<Владелец>.ContextKey.<Ключ>` («Context») |
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` (шаг `boundary-check`,
@@ -931,37 +934,118 @@ end
 Границы, которые ходят по сети, MUST звать `Core.DAO.Transact.warn_in_transaction/1`:
 нарушение попадает в лог как `error`, а не всплывает деградацией пула под нагрузкой.
 
-## Слои и зависимости
+## Роли внутри контекста
+
+Контекст — одна граница Boundary, но модули в ней играют разные роли, и направления между ними
+нормируются: сборка видит границу контекста, а не роль модуля внутри неё
+(`deps/core/docs/adr/0115-role-directions-inside-context.md`).
+
+### Матрица ролей
+
+| Роль | Что делает | MUST NOT |
+|---|---|---|
+| Доменное решение | инварианты, допустимость команды, выбор, смысловой порядок, состояние и события — агрегат: `decide/evolve` или функции структуры | `Repo`, `Ecto`, HTTP, MQ, файлы, транспортная конфигурация |
+| Usecase | доступ, загрузка, порядок шагов, транзакция, вызов доменного решения, persist, внешние эффекты | предметные вычисления и SQL |
+| Исходящий адаптер | I/O, конфигурация, протокол, wire mapping, классификация отказов | выбор, фильтрация и сортировка по смыслу операции; вызов usecases |
+
+Доменное решение MUST NOT знать, откуда пришла команда и куда уйдёт результат: оркестрацию
+шагов и внешние эффекты держит usecase. Исходящий адаптер MAY конструировать доменные значения
+своего контекста — разобрать чужой ключ, дату, нормализовать значение, — но смыслом операции не
+распоряжается. Отдельный порт для внешнего клиента не обязателен: прямой вызов адаптера из
+usecase разрешён; порт нужен, когда реализаций несколько или её выбирает корень.
+
+### Граница mapping
+
+Разбор и нормализация — работа адаптера, выбор и порядок — доменное решение. Адаптер MUST NOT
+сортировать версии, выбирать последнюю, отбирать неприменённые и определять порядок применения:
+правило выбора MUST само устанавливать порядок и MUST NOT полагаться на порядок списка от
+адаптера.
+
+```elixir
+# плохо — адаптер сортирует версии, а правило выбора полагается на этот порядок
+defmodule Project.Domain.<BC>.<Name>.Decoder do
+  def parse_all(payloads) do
+    payloads |> Enum.map(&parse/1) |> Enum.sort_by(& &1.id)
+  end
+end
+
+defmodule Project.Domain.<BC>.<Name>.Rules do
+  def chosen(versions), do: versions |> Enum.filter(&applicable?/1) |> List.last()
+end
+
+# хорошо — адаптер сохраняет входной порядок, правило само канонизирует список
+defmodule Project.Domain.<BC>.<Name>.Decoder do
+  def parse_all(payloads), do: Enum.map(payloads, &parse/1)
+end
+
+defmodule Project.Domain.<BC>.<Name>.Rules do
+  def choose(versions), do: versions |> Enum.filter(&applicable?/1) |> Enum.max_by(& &1.at)
+end
+
+# хорошо — получение, решение и persist связывает usecase
+defmodule Project.Domain.<BC>.<Name>.<Actor>.Usecases do
+  def apply(payloads, context) do
+    with {:ok, versions} <- Decoder.parse_all(payloads),
+         {:ok, chosen} <- Rules.choose(versions) do
+      persist(chosen, context)
+    end
+  end
+end
+```
+
+### Исключения
+
+Матрицу выше эти места не нарушают:
+
+- `Core.Clock` — доменное время: решение читает «сейчас» от него, и это не I/O
+  (`deps/core/docs/rules/11-domain.md`, «Доменное время (`Core.Clock`)»).
+- `Project.Infra.StreamID.namespace/0` — namespace идентификаторов из ключа, а не транспортная
+  конфигурация; литерал namespace в Prim MUST NOT (`13-repos.md`, «Уникальность без индекса
+  состояния»).
+- `resolver:` подписи id — декларативная ссылка на `<Aggregate>.Query`, а не вызов из домена
+  (`11-domain.md`, «Подписи»).
+- Сборка команды в usecase (`<Aggregate>.Cmd.<Name>` с `by` и `at`) — подготовка входа решения
+  (`11-domain.md`, «Команда»).
+
+### Направления
 
 ```mermaid
 flowchart TB
   Web["Web: Controller / Presenter"]
   Worker["Воркеры, подписчики, mix-таски"]
   UC["Usecases"]
-  Domain["Domain: Aggregate"]
+  Decision["Доменное решение: Aggregate"]
   Repo["Repo / ReadRepo"]
+  Adapter["Исходящий адаптер"]
   Store["Event store / Outbox"]
   DAO["DAO"]
 
   Web --> UC
   Worker --> UC
-  UC --> Domain
+  UC --> Decision
   UC --> Repo
+  UC --> Adapter
   Repo --> Store
   Repo --> DAO
   Store --> DAO
 ```
 
-- Web вызывает usecases: мутации domain и вызовы repo / DAO из web — MUST NOT; разбор параметров
-  в Prim и режима ожидания `wait:` из `Prefer` — MAY (`15-web-api.md`). Проекцию web не ждёт: её
-  нет в `exports` контекста, и ждёт usecase.
-- Воркеры, подписчики и mix-таски — такие же вызывающие, как web: оркестрация прогона, но не
-  доменные мутации.
-- Usecases оркестрируют domain и репозитории; доступ проверяют здесь, через порт `Project.Authz`.
-- Domain не пишет в БД и не знает про Ecto.
+- Точки входа — web, воркеры, подписчики, mix-таски — зовут usecases: мутации домена и вызовы
+  `Repo` / `DAO` из них — MUST NOT; разбор параметров в Prim и режима ожидания `wait:` из
+  `Prefer` — MAY (`15-web-api.md`). Проекцию точка входа не ждёт: её нет в `exports` контекста,
+  и ждёт usecase.
+- Usecase оркестрирует: доступ через порт `Project.Authz`, load → решение → persist,
+  транзакция, внешние эффекты.
+- Доменное решение живёт в агрегате: в БД не пишет и про `Ecto` не знает.
 - Repo пишет состояние и — при наличии — события с outbox в одной транзакции.
-- Command-путь работает с агрегатом на доменных Prim, query-путь — с `<ReadModel>.View`
-  из примитивных значений (`13-repos.md`).
+- Command-путь работает с агрегатом на доменных Prim, query-путь — с `<ReadModel>.View` из
+  примитивных значений (`13-repos.md`).
+
+Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` (шаг `boundary-check`) —
+`aggregate-io` — I/O в агрегате; `orchestration-location` — `Core.Es.Transact.run/run_counted`
+и `<Aggregate>.Process.execute` вне `*.Usecases`, `Core.DAO.Transact.run` вне `*.Usecases`,
+`*.Repo.Pg` и процесса агрегата. Семантику mapping держат ревью и тест на неупорядоченном
+входе (`19-testing.md`, «Event sourcing»).
 
 ## Связанные правила
 

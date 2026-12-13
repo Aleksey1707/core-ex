@@ -145,6 +145,26 @@ end
 `enabled: false, await: :inline` — `deps/core/docs/rules/19-testing.md`, «Event-sourced
 агрегат», «Совместимость событий» и «Проекции».
 
+Доменное решение MUST тестироваться без БД — `ExUnit.Case, async: true`: event-sourced агрегат —
+`Core.Es.Aggregate.Test.given` на черновике (`deps/core/docs/rules/19-testing.md`,
+«Event-sourced агрегат»), state-stored — конструктор и функции структуры напрямую. Адаптер и
+оркестрация в такой тест не входят. Правило над коллекцией (выбор версии, порядок применения)
+MUST проверяться на неупорядоченном входе: иначе тест закрепляет порядок, который дал
+производитель списка. Mapping и оркестрация тестируются отдельно: mapping — без БД, где это
+возможно, оркестрация — сценарием usecase (`10-architecture.md`, «Роли внутри контекста»).
+
+```elixir
+# плохо — тест решения зависит от порядка адаптера и от базы
+test "выбрана последняя версия" do
+  assert Rules.chosen([v1, v2]) == v2
+end
+
+# хорошо — тот же тест без БД и на неупорядоченном входе
+test "выбрана последняя версия" do
+  assert Rules.chosen([v2, v1]).id == v2.id
+end
+```
+
 Ветку `:accepted` из ожидания (`:projection_timeout` / `:projection_rebuilding` →
 `{:accepted, id, version}`, `10-architecture.md`, «Usecases») покрывают тесты библиотеки:
 сгенерированный `awaited/3`/`awaited/4` сводит оба исхода к `:accepted`, и копировать эту проверку
@@ -379,7 +399,7 @@ config :project, Project.Infra.DAO,
 
 ## Связанные правила
 
-- Раскладка слоёв — `10-architecture.md`
+- Роли внутри контекста и раскладка — `10-architecture.md`
 - Кодеки и справочники — `11-domain.md`
 - Репозитории, View и ACL — `13-repos.md`
 - События и идемпотентность — `14-events-outbox.md`

@@ -59,7 +59,7 @@ MUST NOT — копия расходится с оригиналом на пер
 
 | Сюда | В локальный свод приложения |
 |---|---|
-| конвенция тела usecase, состав boundary, направление слоёв | список BC, акторов и агрегатов |
+| конвенция тела usecase, состав boundary, направления ролей внутри контекста | список BC, акторов и агрегатов |
 | раскладка файлов репозитория, read vs write | инвентарь репозиториев и их таблиц |
 | правило «`ns` заводится вместе с каталогом» | словарь `ns` приложения |
 | правило «тег квалифицирован именем агрегата» | таблица топиков и их потребителей |
@@ -104,7 +104,7 @@ MUST NOT — копия расходится с оригиналом на пер
 | `Project.QuickStart`, `Project.SeedDemo` — задачи оператора верхнего уровня | `ProjectApp.Release.<Name>` (`10-architecture.md`, «Направления зависимостей») |
 | строка `DEBT.md` на каждую несовместимую правку до выката («строк с этим тегом не существует») | строка «Первый релиз» в локальном индексе, правка до релиза без учёта («Первый релиз») |
 | clause `:unknown_event_type` в каталоге `<Aggregate>.Errors` | ошибку строит `Core.Es.Event.Codec` (`ns: :es`), clause в каталоге MUST NOT (`deps/core/docs/rules/14-events-outbox.md`, «Domain events») |
-| `<BC>.Common` и срезы инициаторов на уровне контекста (`<BC>.<Actor>.Usecases.<Usecase>`); граница `Project` на весь домен, направления — правила `boundary_lint` `common-slice`, `foreign-slice`, `sibling-slice`, `subsystem-slice` | каталог агрегата `<BC>.<Aggregate>` с подкаталогом актора (`<Aggregate>.<Actor>.Usecases`), `<BC>.Values`, read-модель по назначению; контекст — граница `boundary` верхнего уровня, направления держит сборка (`10-architecture.md`, «Состав контекста», «Boundary») |
+| `<BC>.Common` и срезы инициаторов на уровне контекста (`<BC>.<Actor>.Usecases.<Usecase>`); граница `Project` на весь домен, направления — правила `boundary_lint` `common-slice`, `foreign-slice`, `sibling-slice`, `subsystem-slice` | каталог агрегата `<BC>.<Aggregate>` с подкаталогом актора (`<Aggregate>.<Actor>.Usecases`), `<BC>.Values`, read-модель по назначению; контекст — граница `boundary` верхнего уровня: направления между контекстами держит сборка, роли внутри — `boundary_lint` (`10-architecture.md`, «Состав контекста», «Boundary», «Роли внутри контекста») |
 | `<BC>.Common.Errors`; actor-репозитории среза `<BC>.<Actor>.<Aggregate>.{Repo,ReadRepo}`; хелпер `<Actor>.Usecases.<Aggregate>.Query`; операция над равноправными агрегатами `<Actor>.Usecases.<Usecase>` | `<BC>.Errors` в `errors.ex` контекста (`12-errors.md`); `<Aggregate>.<Actor>.{Repo,ReadRepo}` в подкаталоге актора (`13-repos.md`, «Репозитории актора»); `<Aggregate>.Query` в каталоге агрегата; `<Operation>.<Actor>.Usecases` в каталоге операции (`10-architecture.md`, «Usecases») |
 | usecase пишет агрегаты двух контекстов, второй — через его `Common`; join на таблицы read-модели чужого контекста | одна транзакция пишет один контекст: вторая запись — задача второго контекста или его реакция на событие (`10-architecture.md`, «Usecases»); поля другого контекста — копии своей проекции из его событий (`13-repos.md`, «Read-модель») |
 | `Project.Codec.plugins/0` перечисляет плагины всех контекстов | оглавление контекста объявляет `codec_plugins/0`, `Project.Codec.plugins/0` склеивает их и добавляет `Core.Outbox.Codec` (`11-domain.md`, «Фасады и реестр плагинов») |

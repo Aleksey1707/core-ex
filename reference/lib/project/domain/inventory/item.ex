@@ -18,6 +18,13 @@ defmodule Project.Domain.Inventory.Item do
       status: [enum: Status]
     ]
 
+  @doc "Завести позицию: первый id, версия 1, статус `:active`."
+  @spec new(Name.t()) :: t()
+
+  def new(%Name{} = name) do
+    %__MODULE__{id: ID.new(), version: Version.new(), name: name, status: :active}
+  end
+
   @doc "Переименовать позицию; версия увеличивается для оптимистичной блокировки."
   @spec rename(t(), Name.t()) :: t()
 

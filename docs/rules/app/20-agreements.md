@@ -31,7 +31,7 @@ dialyzer → test → credo → security → audit
 
 | Шаг | Что проверяет |
 |---|---|
-| `boundary-check` | `deps/core/scripts/boundary_lint.exs --consumer lib test` — DI через `Core.Config.repo!/1` (`13-repos.md`); в `lib/` правила раскладки из таблицы маркеров `10-architecture.md`, «Отступление»: путь файла, оглавление и корень контекста, проекции, корень web; направления держит `boundary` на шаге `compile` |
+| `boundary-check` | `deps/core/scripts/boundary_lint.exs --consumer lib test` — DI через `Core.Config.repo!/1` (`13-repos.md`); в `lib/` правила раскладки из таблицы маркеров `10-architecture.md`, «Отступление»: путь файла, оглавление и корень контекста, проекции, корень web, направления ролей внутри контекста (`aggregate-io`, `orchestration-location`); направления между контекстами держит `boundary` на шаге `compile` |
 | `rules-check` | `deps/core/scripts/rules_lint.exs --consumer` — форма локального свода, его карты и ссылки на оба яруса (`00-index.md`) |
 | `layout-check` | `deps/core/scripts/layout_lint.exs` — разделители внутри модуля (`deps/core/docs/rules/20-agreements.md`) |
 | `spec-check` | `deps/core/scripts/spec_lint.exs` — форма результата в типах через `Core.Result` (`deps/core/docs/rules/20-agreements.md`, «Форма результата») |
@@ -58,8 +58,9 @@ dialyzer → test → credo → security → audit
 
 ## Граф зависимостей
 
-Циклы компиляции не гейтятся. Направление зависимостей между слоями держит `boundary` на
-компиляции (`10-architecture.md`), а внутри одного boundary цикл
+Циклы компиляции не гейтятся. Направление зависимостей между контекстами держит `boundary` на
+компиляции, роли внутри контекста — `boundary_lint` на шаге `boundary-check`
+(`10-architecture.md`, «Boundary», «Роли внутри контекста»), а внутри одного boundary цикл
 `<Aggregate> ↔ Event ↔ Event.Codec` структурен: агрегат объявляет Prim, события ссылаются на
 них, кодек знает модули событий.
 

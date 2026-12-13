@@ -384,7 +384,7 @@ use Core.Labels.Values,
 
 ## Связанные правила
 
-- Слои и usecases — `10-architecture.md`
+- Роли внутри контекста и usecases — `10-architecture.md`
 - Ошибки и чувствительные данные — `12-errors.md`
 - Persist агрегатов, View и Specs — `13-repos.md`
 - События и совместимость wire-формата — `14-events-outbox.md`

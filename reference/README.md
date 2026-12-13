@@ -8,6 +8,21 @@ PromEx и тестовый overlay.
 Приложение подключено к библиотеке path-зависимостью `{:core, path: ".."}` и собирается в своём
 `_build` с общим `../mix.lock`.
 
+## Карта ролей
+
+- **Доменное решение** — правила модели без I/O: `Item.new/1` и `Item.rename/2`
+  (`lib/project/domain/inventory/item.ex`), `Order.decide/2`
+  (`lib/project/domain/orders/order.ex`).
+- **Usecase** — транзакция, persist и вызов решения: `lib/project/domain/inventory/item/client/usecases.ex`,
+  `lib/project/domain/orders/order/client/usecases.ex`.
+- **Репозиторий** — I/O и mapping: `lib/project/domain/inventory/item/repo/pg.ex`,
+  `lib/project/domain/inventory/item/repo/pg/schema.ex`,
+  `lib/project/domain/inventory/item/read_repo/pg.ex`.
+- **Исходящий адаптер** — wire mapping без выбора, сортировки и фильтрации:
+  `lib/project_ingest/source/parser.ex`; подписчики — прикладное отображение реакции:
+  `lib/project_ingest/source/subscriber.ex`, `lib/project_ingest/dlq/subscriber.ex`,
+  `lib/project/domain/orders/order/reaction/subscriber.ex`.
+
 ## Профили
 
 `reference/` растёт сценариями трёх профилей:

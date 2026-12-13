@@ -9,7 +9,6 @@ defmodule Project.Domain.Inventory.Item.Client.Usecases do
   alias Core.Context
   alias Core.DAO.Transact
   alias Core.Result
-  alias Core.Version
   alias Project.Domain.Inventory.Item
   alias Project.Infra.DAO
 
@@ -22,7 +21,7 @@ defmodule Project.Domain.Inventory.Item.Client.Usecases do
   @spec create(Item.Name.t(), Context.t()) :: Result.t(Item.t())
 
   def create(%Item.Name{} = name, %Context{} = context) do
-    item = %Item{id: Item.ID.new(), version: Version.new(), name: name, status: :active}
+    item = Item.new(name)
 
     Transact.run(DAO, fn -> @repo.insert(item, context) end)
   end
