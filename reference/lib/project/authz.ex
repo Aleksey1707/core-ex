@@ -10,8 +10,9 @@ defmodule Project.Authz do
     deps: [],
     exports: [Errors]
 
-  @required ~w(user_type ns)a
-  @optional ~w(extra_ns)a
+  @label "Project.Authz"
+  @required_keys ~w(user_type ns)a
+  @optional_keys ~w(extra_ns)a
 
   @typedoc "Тип пользователя: атом или список типов общего чтения."
   @type user_type :: atom() | [atom()]
@@ -25,16 +26,19 @@ defmodule Project.Authz do
   @doc """
   Объявить пространство проверки на модуле usecases и импортировать `check_access/2,3`.
 
-  Опции: `user_type:` — тип пользователя (атом или список), `ns:` — пространство модуля,
-  `extra_ns:` — дополнительные пространства для `check_access/3` (атом или список атомов).
+  Опции: `user_type:` (обязательна) — атом или список атомов; `ns:` (обязательна) —
+  атом пространства модуля; `extra_ns:` — атом или список атомов дополнительных пространств
+  для `check_access/3`, по умолчанию `[]`.
   """
   @spec __using__(keyword()) :: Macro.t()
 
   defmacro __using__(opts) do
-    :ok = validate_opts!(opts)
-    user_type = Keyword.fetch!(opts, :user_type)
-    ns = Keyword.fetch!(opts, :ns)
-    extra_ns = opts |> Keyword.get(:extra_ns, []) |> List.wrap()
+    opts = Core.Helper.Opts.expand!(opts, __CALLER__, @label)
+    :ok = Core.Helper.Opts.validate!(opts, @required_keys, @optional_keys, @label)
+    opts = Core.Helper.Opts.literal!(opts, [], @label)
+    user_type = opts |> Keyword.fetch!(:user_type) |> user_type!()
+    ns = opts |> Keyword.fetch!(:ns) |> ns!()
+    extra_ns = opts |> Keyword.get(:extra_ns, []) |> extra_ns!()
 
     quote do
       @authz_user_type unquote(user_type)
@@ -139,21 +143,35 @@ defmodule Project.Authz do
 
   defp non_empty_ops!(_ops, _caller), do: :ok
 
-  defp validate_opts!(opts) do
-    unless Keyword.keyword?(opts) do
-      raise ArgumentError, "Project.Authz: ожидается keyword-список опций, получено #{inspect(opts)}"
-    end
+  defp user_type!(value) when is_atom(value), do: value
 
-    unknown = Keyword.keys(opts) -- (@required ++ @optional)
+  defp user_type!(value) when is_list(value) do
+    if Enum.all?(value, &is_atom/1),
+      do: value,
+      else: reject_type!(:user_type, "атом или список атомов", value)
+  end
 
-    if unknown != [] do
-      raise ArgumentError, "Project.Authz: неизвестные опции #{inspect(unknown)}"
-    end
+  defp user_type!(value), do: reject_type!(:user_type, "атом или список атомов", value)
 
-    for key <- @required, not Keyword.has_key?(opts, key) do
-      raise ArgumentError, "Project.Authz: отсутствует обязательная опция #{inspect(key)}"
-    end
+  defp ns!(value) when is_atom(value), do: value
+  defp ns!(value), do: reject_type!(:ns, "атом", value)
 
-    :ok
+  defp extra_ns!(nil), do: []
+
+  defp extra_ns!(value) when is_atom(value), do: [value]
+
+  defp extra_ns!(value) when is_list(value) do
+    if Enum.all?(value, &is_atom/1),
+      do: value,
+      else: reject_type!(:extra_ns, "атом или список атомов", value)
+  end
+
+  defp extra_ns!(value), do: reject_type!(:extra_ns, "атом или список атомов", value)
+
+  defp reject_type!(key, expected, value) do
+    Core.Helper.Opts.reject!(
+      "#{@label}: #{key}",
+      "ожидается #{expected}, получено #{inspect(value)}"
+    )
   end
 end

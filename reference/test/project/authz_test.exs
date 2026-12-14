@@ -109,4 +109,90 @@ defmodule Project.AuthzTest do
   test "validate!/0 принимает заглушку и реестр" do
     assert :ok = Project.Authz.validate!()
   end
+
+  test "опции use: extra_ns атом и список дают объявленные пространства" do
+    atom = compile("user_type: :client, ns: :orders, extra_ns: :order_files")
+    list = compile("user_type: ~w(client admin)a, ns: :orders, extra_ns: [:order_files, :orders]")
+
+    assert atom.declared() == {:client, :orders, [:orders, :order_files]}
+    assert list.declared() == {[:client, :admin], :orders, [:orders, :order_files]}
+  end
+
+  test "неизвестный ключ — CompileError" do
+    assert_raise CompileError, ~r/Project.Authz: неизвестные опции: \[:extra\]/, fn ->
+      compile("user_type: :client, ns: :orders, extra: []")
+    end
+  end
+
+  test "отсутствующая обязательная опция — CompileError" do
+    assert_raise CompileError, ~r/Project.Authz: нет обязательных опций: \[:ns\]/, fn ->
+      compile("user_type: :client")
+    end
+  end
+
+  test "не keyword-список — CompileError" do
+    assert_raise CompileError, ~r/Project.Authz: ожидается литеральный keyword, получено :client/, fn ->
+      compile(":client")
+    end
+  end
+
+  test "пустой список user_type — допустимый тип" do
+    module = compile("user_type: [], ns: :orders")
+
+    assert module.declared() == {[], :orders, [:orders]}
+  end
+
+  test "extra_ns: nil нормализуется в пустой список" do
+    module = compile("user_type: :client, ns: :orders, extra_ns: nil")
+
+    assert module.declared() == {:client, :orders, [:orders]}
+  end
+
+  test "неверный тип user_type — CompileError" do
+    for user_type <- ["\"client\"", "[:client, \"admin\"]"] do
+      message = ~r/Project.Authz: user_type: ожидается атом или список атомов/
+
+      assert_raise CompileError, message, fn ->
+        compile("user_type: #{user_type}, ns: :orders")
+      end
+    end
+  end
+
+  test "неверный тип ns — CompileError" do
+    assert_raise CompileError, ~r/Project.Authz: ns: ожидается атом, получено "orders"/, fn ->
+      compile("user_type: :client, ns: \"orders\"")
+    end
+  end
+
+  test "неверный тип extra_ns — CompileError" do
+    for extra_ns <- ["1", "[:orders, \"files\"]"] do
+      message = ~r/Project.Authz: extra_ns: ожидается атом или список атомов/
+
+      assert_raise CompileError, message, fn ->
+        compile("user_type: :client, ns: :orders, extra_ns: #{extra_ns}")
+      end
+    end
+  end
+
+  test "опция-выражение вместо литерала — CompileError" do
+    assert_raise CompileError, ~r/Project.Authz: ns: ожидается литерал/, fn ->
+      compile("user_type: :client, ns: String.to_atom(\"orders\")")
+    end
+  end
+
+  # ---
+
+  defp compile(opts) do
+    module = Module.concat(__MODULE__, :"Opt#{System.unique_integer([:positive])}")
+
+    Code.compile_string("""
+    defmodule #{inspect(module)} do
+      use Project.Authz, #{opts}
+
+      def declared, do: {@authz_user_type, @authz_module_ns, @authz_declared_ns}
+    end
+    """)
+
+    module
+  end
 end

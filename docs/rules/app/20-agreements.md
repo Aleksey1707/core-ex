@@ -143,6 +143,10 @@ Expected after deploy: fold events p99 <= 100.
 |---|---|
 | `Readability.Specs` | `@spec` у публичных функций; исключены `test/` и контроллеры (`**/controller.ex`) |
 | `CredoChecks.UseOptsPerLine` | каждая опция `use`, в том числе единственная, — на своей строке (`deps/core/docs/rules/20-agreements.md`, «Стиль кодирования») |
+| `CredoChecks.OptsSchema` | функция, читающая свои опции, без `@opts_schema` (`deps/core/docs/rules/20-agreements.md`, «Схема опций функции»); существующие нарушения — `ignore: ["path:fun/arity"]` («Схема опций и ратчет») |
+| `CredoChecks.UseOpts` | опции `use`/builder мимо пролога `Core.Helper.Opts` (`deps/core/docs/rules/20-agreements.md`, «Опции `use`»); существующие нарушения — `ignore: ["path:fun/arity"]` («Схема опций и ратчет») |
+| `CredoChecks.StartLinkOpts` | `def start_link(opts)` без `@opts_schema` (`deps/core/docs/rules/17-otp-concurrency.md`, «`init/1`»); существующие нарушения — `ignore: ["path:fun/arity"]` («Схема опций и ратчет») |
+| `CredoChecks.OptsDisable` | `# credo:disable-for-*` для трёх проверок опций запрещён: законный способ подавления — `ignore:` («Схема опций и ратчет») |
 | `CredoChecks.EnumValuesTable` | строка таблицы значений в `@moduledoc` у каждого значения `Core.Enum` (`deps/core/docs/rules/11-domain.md`, «Описание значений в `@moduledoc`»); область — `lib/` и `test/support/`: `{CredoChecks.EnumValuesTable, [files: %{included: ["lib/", "test/support/"]}]}` |
 | `Warning.UnsafeToAtom` | атомы из внешних данных; исключён `test/` |
 | `Warning.LeakyEnvironment` | утечка окружения в подпроцессы |
@@ -163,6 +167,33 @@ Expected after deploy: fold events p99 <= 100.
 
 Правка `.credo.exs` MUST сопровождаться строкой в этой таблице у себя: включённый или
 выключенный чек без записанной причины через полгода читается как случайность.
+
+## Схема опций и ратчет
+
+Норма владельца ключей — `deps/core/docs/rules/20-agreements.md`, «Владелец ключей опций»: свои
+ключи функции — `@opts_schema`, опции `use`/builder — `Core.Helper.Opts`, опции старта процесса —
+схема над `start_link/1`, данные в форме опций — `Core.Options.validate!/3`, чужие ключи — без
+схемы. У потребителя она MUST для нового и изменяемого кода: новая функция с `opts`, новый
+`__using__`, новый `start_link/1` без схемы — дефект, а не предмет обсуждения.
+
+Существующий код — ратчет: нарушения, принятые на момент включения проверок, перечисляются
+`ignore:` в `.credo.exs` и не подавляются комментарием. `ignore:` скрывает только неизменённый
+код: правка функции обязывает перевести её на норму и снять запись — это предмет ревью,
+изменение проверка не видит.
+
+- `ignore:` — список строк `"path:fun/arity"`, путь — конец пути файла (`lib/…`). Запись без
+  нарушения (функции, файла или самого нарушения нет) — отказ проверки: список укорачивается
+  вместе с переводом кода, а не копится.
+- `# credo:disable-for-next-line`, `-for-lines:N`, `-for-this-file` и `-for-previous-line` для
+  `CredoChecks.OptsSchema`, `CredoChecks.UseOpts`, `CredoChecks.StartLinkOpts` и самой
+  `CredoChecks.OptsDisable` MUST NOT: комментарий обходит ратчет и не виден в конфиге.
+  Существующее подавление этих проверок переводится на `ignore:` или в `DEBT.md`.
+- Структурное исключение, которое не чинится, — строка `DEBT.md` приложения с причиной и
+  условием снятия (`00-index.md`, «`DEBT.md` приложения»): `ignore:` скрывает нарушение,
+  `DEBT.md` объясняет, почему оно остаётся и когда снимается.
+
+Проверяется: `mix credo --strict` — три проверки и устаревшие записи `ignore:`; запрет
+подавления — `CredoChecks.OptsDisable`. Решение — ADR-0119.
 
 ## Алиасы приложения
 

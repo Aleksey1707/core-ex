@@ -4,6 +4,21 @@
 
 ### Ломающие изменения контракта
 
+- **Норма keyword-опций у потребителя — MUST; три проверки в его пайплайне.** Схема опций
+  функции была SHOULD, стала MUST для нового и изменяемого кода; остальные владельцы ключей —
+  таблица `docs/rules/20-agreements.md`, «Владелец ключей опций», ратчет —
+  `docs/rules/app/20-agreements.md`, «Схема опций и ратчет». У потребителя `mix credo --strict`
+  проверяет три вещи: свои ключи функции без `@opts_schema` (`CredoChecks.OptsSchema`), опции
+  `use`/builder мимо пролога `Core.Helper.Opts` (`CredoChecks.UseOpts`) и `def start_link(opts)`
+  без схемы (`CredoChecks.StartLinkOpts`). Существующие нарушения перечисляются `ignore:` у
+  каждой проверки; запись без нарушения роняет `credo`, `# credo:disable-for-next-line` для этих
+  проверок MUST NOT. Правка потребителя:
+  - было: в `.credo.exs` проверки не включены, схема опций — SHOULD;
+  - стало: в `enabled:` конфига добавлены `{CredoChecks.OptsSchema, []}`,
+    `{CredoChecks.UseOpts, []}`, `{CredoChecks.StartLinkOpts, []}`; у каждой — `ignore:` по
+    существующим нарушениям (`"path:fun/arity"`); новый и изменяемый код идёт со схемой.
+  `requires:` и шаг `credo` не меняются. Решение — ADR-0119.
+
 - **Имена порта доступа: `user_type:`, `ns:`, `extra_ns:`, `check_access`.** Декларация
   `use Project.Authz` называет тип пользователя `user_type:`, своё пространство — `ns:`,
   дополнительные — `extra_ns:`; `check_user/2,3` → `check_access/2,3`; `authz_namespaces/0` →
@@ -575,6 +590,26 @@
   «Выгрузки дашбордов».
 
 ### Новое
+
+- **`CredoChecks.StartLinkOpts` и `ignore:` у проверок опций.** Новая проверка видит
+  `def start_link(opts)` с переменной `opts` в голове и без `@opts_schema`: опечатка в опциях
+  старта процесса ловится у библиотеки и у потребителя. Не срабатывает на `defdelegate`, пасс-тру
+  `Supervisor.start_link(children, opts)`, определения внутри `quote` и `start_link` с литералом;
+  атрибут схемы ищет сквозь `@doc`, `@spec` и `@impl`. У `StartLinkOpts`, `OptsSchema` и
+  `UseOpts` появился параметр `ignore:` — список `"path:fun/arity"` принятых нарушений; запись
+  без нарушения — отдельное замечание. Правка потребителя — в «Ломающих изменениях контракта».
+
+- **Параметры `CredoChecks.UseOpts`.** Зашитые исключения проверки стали параметрами `wrapper:`
+  (путь файла обёртки Prim) и `prologue:` (функции разбора опций и их модули); значения по
+  умолчанию повторяют прежнее поведение библиотеки. Потребитель MAY назвать свой файл обёртки и
+  свой пролог, не правя `deps/core`. Правка потребителя не требуется.
+
+- **`CredoChecks.OptsDisable`: подавление проверок опций запрещено.** `# credo:disable-for-*`
+  (`-for-next-line`, `-for-lines:N`, `-for-this-file`, `-for-previous-line`) для
+  `CredoChecks.OptsSchema`, `CredoChecks.UseOpts` и `CredoChecks.StartLinkOpts` — замечание:
+  комментарий обходит ратчет и не виден в конфиге, законный способ подавления — `ignore:`.
+  Строки внутри литералов комментариями не считаются. Правка потребителя — в «Ломающих
+  изменениях контракта».
 
 - **Стенд дымового теста дашбордов.** `deploy/infra/monitoring.yml` поднимает Prometheus и Grafana
   (`make monitoring-up` / `make monitoring-down`), `make test-grafana` рендерит штатные дашборды

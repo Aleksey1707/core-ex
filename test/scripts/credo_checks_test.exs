@@ -248,6 +248,130 @@ defmodule CredoChecks.UseOptsTest do
 
     assert Enum.reject(issues, fn issue -> Enum.any?(comments, &ConfigComment.ignores_issue?(&1, issue)) end) == []
   end
+
+  test "wrapper: путь обёртки Prim задаётся параметром" do
+    source = """
+    defmodule B do
+      def required_keys, do: []
+    end
+    """
+
+    source
+    |> to_source_file("lib/my/wrapper.ex")
+    |> run_check(UseOpts, wrapper: "lib/my/wrapper.ex")
+    |> refute_issues()
+
+    source
+    |> to_source_file("lib/a.ex")
+    |> run_check(UseOpts, wrapper: "lib/my/wrapper.ex")
+    |> assert_issue(fn issue -> assert issue.message =~ "My.Wrapper" end)
+  end
+
+  test "prologue: состав пролога задаётся параметром" do
+    source = """
+    defmodule B do
+      defmacro __using__(opts) do
+        opts |> My.Opts.expand!(__CALLER__, "B") |> body()
+      end
+    end
+    """
+
+    source
+    |> to_source_file()
+    |> run_check(UseOpts, prologue: [expand!: [:My, :Opts]])
+    |> refute_issues()
+
+    source
+    |> to_source_file()
+    |> run_check(UseOpts)
+    |> assert_issue(fn issue -> assert issue.message =~ "Core.Helper.Opts.expand!/3" end)
+  end
+
+  test "ignore: скрывает пролог __using__/1, нарушение bind_quoted в defp остаётся" do
+    """
+    defmodule B do
+      defmacro __using__(opts) do
+        Helper.Opts.require!(opts, [:a], "B")
+        body(opts)
+      end
+
+      defp body(opts) do
+        quote bind_quoted: [opts: opts] do
+          @opts opts
+        end
+      end
+    end
+    """
+    |> to_source_file("lib/b.ex")
+    |> run_check(UseOpts, ignore: ["lib/b.ex:__using__/1"])
+    |> assert_issue(fn issue -> assert issue.message =~ "bind_quoted" end)
+  end
+
+  test "ignore: скрывает функцию ключей по имени и арности" do
+    """
+    defmodule B do
+      def required_keys, do: []
+      def optional_keys, do: []
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(UseOpts, ignore: ["lib/a.ex:required_keys/0"])
+    |> assert_issue(fn issue -> assert issue.line_no == 3 end)
+  end
+
+  test "ignore: запись без нарушения — замечание об устаревшей записи" do
+    """
+    defmodule B do
+      defmacro __using__(_opts), do: quote(do: :ok)
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(UseOpts, ignore: ["lib/a.ex:__using__/1"])
+    |> assert_issue(fn issue ->
+      assert issue.message =~ "устаревшая запись"
+      assert issue.message =~ "lib/a.ex:__using__/1"
+      assert issue.message =~ "нарушения нет"
+    end)
+  end
+
+  test "ignore: функции нет — замечание об устаревшей записи" do
+    """
+    defmodule B do
+      def run(opts), do: :ok
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(UseOpts, ignore: ["lib/a.ex:__using__/1"])
+    |> assert_issue(fn issue ->
+      assert issue.message =~ "устаревшая запись"
+      assert issue.message =~ "функции __using__/1 нет"
+    end)
+  end
+
+  test "ignore: файла нет — замечание об устаревшей записи" do
+    """
+    defmodule B do
+      def run(opts), do: :ok
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(UseOpts, ignore: ["lib/gone.ex:__using__/1"])
+    |> assert_issue(fn issue ->
+      assert issue.message =~ "устаревшая запись"
+      assert issue.message =~ "файла lib/gone.ex нет"
+    end)
+  end
+
+  test "ignore: запись не в формате \"path:fun/arity\" — замечание" do
+    """
+    defmodule B do
+      def run(opts), do: :ok
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(UseOpts, ignore: ["lib/a.ex:run"])
+    |> assert_issue(fn issue -> assert issue.message =~ "path:fun/arity" end)
+  end
 end
 
 defmodule CredoChecks.OptsSchemaTest do
@@ -439,6 +563,393 @@ defmodule CredoChecks.OptsSchemaTest do
     |> to_source_file()
     |> run_check(OptsSchema)
     |> assert_issues(fn issues -> assert Enum.map(issues, & &1.line_no) == [5, 14] end)
+  end
+
+  test "ignore: скрывает замечание названной функции, соседняя остаётся" do
+    """
+    defmodule A do
+      def run(opts), do: Keyword.get(opts, :size)
+      def other(opts), do: Keyword.fetch!(opts, :limit)
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(OptsSchema, ignore: ["lib/a.ex:run/1"])
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 3
+      assert issue.trigger == "opts"
+    end)
+  end
+
+  test "ignore: запись без нарушения — замечание об устаревшей записи" do
+    """
+    defmodule A do
+      def run(opts), do: :ok
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(OptsSchema, ignore: ["lib/a.ex:run/1"])
+    |> assert_issue(fn issue ->
+      assert issue.message =~ "устаревшая запись"
+      assert issue.message =~ "lib/a.ex:run/1"
+      assert issue.message =~ "нарушения нет"
+    end)
+  end
+
+  test "ignore: функции нет — замечание об устаревшей записи" do
+    """
+    defmodule A do
+      def other(opts), do: :ok
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(OptsSchema, ignore: ["lib/a.ex:run/1"])
+    |> assert_issue(fn issue ->
+      assert issue.message =~ "устаревшая запись"
+      assert issue.message =~ "функции run/1 нет"
+    end)
+  end
+
+  test "ignore: файла нет — замечание об устаревшей записи" do
+    """
+    defmodule A do
+      def run(opts), do: :ok
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(OptsSchema, ignore: ["lib/gone.ex:run/1"])
+    |> assert_issue(fn issue ->
+      assert issue.message =~ "устаревшая запись"
+      assert issue.message =~ "файла lib/gone.ex нет"
+    end)
+  end
+
+  test "ignore: запись одного файла не скрывает нарушение в другом" do
+    source = """
+    defmodule A do
+      def run(opts), do: Keyword.get(opts, :size)
+    end
+    """
+
+    [to_source_file(source, "lib/a.ex"), to_source_file(source, "lib/b.ex")]
+    |> run_check(OptsSchema, ignore: ["lib/a.ex:run/1"])
+    |> assert_issue(fn issue ->
+      assert issue.filename == "lib/b.ex"
+      assert issue.line_no == 2
+    end)
+  end
+
+  test "ignore: путь файла фикстуры-потребителя — и полный, и хвостом" do
+    source = """
+    defmodule A do
+      def run(opts), do: Keyword.get(opts, :size)
+    end
+    """
+
+    source
+    |> to_source_file("fixtures/consumer/lib/a.ex")
+    |> run_check(OptsSchema, ignore: ["fixtures/consumer/lib/a.ex:run/1"])
+    |> refute_issues()
+
+    source
+    |> to_source_file("fixtures/consumer/lib/a.ex")
+    |> run_check(OptsSchema, ignore: ["lib/a.ex:run/1"])
+    |> refute_issues()
+  end
+
+  test "ignore: запись не в формате \"path:fun/arity\" — замечание" do
+    """
+    defmodule A do
+      def run(opts), do: :ok
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(OptsSchema, ignore: ["lib/a.ex:run"])
+    |> assert_issue(fn issue -> assert issue.message =~ "path:fun/arity" end)
+  end
+
+  test "@opts_schema выше @doc, @spec и @impl относится к def" do
+    """
+    defmodule A do
+      use Core.Options
+
+      @opts_schema [size: [type: :pos_integer, default: 1, doc: "Размер."]]
+      @doc "Запуск."
+      @spec run(keyword()) :: term()
+      def run(opts), do: Keyword.fetch!(opts, :size)
+
+      @opts_schema [limit: [type: :pos_integer, default: 1, doc: "Предел."]]
+      @impl true
+      def call(opts), do: Keyword.fetch!(opts, :limit)
+    end
+    """
+    |> to_source_file()
+    |> run_check(OptsSchema)
+    |> refute_issues()
+  end
+
+  test "чтение @opts_schema без значения схемой не считается" do
+    ~S'''
+    defmodule A do
+      use Core.Options
+
+      @opts_ref @opts_schema
+      @doc "Схема: #{@opts_schema}."
+      def start_link(opts), do: Keyword.get(opts, :name)
+    end
+    '''
+    |> to_source_file()
+    |> run_check(OptsSchema)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 6
+      assert issue.trigger == "opts"
+    end)
+  end
+end
+
+defmodule CredoChecks.StartLinkOptsTest do
+  use Credo.Test.Case,
+    async: true
+
+  alias CredoChecks.StartLinkOpts
+
+  setup_all do
+    {:ok, _apps} = Application.ensure_all_started(:credo)
+    :ok
+  end
+
+  test "start_link(opts) без схемы — нарушение, в том числе при передаче в GenServer.start_link/3" do
+    """
+    defmodule A do
+      def start_link(opts) when is_list(opts) do
+        GenServer.start_link(__MODULE__, opts, name: Keyword.fetch!(opts, :name))
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(StartLinkOpts)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 2
+      assert issue.trigger == "start_link"
+      assert issue.message =~ "@opts_schema"
+    end)
+  end
+
+  test "схема выше @doc, @spec и @impl снимает нарушение" do
+    """
+    defmodule A do
+      use Core.Options
+
+      @opts_schema [name: [type: :atom, required: true, doc: "Имя."]]
+      @doc "Запуск."
+      @spec start_link(keyword()) :: GenServer.on_start()
+      @impl true
+      def start_link(opts) when is_list(opts), do: GenServer.start_link(__MODULE__, opts)
+    end
+    """
+    |> to_source_file()
+    |> run_check(StartLinkOpts)
+    |> refute_issues()
+  end
+
+  test "defdelegate и пасс-тру Supervisor.start_link(children, opts) — без нарушений" do
+    """
+    defmodule A do
+      defdelegate start_link(opts), to: Parent
+    end
+
+    defmodule B do
+      def start_link(opts) do
+        children = []
+        Supervisor.start_link(children, opts)
+      end
+    end
+    """
+    |> to_source_file()
+    |> run_check(StartLinkOpts)
+    |> refute_issues()
+  end
+
+  test "определение в quote и start_link([]) — без нарушений" do
+    """
+    defmodule A do
+      def build(name) do
+        quote do
+          def start_link(opts), do: unquote(name).start(opts)
+
+          defmodule unquote(name) do
+            def start_link(opts), do: :ok
+          end
+        end
+      end
+
+      def start_link([]), do: :ignore
+    end
+    """
+    |> to_source_file()
+    |> run_check(StartLinkOpts)
+    |> refute_issues()
+  end
+
+  test "start_link не арности 1, с паттерном или другим именем аргумента — без нарушений" do
+    """
+    defmodule A do
+      def start_link(children, opts), do: Supervisor.start_link(children, opts)
+      def start_link(_opts), do: :ok
+      def start_link(%{} = opts), do: GenServer.start_link(__MODULE__, opts)
+      def start_link(config), do: GenServer.start_link(__MODULE__, config)
+      defp start_link(opts), do: GenServer.start_link(__MODULE__, opts)
+    end
+    """
+    |> to_source_file()
+    |> run_check(StartLinkOpts)
+    |> refute_issues()
+  end
+
+  test "start_link(opts \\\\ []) — триггер; другой default — без нарушений" do
+    """
+    defmodule A do
+      def start_link(opts \\\\ []), do: GenServer.start_link(__MODULE__, opts)
+    end
+    """
+    |> to_source_file()
+    |> run_check(StartLinkOpts)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 2
+      assert issue.trigger == "start_link"
+    end)
+
+    """
+    defmodule A do
+      def start_link(opts \\\\ nil), do: GenServer.start_link(__MODULE__, opts)
+    end
+
+    defmodule B do
+      def start_link(config \\\\ []), do: GenServer.start_link(__MODULE__, config)
+    end
+    """
+    |> to_source_file()
+    |> run_check(StartLinkOpts)
+    |> refute_issues()
+  end
+
+  test "чтение @opts_schema без значения схемой не считается" do
+    ~S'''
+    defmodule A do
+      use Core.Options
+
+      @doc "Схема: #{@opts_schema}."
+      def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
+    end
+    '''
+    |> to_source_file()
+    |> run_check(StartLinkOpts)
+    |> assert_issue(fn issue ->
+      assert issue.line_no == 5
+      assert issue.trigger == "start_link"
+    end)
+  end
+
+  test "ignore: скрывает замечание start_link/1, нарушение в другом файле остаётся" do
+    source = """
+    defmodule A do
+      def start_link(opts), do: GenServer.start_link(__MODULE__, opts)
+    end
+    """
+
+    [to_source_file(source, "lib/a.ex"), to_source_file(source, "lib/b.ex")]
+    |> run_check(StartLinkOpts, ignore: ["lib/a.ex:start_link/1"])
+    |> assert_issue(fn issue ->
+      assert issue.filename == "lib/b.ex"
+      assert issue.line_no == 2
+    end)
+  end
+
+  test "ignore: запись без нарушения — замечание об устаревшей записи" do
+    """
+    defmodule A do
+      def start_link(children, opts), do: Supervisor.start_link(children, opts)
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(StartLinkOpts, ignore: ["lib/a.ex:start_link/2"])
+    |> assert_issue(fn issue ->
+      assert issue.message =~ "устаревшая запись"
+      assert issue.message =~ "lib/a.ex:start_link/2"
+      assert issue.message =~ "нарушения нет"
+    end)
+  end
+
+  test "ignore: функции нет — замечание об устаревшей записи" do
+    """
+    defmodule A do
+      def other(opts), do: :ok
+    end
+    """
+    |> to_source_file("lib/a.ex")
+    |> run_check(StartLinkOpts, ignore: ["lib/a.ex:start_link/1"])
+    |> assert_issue(fn issue ->
+      assert issue.message =~ "устаревшая запись"
+      assert issue.message =~ "функции start_link/1 нет"
+    end)
+  end
+end
+
+defmodule CredoChecks.OptsDisableTest do
+  use Credo.Test.Case,
+    async: true
+
+  alias CredoChecks.OptsDisable
+
+  setup_all do
+    {:ok, _apps} = Application.ensure_all_started(:credo)
+    :ok
+  end
+
+  test "credo:disable для проверок опций — замечание на строке каждого комментария" do
+    """
+    defmodule A do
+      # credo:disable-for-next-line CredoChecks.OptsSchema
+      # credo:disable-for-lines:3 CredoChecks.UseOpts
+      # credo:disable-for-this-file CredoChecks.StartLinkOpts
+      # credo:disable-for-previous-line CredoChecks.OptsSchema
+      def run(opts), do: opts
+    end
+    """
+    |> to_source_file()
+    |> run_check(OptsDisable)
+    |> assert_issues(fn issues ->
+      assert Enum.map(issues, & &1.line_no) == [2, 3, 4, 5]
+      assert Enum.all?(issues, &(&1.trigger == "# credo:disable"))
+      assert Enum.all?(issues, &(&1.message =~ "ignore:"))
+    end)
+  end
+
+  test "посторонний чек и упоминание без директивы — без нарушений" do
+    """
+    defmodule A do
+      # credo:disable-for-next-line Credo.Check.Warning.Dbg
+      # CredoChecks.OptsSchema: схема объявлена ниже
+      def run(opts), do: opts
+    end
+    """
+    |> to_source_file()
+    |> run_check(OptsDisable)
+    |> refute_issues()
+  end
+
+  test "та же строка внутри строкового литерала — комментарием не считается" do
+    ~S'''
+    defmodule A do
+      @moduledoc """
+      # credo:disable-for-next-line CredoChecks.OptsSchema
+      """
+
+      def run(opts), do: opts
+    end
+    '''
+    |> to_source_file()
+    |> run_check(OptsDisable)
+    |> refute_issues()
   end
 end
 

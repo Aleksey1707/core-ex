@@ -7,6 +7,12 @@
 #
 # `OptsSchema` — опции функции читает схема: `docs/rules/20-agreements.md`, «Схема опций функции».
 #
+# `StartLinkOpts` — опции процесса объявляет схема над `start_link/1`:
+# `docs/rules/17-otp-concurrency.md`, «`init/1`».
+#
+# `OptsDisable` — подавление проверок опций комментарием `# credo:disable-*` запрещено:
+# `docs/rules/app/20-agreements.md`, «Схема опций и ратчет».
+#
 # `ConstantMapPerLine` — пары карты-константы построчно: `docs/rules/20-agreements.md`,
 # «Стиль кодирования».
 #
@@ -59,7 +65,10 @@ end
 defmodule CredoChecks.UseOpts do
   @moduledoc false
 
+  alias CredoChecks.Def
+
   use Credo.Check,
+    run_on_all: true,
     base_priority: :high,
     category: :warning,
     explanations: [
@@ -70,23 +79,64 @@ defmodule CredoChecks.UseOpts do
       `quote bind_quoted:`, первое употребление `opts` в `__using__` — аргумент пролога, а функций
       ключей (`required_keys/0`, `optional_keys/0`, `expression_keys/0`) нет вне протокола
       `Core.Prim.Wrapper` (`docs/rules/20-agreements.md`, «Опции `use`»; ADR-0085).
-      """
+      """,
+      params: [
+        wrapper: """
+        Путь файла обёртки Prim: в нём функции ключей — протокол `Core.Prim.Wrapper`; в остальных
+        файлах `required_keys/0`, `optional_keys/0`, `expression_keys/0` — нарушение.
+        """,
+        prologue: """
+        Пролог `__using__`: функции разбора опций и модули, где они определены, — пары
+        `fun: [Модуль, …]`. Первое употребление `opts` мимо этого набора — нарушение.
+        """,
+        ignore: """
+        Существующие нарушения, которые проверка не сообщает: строки `"path:fun/arity"`. Путь —
+        конец пути файла (`lib/…`, `fixtures/consumer/lib/…`) и сверяется с путём от корня конфига:
+        запись, подходящая нескольким файлам, разрешается более длинным путём. Запись без
+        нарушения — отказ проверки; запись без целевого файла сообщается один раз, в первом по
+        имени файле.
+        """
+      ]
+    ],
+    param_defaults: [
+      wrapper: "lib/core/prim/wrapper.ex",
+      prologue: [expand!: [:Core, :Helper, :Opts], prepare!: [:Core, :Prim, :Opts]],
+      ignore: []
     ]
 
   @key_funs ~w(required_keys optional_keys expression_keys)a
-  @wrapper "lib/core/prim/wrapper.ex"
-  @prologue [expand!: [:Core, :Helper, :Opts], prepare!: [:Core, :Prim, :Opts]]
+  @defs ~w(def defp defmacro defmacrop)a
 
   @impl true
-  def run(%SourceFile{} = source_file, params) do
-    ctx = Context.build(source_file, params, __MODULE__)
-    ast = SourceFile.ast(source_file)
+  def run_on_all_source_files(exec, source_files, params) do
+    CredoChecks.Ignore.run(exec, source_files, params,
+      check: __MODULE__,
+      analysis: &analysis/2,
+      issue: &Def.issue/2
+    )
+  end
 
-    issues =
-      Enum.flat_map(module_bodies(ast), &builder_issues(&1, ctx)) ++
-        key_fun_issues(ast, source_file.filename, ctx)
+  # ---
 
-    Enum.sort_by(issues, & &1.line_no)
+  defp analysis(source_file, params) do
+    ctx = Context.build(source_file, params, __MODULE__, %{check: __MODULE__})
+    wrapper = Params.get(params, :wrapper, __MODULE__)
+    wrapper? = String.ends_with?(source_file.filename, wrapper)
+
+    {violations, functions} =
+      source_file
+      |> SourceFile.ast()
+      |> module_bodies()
+      |> Enum.reduce({[], %{}}, fn body, {violations, functions} ->
+        {body_violations, body_functions} = module_issues(body, params, wrapper?)
+        {body_violations ++ violations, Map.merge(functions, body_functions)}
+      end)
+
+    %{
+      ctx: ctx,
+      violations: Enum.sort_by(violations, fn {_fun, meta} -> {meta[:line], meta[:column]} end),
+      functions: functions
+    }
   end
 
   defp module_bodies(ast) do
@@ -106,11 +156,80 @@ defmodule CredoChecks.UseOpts do
     end)
   end
 
-  defp builder_issues(body, ctx) do
-    case using_clauses(body) do
-      [] -> []
-      clauses -> bind_quoted_issues(body, ctx) ++ Enum.flat_map(clauses, &prologue_issues(&1, ctx))
+  defp module_issues(body, params, wrapper?) do
+    clauses = using_clauses(body)
+    prologue = Params.get(params, :prologue, __MODULE__)
+
+    state = %{
+      builder?: clauses != [],
+      wrapper: wrapper_module(Params.get(params, :wrapper, __MODULE__)),
+      wrapper?: wrapper?,
+      stack: [],
+      functions: %{},
+      violations: Enum.flat_map(clauses, &prologue_violations(&1, prologue))
+    }
+
+    {_ast, state} = Macro.traverse(body, state, &pre_visit/2, &post_visit/2)
+    {state.violations, state.functions}
+  end
+
+  # `bind_quoted` — только в модуле с `__using__`; нарушение принадлежит объемлющей функции.
+  defp pre_visit({:quote, meta, [opts | _rest]} = node, %{builder?: true} = state) when is_list(opts) do
+    if Keyword.keyword?(opts) and Keyword.has_key?(opts, :bind_quoted) do
+      {node, add_violation(state, enclosing_fun(state), bind_quoted_meta(meta))}
+    else
+      {node, state}
     end
+  end
+
+  defp pre_visit({kind, _meta, [head | blocks]} = node, state) when kind in @defs and is_list(blocks) do
+    fun = name_arity(head)
+
+    state = %{
+      state
+      | stack: [fun | state.stack],
+        functions: Map.put_new(state.functions, fun, head_meta(head))
+    }
+
+    {node, key_fun_violation(state, head, kind)}
+  end
+
+  defp pre_visit(node, state), do: {node, state}
+
+  defp post_visit({kind, _meta, [_head | blocks]} = node, state) when kind in @defs and is_list(blocks),
+    do: {node, %{state | stack: tl(state.stack)}}
+
+  defp post_visit(node, state), do: {node, state}
+
+  defp add_violation(state, fun, meta), do: %{state | violations: [{fun, meta} | state.violations]}
+
+  defp enclosing_fun(%{stack: [fun | _]}), do: fun
+  defp enclosing_fun(_state), do: {"__module__", 0}
+
+  defp name_arity({:when, _meta, [head, _guards]}), do: name_arity(head)
+  defp name_arity({name, _meta, args}) when is_atom(name) and is_list(args), do: {Atom.to_string(name), length(args)}
+  defp name_arity({name, _meta, _context}) when is_atom(name), do: {Atom.to_string(name), 0}
+  defp name_arity(_head), do: {"__dynamic__", 0}
+
+  defp head_meta({:when, _meta, [head, _guards]}), do: head_meta(head)
+  defp head_meta({_name, meta, _context}), do: meta
+  defp head_meta(_head), do: []
+
+  defp bind_quoted_meta(meta) do
+    [
+      line: meta[:line],
+      column: meta[:column],
+      trigger: "quote",
+      message: "quote bind_quoted: в модуле с __using__ — опции разбираются при раскрытии (Core.Helper.Opts)"
+    ]
+  end
+
+  defp wrapper_module(path) do
+    path
+    |> String.replace_prefix("lib/", "")
+    |> String.replace_suffix(".ex", "")
+    |> String.split("/")
+    |> Enum.map_join(".", &Macro.camelize/1)
   end
 
   defp using_clauses(body) do
@@ -142,127 +261,299 @@ defmodule CredoChecks.UseOpts do
   defp using_head({:__using__, _meta, [param]}), do: {param, []}
   defp using_head(_head), do: :none
 
-  defp bind_quoted_issues(body, ctx) do
-    {_ast, issues} =
-      Macro.prewalk(body, [], fn
-        {:quote, meta, [opts | _rest]} = node, acc when is_list(opts) ->
-          if Keyword.keyword?(opts) and Keyword.has_key?(opts, :bind_quoted),
-            do: {node, [bind_quoted_issue(ctx, meta) | acc]},
-            else: {node, acc}
-
-        node, acc ->
-          {node, acc}
-      end)
-
-    issues
-  end
-
-  defp bind_quoted_issue(ctx, meta) do
-    format_issue(ctx,
-      message: "quote bind_quoted: в модуле с __using__ — опции разбираются при раскрытии (Core.Helper.Opts)",
-      trigger: "quote",
-      line_no: meta[:line],
-      column: meta[:column]
-    )
-  end
-
-  defp prologue_issues({{name, _meta, context}, guards_and_block}, ctx) when is_atom(name) and is_atom(context) do
+  defp prologue_violations({{name, _meta, context}, guards_and_block}, prologue)
+       when is_atom(name) and is_atom(context) do
     if String.starts_with?(Atom.to_string(name), "_") do
       []
     else
-      case first_use_in(guards_and_block, name) do
-        {:bypass, meta} -> [prologue_issue(ctx, meta, name)]
+      case first_use_in(guards_and_block, name, prologue) do
+        {:bypass, meta} -> [{using_fun(), prologue_meta(meta, name, prologue)}]
         _prologue_or_none -> []
       end
     end
   end
 
-  defp prologue_issues(_pattern, _ctx), do: []
+  defp prologue_violations(_pattern, _prologue), do: []
 
-  defp prologue_issue(ctx, meta, name) do
-    format_issue(ctx,
-      message:
-        "#{name} в __using__ употреблён мимо пролога — Core.Helper.Opts.expand!/3 " <>
-          "(у обёрток Prim — Core.Prim.Opts.prepare!)",
+  defp using_fun, do: {"__using__", 1}
+
+  defp prologue_meta(meta, name, prologue) do
+    [
+      line: meta[:line],
+      column: meta[:column],
       trigger: Atom.to_string(name),
-      line_no: meta[:line],
-      column: meta[:column]
-    )
+      message: "#{name} в __using__ употреблён мимо пролога — #{prologue_text(prologue)}"
+    ]
   end
 
-  defp first_use({name, meta, context}, name) when is_atom(context), do: {:bypass, meta}
+  defp prologue_text(prologue),
+    do: Enum.map_join(prologue, ", ", fn {fun, segments} -> "#{Enum.join(segments, ".")}.#{fun}/3" end)
 
-  defp first_use({:|>, _meta, [{name, _var_meta, context}, call]} = node, name) when is_atom(context),
-    do: prologue_or_walk(call, node, name)
+  defp first_use({name, meta, context}, name, _prologue) when is_atom(context), do: {:bypass, meta}
 
-  defp first_use({{:., _dot, _target}, _meta, [{name, _var_meta, context} | _rest]} = node, name)
+  defp first_use({:|>, _meta, [{name, _var_meta, context}, call]} = node, name, prologue) when is_atom(context),
+    do: prologue_or_walk(call, node, name, prologue)
+
+  defp first_use({{:., _dot, _target}, _meta, [{name, _var_meta, context} | _rest]} = node, name, prologue)
        when is_atom(context),
-       do: prologue_or_walk(node, node, name)
+       do: prologue_or_walk(node, node, name, prologue)
 
-  defp first_use({:=, _meta, [_pattern, value]}, name), do: first_use(value, name)
-  defp first_use({form, _meta, args}, name) when is_list(args), do: first_use_in([form | args], name)
-  defp first_use({left, right}, name), do: first_use_in([left, right], name)
-  defp first_use(list, name) when is_list(list), do: first_use_in(list, name)
-  defp first_use(_ast, _name), do: :none
+  defp first_use({:=, _meta, [_pattern, value]}, name, prologue), do: first_use(value, name, prologue)
 
-  defp prologue_or_walk(call, {form, _meta, args}, name) do
-    if prologue_call?(call), do: :prologue, else: first_use_in([form | args], name)
+  defp first_use({form, _meta, args}, name, prologue) when is_list(args),
+    do: first_use_in([form | args], name, prologue)
+
+  defp first_use({left, right}, name, prologue), do: first_use_in([left, right], name, prologue)
+  defp first_use(list, name, prologue) when is_list(list), do: first_use_in(list, name, prologue)
+  defp first_use(_ast, _name, _prologue), do: :none
+
+  defp prologue_or_walk(call, {form, _meta, args}, name, prologue) do
+    if prologue_call?(call, prologue), do: :prologue, else: first_use_in([form | args], name, prologue)
   end
 
-  defp first_use_in(nodes, name) do
+  defp first_use_in(nodes, name, prologue) do
     Enum.reduce_while(nodes, :none, fn node, :none ->
-      case first_use(node, name) do
+      case first_use(node, name, prologue) do
         :none -> {:cont, :none}
         found -> {:halt, found}
       end
     end)
   end
 
-  defp prologue_call?({{:., _dot, [{:__aliases__, _meta, segments}, fun]}, _call_meta, _args}) do
-    case Keyword.fetch(@prologue, fun) do
+  defp prologue_call?({{:., _dot, [{:__aliases__, _meta, segments}, fun]}, _call_meta, _args}, prologue) do
+    case Keyword.fetch(prologue, fun) do
       {:ok, full} -> Enum.take(full, -length(segments)) == segments
       :error -> false
     end
   end
 
-  defp prologue_call?(_call), do: false
+  defp prologue_call?(_call, _prologue), do: false
 
-  defp key_fun_issues(ast, filename, ctx) do
-    if String.ends_with?(filename, @wrapper) do
-      []
-    else
-      {_ast, issues} = Macro.prewalk(ast, [], &key_fun(&1, &2, ctx))
-      issues
-    end
-  end
+  defp key_fun_violation(state, _head, kind) when kind != :def, do: state
+  defp key_fun_violation(%{wrapper?: true} = state, _head, _kind), do: state
 
-  defp key_fun({:def, _meta, [head | _body]} = node, acc, ctx) do
+  defp key_fun_violation(state, head, _kind) do
     case key_fun_head(head) do
-      {name, meta} -> {node, [key_fun_issue(ctx, meta, name) | acc]}
-      :none -> {node, acc}
+      {name, meta} -> add_violation(state, {Atom.to_string(name), 0}, key_fun_meta(state, meta, name))
+      :none -> state
     end
   end
-
-  defp key_fun(node, acc, _ctx), do: {node, acc}
 
   defp key_fun_head({:when, _meta, [head, _guard]}), do: key_fun_head(head)
   defp key_fun_head({name, meta, args}) when name in @key_funs and args in [nil, []], do: {name, meta}
   defp key_fun_head(_head), do: :none
 
-  defp key_fun_issue(ctx, meta, name) do
-    format_issue(ctx,
-      message: "#{name}/0 — функция ключей builder'а: ключи — атрибуты модуля (кроме Core.Prim.Wrapper)",
+  defp key_fun_meta(state, meta, name) do
+    [
+      line: meta[:line],
+      column: meta[:column],
       trigger: Atom.to_string(name),
-      line_no: meta[:line],
-      column: meta[:column]
+      message: "#{name}/0 — функция ключей builder'а: ключи — атрибуты модуля (кроме #{state.wrapper})"
+    ]
+  end
+end
+
+defmodule CredoChecks.Ignore do
+  @moduledoc false
+
+  alias Credo.Check.Params
+  alias Credo.Execution.ExecutionIssues
+  alias Credo.Issue
+  alias Credo.IssueMeta
+  alias Credo.SourceFile
+
+  @entry ~r/\A(?<path>.+):(?<fun>[a-zA-Z_][a-zA-Z0-9_?!]*)\/(?<arity>\d+)\z/
+
+  @type fun :: {String.t(), non_neg_integer()}
+  @type analysis :: %{
+          ctx: term(),
+          violations: [{fun(), keyword()}],
+          functions: %{fun() => keyword()}
+        }
+
+  @spec run(Credo.Execution.t(), [SourceFile.t()], keyword(), keyword()) :: :ok
+
+  def run(exec, source_files, params, opts) do
+    analysis = Keyword.fetch!(opts, :analysis)
+    issue = Keyword.fetch!(opts, :issue)
+    check = Keyword.fetch!(opts, :check)
+
+    analyses = Map.new(source_files, &{&1.filename, analysis.(&1, params)})
+    entries = ignore_entries(params, check, source_files)
+
+    orphan_host =
+      source_files
+      |> Enum.map(& &1.filename)
+      |> Enum.min(fn -> nil end)
+
+    issues =
+      source_files
+      |> Enum.sort_by(& &1.filename)
+      |> Enum.flat_map(&file_issues(&1, orphan_host, analyses, entries, params, check, issue))
+
+    ExecutionIssues.append(exec, issues)
+    :ok
+  end
+
+  # ---
+
+  defp file_issues(file, orphan_host, analyses, entries, params, check, issue) do
+    analysis = Map.fetch!(analyses, file.filename)
+    matched = Enum.filter(entries, &(&1.target == file.filename))
+    violated = MapSet.new(analysis.violations, &elem(&1, 0))
+
+    covered =
+      Enum.filter(matched, fn entry ->
+        Map.has_key?(analysis.functions, entry.fun) and MapSet.member?(violated, entry.fun)
+      end)
+
+    covered_funs = MapSet.new(covered, & &1.fun)
+
+    violations =
+      analysis.violations
+      |> Enum.reject(fn {fun, _meta} -> MapSet.member?(covered_funs, fun) end)
+      |> Enum.map(fn {_fun, meta} -> issue.(analysis.ctx, meta) end)
+
+    violations ++
+      stale_issues(file, matched -- covered, analysis.functions, params, check) ++
+      orphan_issues(file, orphan_host, entries, params, check)
+  end
+
+  defp stale_issues(file, entries, functions, params, check) do
+    Enum.map(entries, fn entry ->
+      case Map.fetch(functions, entry.fun) do
+        {:ok, meta} -> stale_issue(file, params, check, entry, "нарушения нет", meta[:line] || 1)
+        :error -> stale_issue(file, params, check, entry, "функции #{signature(entry.fun)} нет", 1)
+      end
+    end)
+  end
+
+  defp orphan_issues(file, orphan_host, entries, params, check) do
+    if file.filename == orphan_host do
+      entries
+      |> Enum.filter(&is_nil(&1.target))
+      |> Enum.map(&orphan_issue(file, params, check, &1))
+    else
+      []
+    end
+  end
+
+  defp orphan_issue(file, params, check, %{error: :format} = entry),
+    do: stale_issue(file, params, check, entry, "запись не в формате \"path:fun/arity\"", 1)
+
+  defp orphan_issue(file, params, check, entry),
+    do: stale_issue(file, params, check, entry, "файла #{entry.path} нет", 1)
+
+  defp stale_issue(file, params, check, entry, reason, line_no) do
+    check.format_issue(IssueMeta.for(file, params),
+      message: "устаревшая запись ignore #{entry.label}: #{reason}",
+      trigger: Issue.no_trigger(),
+      line_no: line_no
     )
+  end
+
+  defp ignore_entries(params, check, source_files) do
+    params
+    |> Params.get(:ignore, check)
+    |> List.wrap()
+    |> Enum.map(fn raw -> target(entry(raw), source_files) end)
+  end
+
+  defp entry(raw) when is_binary(raw) do
+    label = inspect(raw)
+
+    case Regex.run(@entry, raw, capture: :all_but_first) do
+      [path, fun, arity] -> %{label: label, path: path, fun: {fun, String.to_integer(arity)}}
+      nil -> %{label: label, error: :format}
+    end
+  end
+
+  defp entry(raw), do: %{label: inspect(raw), error: :format}
+
+  defp target(%{error: :format} = entry, _source_files), do: Map.put(entry, :target, nil)
+
+  defp target(entry, source_files) do
+    matches =
+      case Enum.filter(source_files, &(&1.filename == entry.path)) do
+        [] -> Enum.filter(source_files, &suffix?(&1.filename, entry.path))
+        exact -> exact
+      end
+
+    target =
+      matches
+      |> Enum.map(& &1.filename)
+      |> Enum.min(fn -> nil end)
+
+    Map.put(entry, :target, target)
+  end
+
+  defp suffix?(filename, path), do: String.ends_with?(filename, "/" <> path)
+
+  defp signature({fun, arity}), do: "#{fun}/#{arity}"
+end
+
+# Общие части проверок определений: имя с арностью из головы `def` и замечание из меты нарушения.
+defmodule CredoChecks.Def do
+  @moduledoc false
+
+  @spec fun(Macro.t()) :: {atom(), non_neg_integer()}
+
+  def fun({:when, _meta, [head, _guards]}), do: fun(head)
+  def fun({name, _meta, args}) when is_list(args), do: {name, length(args)}
+  def fun({name, _meta, _context}), do: {name, 0}
+
+  @spec issue(map(), keyword()) :: Credo.Issue.t()
+
+  def issue(ctx, meta) do
+    Credo.Check.format_issue(
+      ctx,
+      [
+        message: meta[:message],
+        trigger: meta[:trigger],
+        line_no: meta[:line],
+        column: meta[:column]
+      ],
+      ctx.check
+    )
+  end
+end
+
+defmodule CredoChecks.OptsSchema.Attrs do
+  @moduledoc false
+
+  alias CredoChecks.Def
+
+  @defs ~w(def defp defmacro defmacrop)a
+
+  @spec schemas(Macro.t()) :: MapSet.t({atom(), non_neg_integer()})
+
+  def schemas(body) do
+    {_ast, {_pending?, schemas}} =
+      Macro.prewalk(body, {false, MapSet.new()}, fn
+        {:quote, _meta, _args}, state ->
+          {nil, state}
+
+        {:@, _meta, [{:opts_schema, _attr, value}]}, {_pending?, schemas} when not is_nil(value) ->
+          {nil, {true, schemas}}
+
+        {kind, _meta, [head | _blocks]}, {pending?, schemas} when kind in @defs ->
+          {nil, {false, if(pending?, do: MapSet.put(schemas, Def.fun(head)), else: schemas)}}
+
+        node, state ->
+          {node, state}
+      end)
+
+    schemas
   end
 end
 
 defmodule CredoChecks.OptsSchema do
   @moduledoc false
 
+  alias CredoChecks.Def
+
   use Credo.Check,
+    run_on_all: true,
     base_priority: :high,
     category: :warning,
     explanations: [
@@ -276,11 +567,21 @@ defmodule CredoChecks.OptsSchema do
       Не срабатывает на обратных вызовах с `@impl`, на функциях, отдающих `opts` целиком дальше, и в
       модулях, которые разбирают опции как данные (`parsers:`).
       """,
-      params: [parsers: "Модули разбора опций как данных: опции `use` и объявления, не опции вызова."]
+      params: [
+        parsers: "Модули разбора опций как данных: опции `use` и объявления, не опции вызова.",
+        ignore: """
+        Существующие нарушения, которые проверка не сообщает: строки `"path:fun/arity"`. Путь —
+        конец пути файла (`lib/…`, `fixtures/consumer/lib/…`) и сверяется с путём от корня конфига:
+        запись, подходящая нескольким файлам, разрешается более длинным путём. Запись без
+        нарушения — отказ проверки; запись без целевого файла сообщается один раз, в первом по
+        имени файле.
+        """
+      ]
     ],
     param_defaults: [
       parsers: ~w(Core.Helper.Opts Core.Prim.Opts Core.Prim.Wrapper Core.Codec.Plugin.Opts Core.Es.Store.Opts
-           Core.Es.Aggregate.Repo.Pg.Snapshot)
+           Core.Es.Aggregate.Repo.Pg.Snapshot),
+      ignore: []
     ]
 
   @reads ~w(get get_lazy fetch fetch! validate validate! has_key?)a
@@ -288,19 +589,36 @@ defmodule CredoChecks.OptsSchema do
   @blocks ~w(do else after rescue catch)a
 
   @impl true
-  def run(%SourceFile{} = source_file, params) do
-    ctx = Context.build(source_file, params, __MODULE__)
-    parsers = Params.get(params, :parsers, __MODULE__)
-
-    source_file
-    |> SourceFile.ast()
-    |> modules([])
-    |> Enum.reject(fn {name, _body} -> name in parsers end)
-    |> Enum.flat_map(fn {_name, body} -> module_issues(body, ctx) end)
-    |> Enum.sort_by(& &1.line_no)
+  def run_on_all_source_files(exec, source_files, params) do
+    CredoChecks.Ignore.run(exec, source_files, params,
+      check: __MODULE__,
+      analysis: &analysis/2,
+      issue: &Def.issue/2
+    )
   end
 
   # ---
+
+  defp analysis(source_file, params) do
+    ctx = Context.build(source_file, params, __MODULE__, %{check: __MODULE__})
+    parsers = Params.get(params, :parsers, __MODULE__)
+
+    {violations, functions} =
+      source_file
+      |> SourceFile.ast()
+      |> modules([])
+      |> Enum.reduce({[], %{}}, fn {name, body}, {violations, functions} ->
+        {body_violations, body_functions} = module_issues(body)
+        violations = if name in parsers, do: violations, else: body_violations ++ violations
+        {violations, Map.merge(functions, body_functions)}
+      end)
+
+    %{
+      ctx: ctx,
+      violations: Enum.sort_by(violations, fn {_fun, meta} -> {meta[:line], meta[:column]} end),
+      functions: functions
+    }
+  end
 
   defp modules(ast, parent) do
     {_ast, modules} =
@@ -326,10 +644,17 @@ defmodule CredoChecks.OptsSchema do
     end)
   end
 
-  defp module_issues(body, ctx) do
-    state = %{exempt?: false, exempt: MapSet.new(), helpers: helpers(body), issues: []}
-    {_ast, state} = Macro.prewalk(body, state, &form(&1, &2, ctx))
-    state.issues
+  defp module_issues(body) do
+    state = %{
+      exempt?: false,
+      exempt: CredoChecks.OptsSchema.Attrs.schemas(body),
+      helpers: helpers(body),
+      functions: %{},
+      violations: []
+    }
+
+    {_ast, state} = Macro.prewalk(body, state, &form/2)
+    {state.violations, state.functions}
   end
 
   # Приватные функции модуля: опции, отданные им, остаются в модуле, и их чтение — чтение
@@ -341,7 +666,7 @@ defmodule CredoChecks.OptsSchema do
           {nil, helpers}
 
         {:defp, _meta, [head, blocks]}, helpers when is_list(blocks) ->
-          {nil, Map.update(helpers, fun(head), [{args(head), blocks}], &(&1 ++ [{args(head), blocks}]))}
+          {nil, Map.update(helpers, Def.fun(head), [{args(head), blocks}], &(&1 ++ [{args(head), blocks}]))}
 
         node, helpers ->
           {node, helpers}
@@ -352,32 +677,54 @@ defmodule CredoChecks.OptsSchema do
 
   # Схема и `@impl` относятся к функции (имя и арность), а не к клаузе: стоят над первой. `def` внутри
   # `quote` — генерируемый код, схема в нём MUST NOT.
-  defp form({:quote, _meta, _args}, state, _ctx), do: {nil, state}
-  defp form({:@, _meta, [{:opts_schema, _attr, _value}]}, state, _ctx), do: {nil, %{state | exempt?: true}}
-  defp form({:@, _meta, [{:impl, _attr, [false]}]} = node, state, _ctx), do: {node, state}
-  defp form({:@, _meta, [{:impl, _attr, [_value]}]}, state, _ctx), do: {nil, %{state | exempt?: true}}
+  defp form({:quote, _meta, _args}, state), do: {nil, state}
+  defp form({:@, _meta, [{:impl, _attr, [false]}]} = node, state), do: {node, state}
+  defp form({:@, _meta, [{:impl, _attr, [_value]}]}, state), do: {nil, %{state | exempt?: true}}
 
-  defp form({kind, _meta, [head | blocks]}, state, ctx) when kind in ~w(def defp defmacro defmacrop)a do
-    fun = fun(head)
+  defp form({kind, _meta, [head | blocks]}, state) when kind in ~w(def defp defmacro defmacrop)a do
+    fun = Def.fun(head)
     exempt = if state.exempt?, do: MapSet.put(state.exempt, fun), else: state.exempt
-    state = %{state | exempt?: false, exempt: exempt}
+
+    state = %{
+      state
+      | exempt?: false,
+        exempt: exempt,
+        functions: Map.put_new(state.functions, name_arity(head), head_meta(head))
+    }
 
     case blocks do
       [blocks] when kind == :def and is_list(blocks) ->
-        if MapSet.member?(exempt, fun),
-          do: {nil, state},
-          else: {nil, %{state | issues: clause_issues(head, blocks, state.helpers, ctx) ++ state.issues}}
+        if MapSet.member?(exempt, fun) do
+          {nil, state}
+        else
+          violations = Enum.map(clause_issues(head, blocks, state.helpers), &{name_arity(head), issue_meta(&1)})
+          {nil, %{state | violations: violations ++ state.violations}}
+        end
 
       _private_or_head ->
         {nil, state}
     end
   end
 
-  defp form(node, state, _ctx), do: {node, state}
+  defp form(node, state), do: {node, state}
 
-  defp fun({:when, _meta, [head, _guards]}), do: fun(head)
-  defp fun({name, _meta, args}) when is_list(args), do: {name, length(args)}
-  defp fun({name, _meta, _context}), do: {name, 0}
+  defp issue_meta(meta) do
+    [
+      line: meta[:line],
+      column: meta[:column],
+      trigger: "opts",
+      message: "opts читается мимо схемы — @opts_schema над def (use Core.Options) либо опции насквозь"
+    ]
+  end
+
+  defp name_arity(head) do
+    {name, arity} = Def.fun(head)
+    {Atom.to_string(name), arity}
+  end
+
+  defp head_meta({:when, _meta, [head, _guards]}), do: head_meta(head)
+  defp head_meta({_name, meta, _context}), do: meta
+  defp head_meta(_head), do: []
 
   defp args({:when, _meta, [head, _guards]}), do: args(head)
   defp args({_name, _meta, args}) when is_list(args), do: Enum.map(args, &param/1)
@@ -389,7 +736,7 @@ defmodule CredoChecks.OptsSchema do
 
   # Функция, отдающая `opts` целиком дальше (аргументом вызова, в данных результата), опции не
   # читает: ключи проверяет получатель. `Keyword.validate!` — проверка своих ключей и при передаче.
-  defp clause_issues(head, blocks, helpers, ctx) do
+  defp clause_issues(head, blocks, helpers) do
     if :opts in args(head) do
       env = %{var: :opts, consumer?: false, helpers: helpers, seen: MapSet.new(), site: nil}
       uses = walk_each(Keyword.values(blocks), env, %{reads: [], passed?: false})
@@ -398,7 +745,7 @@ defmodule CredoChecks.OptsSchema do
       |> Enum.reverse()
       |> Enum.filter(fn {_meta, fun} -> not uses.passed? or fun in ~w(validate validate!)a end)
       |> Enum.take(1)
-      |> Enum.map(fn {meta, _fun} -> issue(ctx, meta) end)
+      |> Enum.map(fn {meta, _fun} -> meta end)
     else
       []
     end
@@ -482,13 +829,217 @@ defmodule CredoChecks.OptsSchema do
   defp var?(_ast, _var), do: false
 
   defp read(acc, env, meta, fun), do: %{acc | reads: [{env.site || meta, fun} | acc.reads]}
+end
 
-  defp issue(ctx, meta) do
+defmodule CredoChecks.StartLinkOpts do
+  @moduledoc false
+
+  alias CredoChecks.Def
+
+  use Credo.Check,
+    run_on_all: true,
+    base_priority: :high,
+    category: :warning,
+    explanations: [
+      check: """
+      Опции старта OTP-процесса объявляются схемой `@opts_schema` над `start_link/1` в модуле
+      с `use Core.Options`: опечатка в ключе — `ArgumentError` в процессе вызывающего, до
+      порождения процесса (`docs/rules/17-otp-concurrency.md`, «`init/1`»). Проверка срабатывает
+      на `def start_link(opts)`, в том числе с `opts \\ []`, с переменной `opts` в голове и без схемы.
+
+      Не срабатывает на `defdelegate`, на пасс-тру `Supervisor.start_link(children, opts)`,
+      на определения внутри `quote` и на `start_link` с литералом, другим аргументом или другим
+      значением по умолчанию.
+      """,
+      params: [
+        ignore: """
+        Существующие нарушения, которые проверка не сообщает: строки `"path:fun/arity"`. Путь —
+        конец пути файла (`lib/…`, `fixtures/consumer/lib/…`) и сверяется с путём от корня конфига:
+        запись, подходящая нескольким файлам, разрешается более длинным путём. Запись без
+        нарушения — отказ проверки; запись без целевого файла сообщается один раз, в первом по
+        имени файле.
+        """
+      ]
+    ],
+    param_defaults: [ignore: []]
+
+  @defs ~w(def defp defmacro defmacrop)a
+
+  @impl true
+  def run_on_all_source_files(exec, source_files, params) do
+    CredoChecks.Ignore.run(exec, source_files, params,
+      check: __MODULE__,
+      analysis: &analysis/2,
+      issue: &Def.issue/2
+    )
+  end
+
+  # ---
+
+  defp analysis(source_file, params) do
+    ctx = Context.build(source_file, params, __MODULE__, %{check: __MODULE__})
+
+    {violations, functions} =
+      source_file
+      |> SourceFile.ast()
+      |> modules()
+      |> Enum.reduce({[], %{}}, fn body, {violations, functions} ->
+        {body_violations, body_functions} = module_issues(body)
+        {body_violations ++ violations, Map.merge(functions, body_functions)}
+      end)
+
+    %{
+      ctx: ctx,
+      violations: Enum.sort_by(violations, fn {_fun, meta} -> {meta[:line], meta[:column]} end),
+      functions: functions
+    }
+  end
+
+  # Модули файла по отдельности: схема одного модуля не относится к `start_link` соседнего.
+  defp modules(ast) do
+    {_ast, bodies} =
+      Macro.prewalk(ast, [], fn
+        {:quote, _meta, _args}, bodies ->
+          {nil, bodies}
+
+        {:defmodule, _meta, [_name, [do: body]]}, bodies ->
+          {nil, [own_body(body) | modules(body)] ++ bodies}
+
+        node, bodies ->
+          {node, bodies}
+      end)
+
+    bodies
+  end
+
+  defp own_body(body) do
+    Macro.prewalk(body, fn
+      {:defmodule, _meta, _args} -> nil
+      node -> node
+    end)
+  end
+
+  defp module_issues(body) do
+    state = %{
+      schemas: CredoChecks.OptsSchema.Attrs.schemas(body),
+      functions: %{},
+      violations: []
+    }
+
+    {_ast, state} = Macro.prewalk(body, state, &form/2)
+    {state.violations, state.functions}
+  end
+
+  defp form({:quote, _meta, _args}, state), do: {nil, state}
+
+  defp form({kind, _meta, [head | blocks]}, state) when kind in @defs do
+    fun = Def.fun(head)
+    state = %{state | functions: Map.put_new(state.functions, name_arity(fun), head_meta(head))}
+
+    if start_link?(kind, head, blocks) and not MapSet.member?(state.schemas, fun) and
+         not pass_through?(blocks) do
+      meta = issue_meta(head_meta(head))
+      {nil, %{state | violations: [{name_arity(fun), meta} | state.violations]}}
+    else
+      {nil, state}
+    end
+  end
+
+  defp form(node, state), do: {node, state}
+
+  defp issue_meta(meta) do
+    [
+      line: meta[:line],
+      column: meta[:column],
+      trigger: "start_link",
+      message: "start_link/1 принимает опции процесса без схемы — @opts_schema над def (use Core.Options)"
+    ]
+  end
+
+  defp start_link?(:def, head, [blocks]) when is_list(blocks), do: opts_arg?(head)
+  defp start_link?(_kind, _head, _blocks), do: false
+
+  defp opts_arg?({:when, _meta, [head, _guards]}), do: opts_arg?(head)
+
+  defp opts_arg?({:start_link, _meta, [{:\\, _default_meta, [{:opts, _var_meta, context}, []]}]})
+       when is_atom(context),
+       do: true
+
+  defp opts_arg?({:start_link, _meta, [{:opts, _var_meta, context}]}) when is_atom(context), do: true
+  defp opts_arg?(_head), do: false
+
+  # `Supervisor.start_link(children, opts)` — опции чужие: их ключи принадлежат супервизору.
+  defp pass_through?([blocks]) do
+    {_ast, found?} =
+      Macro.prewalk(blocks, false, fn
+        {:quote, _meta, _args}, found? -> {nil, found?}
+        node, found? -> {node, found? or supervisor_opts?(node)}
+      end)
+
+    found?
+  end
+
+  defp pass_through?(_blocks), do: false
+
+  defp supervisor_opts?({{:., _dot, [{:__aliases__, _alias, [:Supervisor]}, :start_link]}, _meta, args}),
+    do: match?([_children, {:opts, _var_meta, context}] when is_atom(context), args)
+
+  defp supervisor_opts?(_node), do: false
+
+  defp name_arity({name, arity}), do: {Atom.to_string(name), arity}
+
+  defp head_meta({:when, _meta, [head, _guards]}), do: head_meta(head)
+  defp head_meta({_name, meta, _context}), do: meta
+  defp head_meta(_head), do: []
+end
+
+defmodule CredoChecks.OptsDisable do
+  @moduledoc false
+
+  use Credo.Check,
+    base_priority: :high,
+    category: :warning,
+    explanations: [
+      check: """
+      Подавление `CredoChecks.OptsSchema`, `CredoChecks.UseOpts` и `CredoChecks.StartLinkOpts`
+      комментарием `# credo:disable-for-next-line`, `-for-lines:N`, `-for-this-file` или
+      `-for-previous-line` запрещено: комментарий обходит ратчет и не виден в конфиге, законный
+      способ — `ignore:` (`docs/rules/app/20-agreements.md`, «Схема опций и ратчет»). Строки
+      внутри литералов комментариями не считаются.
+      """
+    ]
+
+  @checks ~w(CredoChecks.OptsSchema CredoChecks.UseOpts CredoChecks.StartLinkOpts)
+  @directive ~r/\A#\s*credo:disable-for-(?:next-line|lines:\d+|this-file|previous-line)\b/
+
+  @impl true
+  def run(%SourceFile{} = source_file, params) do
+    ctx = Context.build(source_file, params, __MODULE__)
+
+    source_file
+    |> SourceFile.source()
+    |> comments()
+    |> Enum.filter(&suppression?/1)
+    |> Enum.map(&issue(ctx, &1))
+  end
+
+  # ---
+
+  defp comments(source) do
+    {_ast, comments} = Code.string_to_quoted_with_comments!(source, columns: true)
+    comments
+  end
+
+  defp suppression?(%{text: text}) do
+    Regex.match?(@directive, text) and Enum.any?(@checks, &String.contains?(text, &1))
+  end
+
+  defp issue(ctx, comment) do
     format_issue(ctx,
-      message: "opts читается мимо схемы — @opts_schema над def (use Core.Options) либо опции насквозь",
-      trigger: "opts",
-      line_no: meta[:line],
-      column: meta[:column]
+      message: "подавление проверки опций комментарием запрещено — используйте ignore:",
+      trigger: "# credo:disable",
+      line_no: comment.line,
+      column: comment.column
     )
   end
 end

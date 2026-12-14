@@ -1002,8 +1002,9 @@ use Core.Struct,
 
 Функция, которая сама читает свои опции (`CONTEXT.md`, «Опции функции»), объявляет схему опций
 `@opts_schema` над `def` в модуле с `use Core.Options`: в `lib/` библиотеки — MUST, у потребителя —
-SHOULD. В `lib/` библиотеки `Keyword.validate!` и ручная клауза проверки типа опции у такой
-функции — MUST NOT.
+MUST для нового и изменяемого кода (существующий код — ратчет `ignore:`, структурное исключение —
+строка `DEBT.md`; `deps/core/docs/rules/app/20-agreements.md`, «Схема опций и ратчет»). В `lib/`
+библиотеки `Keyword.validate!` и ручная клауза проверки типа опции у такой функции — MUST NOT.
 
 - Схема — NimbleOptions, у каждого ключа `doc:` строкой. Тело получает опции с умолчаниями и
   читает их `Keyword.fetch!/2` без запасного значения; ключ без `default:` — `Keyword.get/2`, тоже
@@ -1095,6 +1096,23 @@ def owner_id(raw), do: Result.map_error(Owner.ID.new(raw), &to_string/1)
 Не срабатывает на обратном вызове с `@impl`, на функции, отдающей `opts` целиком дальше (аргументом
 вызова, в спецификации ребёнка), и в модулях разбора опций как данных (параметр `parsers:`
 проверки).
+
+### Владелец ключей опций
+
+У каждого keyword-параметра один владелец ключей; механизм проверки следует из владельца.
+
+| Вид | Владелец | Механизм | Отказ |
+|---|---|---|---|
+| Свои ключи функции | функция | `use Core.Options`, `@opts_schema` над точкой входа; чтение `Keyword.fetch!/2` / `Keyword.get/2` без запасного значения; `@doc` через `Core.Options.docs/1` | `ArgumentError` до тела |
+| Опции `use` / builder | макрос | `Core.Helper.Opts.expand!/3` → `validate!` → `literal!/3`; атрибуты `@required_keys`, `@optional_keys`, `@expression_keys` (соглашение builder'а); литеральный keyword-AST | `CompileError` через `reject!` |
+| Опции процесса | `start_link/1` (у плага — `init/1`) | схема над `start_link/1`; типы и фрагменты — `Core.Helper.StartOpts` (`name_option/0,1`, `shutdown_option/2`, `process!/3`, `child_spec/3`) | `ArgumentError` в `start_link/1` |
+| Данные в форме опций (конфигурация, элементы позиционных списков) | граница модуля | `Core.Options.validate!/3` по `NimbleOptions.new!/1` в атрибуте модуля; внешний ввод — `Params`/`Prim`, не `Options` | `ArgumentError` на границе |
+| Чужие ключи, отданные дальше (Ecto, `Core.DAO.Transact.run/3`, `child_spec`) | получатель | схему MUST NOT; параметр называть не `opts` | проверяет получатель |
+
+Схема одна на путь: точка входа несёт её, скрытый получатель (`init/1` за `start_link/1`) — нет;
+`child_spec/1` — пасс-тру (ADR-0086). `Core.Helper.StartOpts` — не язык проверки, а типы и
+фрагменты схемы. Ратчет у потребителя и запрет обхода комментарием —
+`deps/core/docs/rules/app/20-agreements.md`, «Схема опций и ратчет».
 
 ### Аннотация над определением
 

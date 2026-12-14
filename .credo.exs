@@ -142,7 +142,13 @@
           {Credo.Check.Refactor.IoPuts,
            [
              files: %{
-               excluded: ["test/", "scripts/", "lib/core/release.ex", "lib/core/outbox/release.ex", "lib/core/mq/dlq/release.ex"]
+               excluded: [
+                 "test/",
+                 "scripts/",
+                 "lib/core/release.ex",
+                 "lib/core/outbox/release.ex",
+                 "lib/core/mq/dlq/release.ex"
+               ]
              }
            ]},
           {Credo.Check.Refactor.LongQuoteBlocks, []},
@@ -194,6 +200,9 @@
           #   CredoChecks.FunctionExported — 20-agreements.md («Экспорт модуля»), scripts/credo_checks.exs
           #   CredoChecks.UseOpts — 20-agreements.md («Опции `use`»), scripts/credo_checks.exs
           #   CredoChecks.OptsSchema — 20-agreements.md («Схема опций функции»), scripts/credo_checks.exs
+          #   CredoChecks.StartLinkOpts — 17-otp-concurrency.md («`init/1`»), scripts/credo_checks.exs
+          #   CredoChecks.OptsDisable — запрет подавления проверок опций,
+          #     docs/rules/app/20-agreements.md («Схема опций и ратчет»), scripts/credo_checks.exs
           #   CredoChecks.UseOptsPerLine — 20-agreements.md («Стиль кодирования»), scripts/credo_checks.exs
           #   CredoChecks.ConstantMapPerLine — 20-agreements.md («Стиль кодирования»),
           #     scripts/credo_checks.exs
@@ -216,8 +225,14 @@
            [ignore: ~w/use module_attribute module defstruct type typep opaque callback/a]},
           {Credo.Check.Warning.UnsafeToAtom, [files: %{excluded: ["test/"]}]},
           {CredoChecks.FunctionExported, [files: %{excluded: ["lib/core/helper/module.ex"]}]},
-          {CredoChecks.UseOpts, [files: %{included: ["lib/"]}]},
+          {CredoChecks.UseOpts,
+           [
+             files: %{included: ["lib/"]},
+             ignore: ["lib/core/dao.ex:__using__/1"]
+           ]},
           {CredoChecks.OptsSchema, [files: %{included: ["lib/"]}]},
+          {CredoChecks.StartLinkOpts, [files: %{included: ["lib/"]}]},
+          {CredoChecks.OptsDisable, [files: %{included: ["lib/"]}]},
           {CredoChecks.UseOptsPerLine, []},
           {CredoChecks.ConstantMapPerLine, [files: %{included: ["lib/", "test/", "scripts/"]}]},
           {CredoChecks.EnumValuesTable, [files: %{included: ["lib/", "test/support/"]}]},
@@ -279,7 +294,31 @@
         enabled: [
           {CredoChecks.UseOptsPerLine, []},
           {CredoChecks.ConstantMapPerLine, []},
-          {CredoChecks.EnumValuesTable, []}
+          {CredoChecks.EnumValuesTable, []},
+          # Три проверки keyword-опций и запрет их подавления: область задаёт `files` конфига,
+          # параметры — по умолчанию.
+          {CredoChecks.OptsSchema, []},
+          {CredoChecks.UseOpts, []},
+          {CredoChecks.StartLinkOpts, []},
+          {CredoChecks.OptsDisable, []}
+        ]
+      }
+    },
+    %{
+      # Runnable reference (`reference/`) — пример приложения на `Core.*`: свои профили и домен,
+      # поэтому область — `reference/lib/`, а не `lib/` конфига `default`.
+      # Прогон из корня: `mix credo --strict -C reference` (шаг `reference-check`).
+      name: "reference",
+      files: %{included: ["reference/lib/"], excluded: [~r"/_build/", ~r"/deps/"]},
+      requires: ["scripts/credo_checks.exs"],
+      strict: true,
+      color: true,
+      checks: %{
+        enabled: [
+          {CredoChecks.OptsSchema, []},
+          {CredoChecks.UseOpts, []},
+          {CredoChecks.StartLinkOpts, []},
+          {CredoChecks.OptsDisable, []}
         ]
       }
     }

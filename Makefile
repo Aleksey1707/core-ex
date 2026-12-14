@@ -93,7 +93,8 @@ reference-db:
 	fi
 
 # Runnable reference профилей app-crud, app-es и app-integration: сборка без optional-клиентов,
-# линтеры раскладки, тесты приложения и runtime-приёмка `check.exs` на отдельной БД project_reference_*.
+# линтеры раскладки, Credo с конфигом `reference`, тесты приложения и runtime-приёмка `check.exs`
+# на отдельной БД project_reference_*.
 .PHONY: reference-check
 reference-check: reference-db
 	cd reference && MIX_ENV=check mix deps.get --check-locked
@@ -101,6 +102,7 @@ reference-check: reference-db
 	cd reference && MIX_ENV=check mix compile --no-optional-deps --warnings-as-errors
 	cd reference && elixir ../scripts/boundary_lint.exs --consumer lib
 	cd reference && elixir ../scripts/spec_lint.exs
+	mix credo --strict -C reference
 	cd reference && MIX_ENV=test mix deps.get --check-locked
 	cd reference && MIX_ENV=test mix ecto.drop --quiet || true
 	cd reference && MIX_ENV=test mix ecto.create --quiet
