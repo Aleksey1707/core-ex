@@ -589,6 +589,13 @@
   `docs/rules/21-observability.md`, «Дашборды PromEx», и `docs/rules/app/21-observability.md`,
   «Выгрузки дашбордов».
 
+- **`Core.DAO.Savepoint.run/2` вне транзакции — `ArgumentError`.** Вызов без открытой транзакции
+  раньше доходил до Postgres и падал `Postgrex.Error` (`no_active_sql_transaction`), из которого
+  не видно места вызова; теперь проверка `repo.in_transaction?/0` бросает `ArgumentError` с
+  меткой `DAO.Savepoint` до первого SQL. Правка потребителя: было `rescue Postgrex.Error` вокруг
+  `Savepoint.run/2` — стало `rescue ArgumentError` либо открыть транзакцию выше; успешный путь
+  не меняется. Аннотация `@savepoint` — ниже, в «Новое».
+
 ### Новое
 
 - **`CredoChecks.StartLinkOpts` и `ignore:` у проверок опций.** Новая проверка видит
@@ -1139,6 +1146,16 @@
   `Core.View`, Codec-плагин по полям и видимые подписи его отвергают, тип с таким полем не
   регистрируется в `types:` / `union:`. Норма — `docs/rules/11-domain.md`, «Структура по полям»,
   «Плагин по полям», «Нагрузка по полям», «Подписи полей»; решение — ADR-0118.
+
+- **Аннотация `@savepoint` (`Core.DAO.Savepoint`).** `use Core.DAO.Savepoint` ставит движок
+  `Core.DefAnnotation`: тело `def`/`defp` исполняется в SAVEPOINT внутри уже открытой транзакции
+  (`Core.DAO.Savepoint.run/2`), и откат шага не роняет транзакцию соседних. Значение —
+  литеральный keyword: `@savepoint []` (`dao` — `Core.Config.dao/0` в рантайме вызова) или
+  `@savepoint dao: Project.Infra.DAO`; не-keyword, неизвестный ключ и неатомный `dao:` —
+  `CompileError`. Аннотация ставится на шаг построчной обработки пачки, вместе с `@transact` —
+  MUST NOT. Правка потребителя не требуется: ручной `Savepoint.run/2` остаётся равноправным.
+  Норма — `docs/rules/13-repos.md`, «Аннотация `@savepoint` (`Core.DAO.Savepoint`)»; решение —
+  ADR-0120.
 
 ### Изменения контракта макросов
 

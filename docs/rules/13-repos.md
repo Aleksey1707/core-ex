@@ -555,6 +555,56 @@ end
 
 Композиция: `dynamic(^a() and ^b())`. Подключаются через `default_filters:` в `use Repo.Pg`.
 
+## Savepoint (`Core.DAO.Savepoint`)
+
+Функция одного шага внутри уже открытой транзакции MAY нести аннотацию `@savepoint` вместо
+ручного `Core.DAO.Savepoint.run/2`: тело `def`/`defp` исполняется в SAVEPOINT, и откат шага не
+роняет транзакцию соседних. `use Core.DAO.Savepoint` ставит движок `Core.DefAnnotation`
+(ADR-0102); runtime один — `run/2`, и владелец аннотации — тот же модуль (ADR-0120). Ручной
+вызов остаётся равноправным.
+
+```elixir
+defmodule Project.Domain.<BC>.ImportRows do
+  use Core.DAO.Savepoint
+
+  @savepoint []
+  defp import_row(row, %Context{} = context) do
+    with {:ok, record} <- parse(row),
+         do: @repo.insert(record, context)
+  end
+end
+
+# плохо — `@savepoint` и `@transact` на одной функции: savepoint в начале транзакции не
+# отделяет шаг, а при обратном порядке `use` вызов упирается в `ArgumentError`
+@transact []
+@savepoint []
+def import_row(row, context), do: @repo.insert(row, context)
+
+# хорошо — шаг внутри транзакции пачки
+@savepoint []
+def import_row(row, context), do: @repo.insert(row, context)
+```
+
+- Значение — литеральный keyword: `@savepoint []` (дефолт: `dao` — `Core.Config.dao/0` в
+  рантайме вызова) или `@savepoint dao: Project.Infra.DAO`. Голый `@savepoint` аннотацией не
+  является. Не-keyword, неизвестный ключ, повтор ключа, `dao: nil` и неатомный `dao:` —
+  `CompileError`; опции у `use` — `CompileError`. Опции относятся к функции (имя и арность), не
+  к клаузе.
+- Виды — `def` и `defp`; `@doc` у `defp` не требуется. Порядок `use`: `Core.Options` →
+  `Core.Otel.Span` → `Core.DAO.Savepoint` — опции проверяются до savepoint'а, span один на шаг.
+- Семантика наследуется от `run/2`: результат тела (`:ok`, `{:ok, _}`, `{:error, _}`) не
+  меняется; `{:error, _}` и исключение откатывают только шаг, успех — RELEASE. Вне открытой
+  транзакции `dao` — `ArgumentError`.
+- Аннотируется шаг, не usecase: savepoint в начале транзакции ничего не даёт. На одной функции
+  с `@transact` — MUST NOT.
+- Вложенный `repo.transact` savepoint'ом не является: Ecto не ставит SAVEPOINT, и откат
+  внутреннего блока помечает на откат всю транзакцию.
+- Пропуск шага MUST быть виден вызывающему: аннотация счётчик не ведёт
+  (`deps/core/docs/rules/app/12-errors.md`, «Ошибка строки в пакетной обработке»).
+
+Проверяется: `test/core/dao/savepoint_test.exs` — `ArgumentError` вне транзакции, RELEASE и
+откат шага, `dao:`, `defp`, клаузы и отказы сборки.
+
 ## Write state-stored агрегата (`use Core.Repo.Pg.StateStored`)
 
 State-stored агрегат с событиями и outbox (с дочерними таблицами или без) MUST использовать
