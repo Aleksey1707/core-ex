@@ -19,13 +19,8 @@ defmodule Project.Authz.Errors do
   def domain(module, code, detail, message \\ nil)
 
   def domain(module, :access_denied = code, detail, message),
-    do: domain_error(module, code, detail, message || "Доступ запрещён")
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Доступ запрещён", detail: detail)
 
   def domain(module, :unauthorized = code, detail, message),
-    do: domain_error(module, code, detail, message || "Учётная запись не авторизована")
-
-  # ---
-
-  defp domain_error(module, code, detail, message),
-    do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Учётная запись не авторизована", detail: detail)
 end

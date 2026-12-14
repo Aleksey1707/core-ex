@@ -19,19 +19,15 @@ defmodule Project.Domain.Inventory.Item.Errors do
   def domain(module, code, detail, message \\ nil)
 
   def domain(module, :not_found = code, detail, message),
-    do: domain_error(module, code, detail, message || "Позиция не найдена")
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Позиция не найдена", detail: detail)
 
   def domain(module, :version_mismatch = code, detail, message),
-    do: domain_error(module, code, detail, message || "Версия позиции не совпадает")
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Версия позиции не совпадает", detail: detail)
 
   def domain(module, :incomplete_result = code, detail, message),
-    do: domain_error(module, code, detail, message || "Не удалось прочитать все позиции")
+    do:
+      Error.domain(module, code: code, ns: @ns, message: message || "Не удалось прочитать все позиции", detail: detail)
 
   def domain(module, :no_ids = code, detail, message),
-    do: domain_error(module, code, detail, message || "Список идентификаторов пуст")
-
-  # ---
-
-  defp domain_error(module, code, detail, message),
-    do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Список идентификаторов пуст", detail: detail)
 end

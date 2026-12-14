@@ -25,13 +25,14 @@ defmodule ProjectIngest.Errors do
   def domain(module, code, detail, message \\ nil)
 
   def domain(module, :invalid_record = code, detail, message),
-    do: domain_error(module, code, detail, message || "Запись источника не разобрана")
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Запись источника не разобрана", detail: detail)
 
   def domain(module, :unknown_format = code, detail, message),
-    do: domain_error(module, code, detail, message || "Формат сообщения источника не распознан")
-
-  # ---
-
-  defp domain_error(module, code, detail, message),
-    do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
+    do:
+      Error.domain(module,
+        code: code,
+        ns: @ns,
+        message: message || "Формат сообщения источника не распознан",
+        detail: detail
+      )
 end

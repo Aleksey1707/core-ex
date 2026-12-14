@@ -75,30 +75,19 @@ def ns, do: :account
 def domain(module, code, detail, message \\ nil)
 
 def domain(module, :not_found = code, detail, message),
-  do: domain_error(module, code, detail, message || "Запись не найдена")
+  do: Error.domain(module, code: code, ns: @ns, message: message || "Запись не найдена", detail: detail)
 
 @doc "Прикладная ошибка с модулем-источником."
 @spec app(module(), atom(), term()) :: Error.t()
 
 def app(module, :cycle_failed = code, detail),
-  do: app_error(module, code, detail, "Цикл не разорван")
+  do: Error.app(module, code: code, ns: @ns, message: "Цикл не разорван", detail: detail)
 
 @doc "Прикладная ошибка без модуля-источника."
 @spec app(atom(), term()) :: Error.t()
 
 def app(:no_route = code, detail),
-  do: app_error(code, detail, "Маршрут не найден")
-
-# ---
-
-defp domain_error(module, code, detail, message),
-  do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
-
-defp app_error(module, code, detail, message),
-  do: Error.app(module, code: code, ns: @ns, message: message, detail: detail)
-
-defp app_error(code, detail, message),
-  do: Error.app(code: code, ns: @ns, message: message, detail: detail)
+  do: Error.app(code: code, ns: @ns, message: "Маршрут не найден", detail: detail)
 ```
 
 - каждая клоза `domain` принимает `message` и подставляет текст по умолчанию через
@@ -113,9 +102,6 @@ defp app_error(code, detail, message),
 - один `@doc` и один `@spec` на арность; per-code `@doc` и `@spec` MUST NOT: описание относится
   ко всей функции, а не к одному коду;
 - `@ns` — атрибут модуля; `ns/0` возвращает его;
-- `Error.domain` и `Error.app` вызывает только приватный helper после `# ---`: `domain_error/4`
-  передаёт `code`, `ns: @ns`, `message` и `detail`; `app_error/4` — с модулем-источником,
-  `app_error/3` — без. Helper заводится под коды, которые каталог объявляет;
 - прикладные ошибки: `app/3` — есть модуль-источник, `app/2` — нет; текст задаёт клоза,
   `app/4` MUST NOT;
 - `module` приходит аргументом (`__MODULE__` вызывающего);

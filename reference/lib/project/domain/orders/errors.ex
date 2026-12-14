@@ -19,22 +19,17 @@ defmodule Project.Domain.Orders.Errors do
   def domain(module, code, detail, message \\ nil)
 
   def domain(module, :not_found = code, detail, message),
-    do: domain_error(module, code, detail, message || "Запись не найдена")
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Запись не найдена", detail: detail)
 
   def domain(module, :already_exists = code, detail, message),
-    do: domain_error(module, code, detail, message || "Запись уже заведена")
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Запись уже заведена", detail: detail)
 
   def domain(module, :version_mismatch = code, detail, message),
-    do: domain_error(module, code, detail, message || "Версия записи не совпадает")
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Версия записи не совпадает", detail: detail)
 
   def domain(module, :incomplete_result = code, detail, message),
-    do: domain_error(module, code, detail, message || "Не удалось прочитать все записи")
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Не удалось прочитать все записи", detail: detail)
 
   def domain(module, :no_ids = code, detail, message),
-    do: domain_error(module, code, detail, message || "Список идентификаторов пуст")
-
-  # ---
-
-  defp domain_error(module, code, detail, message),
-    do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
+    do: Error.domain(module, code: code, ns: @ns, message: message || "Список идентификаторов пуст", detail: detail)
 end
