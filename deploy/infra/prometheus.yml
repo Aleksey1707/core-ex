@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Стенд проверяет разбор PromQL, а не данные приложения: достаточно скрейпа самого Prometheus.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

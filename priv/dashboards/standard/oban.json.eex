@@ -59,7 +59,7 @@
       "type": "row"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The configuration of the selected Oban instance",
       "fieldConfig": {
         "defaults": {
@@ -96,7 +96,7 @@
                     "text": "Cooldown",
                     "to": "",
                     "type": 1,
-                    "value": "my_app_prom_ex_oban_init_dispatch_cooldown_milliseconds"
+                    "value": "<%= @oban_metric_prefix %>_init_dispatch_cooldown_milliseconds"
                   },
                   {
                     "from": "",
@@ -104,7 +104,7 @@
                     "text": "Shutdown Grace Period",
                     "to": "",
                     "type": 1,
-                    "value": "my_app_prom_ex_oban_init_shutdown_grace_period_milliseconds"
+                    "value": "<%= @oban_metric_prefix %>_init_shutdown_grace_period_milliseconds"
                   }
                 ]
               }
@@ -125,7 +125,7 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "{__name__=~\"my_app_prom_ex_oban_init_shutdown_grace_period_milliseconds|my_app_prom_ex_oban_init_dispatch_cooldown_milliseconds\", job=\"$job\", instance=\"$instance\", name=\"$oban\"}",
+          "expr": "{__name__=~\"<%= @oban_metric_prefix %>_init_shutdown_grace_period_milliseconds|<%= @oban_metric_prefix %>_init_dispatch_cooldown_milliseconds\", job=\"$job\", instance=\"$instance\", name=~\"$name\"}",
           "format": "table",
           "instant": true,
           "interval": "",
@@ -158,7 +158,7 @@
       "type": "table"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of jobs in each queue that are in the available state.",
       "fieldConfig": {
         "defaults": {
@@ -209,10 +209,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_oban_queue_length_count{job=\"$job\", instance=\"$instance\", name=\"$oban\", state=\"available\"}",
+          "expr": "max(<%= @oban_metric_prefix %>_queue_length_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=\"available\"})",
           "instant": true,
           "interval": "",
-          "legendFormat": "{{ queue }}",
+          "legendFormat": "Available",
           "refId": "A"
         }
       ],
@@ -222,7 +222,7 @@
       "type": "bargauge"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The configuration of the selected Oban instance",
       "fieldConfig": {
         "defaults": {
@@ -257,7 +257,7 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "{__name__=\"my_app_prom_ex_oban_init_status_info\", job=\"$job\", instance=\"$instance\", name=\"$oban\"}",
+          "expr": "{__name__=\"<%= @oban_metric_prefix %>_init_status_info\", job=\"$job\", instance=\"$instance\", name=~\"$name\"}",
           "format": "table",
           "instant": true,
           "interval": "",
@@ -294,7 +294,7 @@
       "type": "table"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The configured concurrency limits for each of the queues under the Oban supervisor.",
       "fieldConfig": {
         "defaults": {
@@ -329,7 +329,7 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_oban_init_queue_concurrency_limit{instance=\"$instance\", job=\"$job\", name=\"$oban\"}",
+          "expr": "<%= @oban_metric_prefix %>_init_queue_concurrency_limit{instance=\"$instance\", job=\"$job\", name=~\"$name\"}",
           "format": "table",
           "instant": true,
           "interval": "",
@@ -362,7 +362,7 @@
       "type": "table"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of jobs processed across all queues and states.",
       "fieldConfig": {
         "defaults": {
@@ -406,10 +406,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "round(sum(increase(my_app_prom_ex_oban_job_processing_duration_milliseconds_count{instance=\"$instance\", job=\"$job\", name=\"$oban\"}[$interval])))",
+          "expr": "round(sum(increase(<%= @oban_metric_prefix %>_job_processing_duration_milliseconds_count{instance=\"$instance\", job=\"$job\", name=~\"$name\"}[$interval])))",
           "format": "table",
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Processed",
           "refId": "A"
         }
       ],
@@ -419,7 +419,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of jobs that resulted in an error across all queues.",
       "fieldConfig": {
         "defaults": {
@@ -463,10 +463,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "round(sum(increase(my_app_prom_ex_oban_job_exception_duration_milliseconds_count{instance=\"$instance\", job=\"$job\", name=\"$oban\"}[$interval])))",
+          "expr": "round(sum(increase(<%= @oban_metric_prefix %>_job_exception_duration_milliseconds_count{instance=\"$instance\", job=\"$job\", name=~\"$name\"}[$interval])))",
           "format": "table",
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Errors",
           "refId": "A"
         }
       ],
@@ -476,7 +476,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of jobs that have been enqueued.",
       "fieldConfig": {
         "defaults": {
@@ -520,10 +520,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "round(sum(increase(my_app_prom_ex_oban_producer_dispatched_count_count{instance=\"$instance\", job=\"$job\", name=\"$oban\"}[$interval])))",
+          "expr": "round(sum(increase(<%= @oban_metric_prefix %>_producer_dispatched_count_count{instance=\"$instance\", job=\"$job\", name=~\"$name\"}[$interval])))",
           "format": "table",
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Enqueued",
           "refId": "A"
         }
       ],
@@ -559,7 +559,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the time it took to process jobs across all queues.",
       "fieldConfig": {
         "defaults": {
@@ -584,7 +584,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_oban_job_processing_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @oban_metric_prefix %>_job_processing_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=~\"$name\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -631,7 +631,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing how long jobs are waiting in queue for processing.",
       "fieldConfig": {
         "defaults": {
@@ -656,7 +656,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_oban_job_queue_time_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @oban_metric_prefix %>_job_queue_time_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=~\"$name\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -691,7 +691,7 @@
       "yBucketSize": null
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average time it took to process jobs per queue. This will include jobs that ended with a successful, snoozed, or discarded state.",
       "fieldConfig": {
         "defaults": {
@@ -700,7 +700,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -732,7 +733,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_job_processing_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_job_processing_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_job_processing_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=~\"$state\", worker=~\"$worker\"}[$interval]) / irate(<%= @oban_metric_prefix %>_job_processing_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=~\"$state\", worker=~\"$worker\"}[$interval])",
           "interval": "",
           "legendFormat": "({{ state }}) {{ name }} :: {{ worker }}",
           "refId": "A"
@@ -742,7 +743,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average time a job waited in queue for processing.",
       "fieldConfig": {
         "defaults": {
@@ -751,7 +752,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -783,7 +785,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_job_queue_time_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_job_queue_time_milliseconds_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_job_queue_time_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=~\"$state\", worker=~\"$worker\"}[$interval]) / irate(<%= @oban_metric_prefix %>_job_queue_time_milliseconds_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=~\"$state\", worker=~\"$worker\"}[$interval])",
           "interval": "",
           "legendFormat": "({{ state }}) {{ name }} :: {{ worker }}",
           "refId": "A"
@@ -793,7 +795,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average time it took to process jobs per queue. This will include jobs that ended with a successful, snoozed, or discarded state.",
       "fieldConfig": {
         "defaults": {
@@ -802,7 +804,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "locale"
@@ -834,7 +837,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_job_complete_attempts_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_job_complete_attempts_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_job_complete_attempts_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=~\"$state\", worker=~\"$worker\"}[$interval]) / irate(<%= @oban_metric_prefix %>_job_complete_attempts_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=~\"$state\", worker=~\"$worker\"}[$interval])",
           "interval": "",
           "legendFormat": "({{ state }}) {{ name }} :: {{ worker }}",
           "refId": "A"
@@ -870,7 +873,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the time it took to process jobs across all queues that resulted in an error.",
       "fieldConfig": {
         "defaults": {
@@ -895,7 +898,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_oban_job_exception_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @oban_metric_prefix %>_job_exception_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=~\"$name\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -942,7 +945,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing how long jobs are waiting in queue for processing that resulted in an error.",
       "fieldConfig": {
         "defaults": {
@@ -967,7 +970,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_oban_job_exception_queue_time_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @oban_metric_prefix %>_job_exception_queue_time_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=~\"$name\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -1002,7 +1005,7 @@
       "yBucketSize": null
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average time it took to process jobs per queue that resulted in an error.",
       "fieldConfig": {
         "defaults": {
@@ -1011,7 +1014,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -1043,7 +1047,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_job_exception_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_job_exception_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_job_exception_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", worker=~\"$worker\"}[$interval]) / irate(<%= @oban_metric_prefix %>_job_exception_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", worker=~\"$worker\"}[$interval])",
           "interval": "",
           "legendFormat": "({{ error }}) {{ name }} :: {{ worker }}",
           "refId": "A"
@@ -1053,7 +1057,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average time a job waited in queue for processing prior to resulting in an error.",
       "fieldConfig": {
         "defaults": {
@@ -1062,7 +1066,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -1094,7 +1099,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_job_exception_queue_time_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_job_exception_queue_time_milliseconds_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_job_exception_queue_time_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", worker=~\"$worker\"}[$interval]) / irate(<%= @oban_metric_prefix %>_job_exception_queue_time_milliseconds_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", worker=~\"$worker\"}[$interval])",
           "interval": "",
           "legendFormat": "({{ error }}) {{ name }} :: {{ worker }}",
           "refId": "A"
@@ -1104,7 +1109,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average time it took to process jobs per queue that resulted in an error.",
       "fieldConfig": {
         "defaults": {
@@ -1113,7 +1118,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "locale"
@@ -1145,7 +1151,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_job_exception_attempts_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_job_exception_attempts_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_job_exception_attempts_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=~\"$state\", worker=~\"$worker\"}[$interval]) / irate(<%= @oban_metric_prefix %>_job_exception_attempts_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=~\"$state\", worker=~\"$worker\"}[$interval])",
           "interval": "",
           "legendFormat": "({{ state }}) {{ name }} :: {{ worker }}",
           "refId": "A"
@@ -1169,7 +1175,7 @@
       "type": "row"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of jobs marked as available in each queue.",
       "fieldConfig": {
         "defaults": {
@@ -1178,7 +1184,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "short"
@@ -1210,7 +1217,7 @@
       },
       "targets": [
         {
-          "expr": "my_app_prom_ex_oban_queue_length_count{job=\"$job\", instance=\"$instance\", name=\"$oban\", state=\"available\"}",
+          "expr": "<%= @oban_metric_prefix %>_queue_length_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=\"available\", queue=~\"$queue\"}",
           "interval": "",
           "legendFormat": "{{ queue }}",
           "refId": "A"
@@ -1220,7 +1227,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of jobs marked as completed in each queue.",
       "fieldConfig": {
         "defaults": {
@@ -1229,7 +1236,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "short"
@@ -1261,7 +1269,7 @@
       },
       "targets": [
         {
-          "expr": "my_app_prom_ex_oban_queue_length_count{job=\"$job\", instance=\"$instance\", name=\"$oban\", state=\"completed\"}",
+          "expr": "<%= @oban_metric_prefix %>_queue_length_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=\"completed\", queue=~\"$queue\"}",
           "interval": "",
           "legendFormat": "{{ queue }}",
           "refId": "A"
@@ -1271,7 +1279,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of jobs marked as executing in each queue.",
       "fieldConfig": {
         "defaults": {
@@ -1280,7 +1288,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "short"
@@ -1312,7 +1321,7 @@
       },
       "targets": [
         {
-          "expr": "my_app_prom_ex_oban_queue_length_count{job=\"$job\", instance=\"$instance\", name=\"$oban\", state=\"executing\"}",
+          "expr": "<%= @oban_metric_prefix %>_queue_length_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=\"executing\", queue=~\"$queue\"}",
           "interval": "",
           "legendFormat": "{{ queue }}",
           "refId": "A"
@@ -1322,7 +1331,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of jobs marked as retryable in each queue.",
       "fieldConfig": {
         "defaults": {
@@ -1331,7 +1340,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "short"
@@ -1363,7 +1373,7 @@
       },
       "targets": [
         {
-          "expr": "my_app_prom_ex_oban_queue_length_count{job=\"$job\", instance=\"$instance\", name=\"$oban\", state=\"retryable\"}",
+          "expr": "<%= @oban_metric_prefix %>_queue_length_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", state=\"retryable\", queue=~\"$queue\"}",
           "interval": "",
           "legendFormat": "{{ queue }}",
           "refId": "A"
@@ -1399,7 +1409,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing how long jobs to be dispatched.",
       "fieldConfig": {
         "defaults": {
@@ -1424,7 +1434,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_oban_producer_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @oban_metric_prefix %>_producer_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", name=~\"$name\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -1471,7 +1481,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the number of jobs that were dispatched.",
       "fieldConfig": {
         "defaults": {
@@ -1496,7 +1506,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_oban_producer_dispatched_count_bucket{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @oban_metric_prefix %>_producer_dispatched_count_bucket{job=\"$job\", instance=\"$instance\", name=~\"$name\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -1531,7 +1541,7 @@
       "yBucketSize": null
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average amount of time it took to dispatch jobs to each queue.",
       "fieldConfig": {
         "defaults": {
@@ -1571,7 +1581,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_producer_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_producer_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_producer_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", queue=~\"$queue\"}[$interval]) / irate(<%= @oban_metric_prefix %>_producer_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", queue=~\"$queue\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ queue }}",
           "refId": "A"
@@ -1581,7 +1591,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average number of jobs dispatched to each queue.",
       "fieldConfig": {
         "defaults": {
@@ -1621,7 +1631,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_producer_dispatched_count_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_producer_dispatched_count_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_producer_dispatched_count_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", queue=~\"$queue\"}[$interval]) / irate(<%= @oban_metric_prefix %>_producer_dispatched_count_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", queue=~\"$queue\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ queue }}",
           "refId": "A"
@@ -1631,7 +1641,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average amount of time it took to encounter an encounter an error.",
       "fieldConfig": {
         "defaults": {
@@ -1671,7 +1681,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_oban_producer_exception_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval]) / irate(my_app_prom_ex_oban_producer_exception_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "irate(<%= @oban_metric_prefix %>_producer_exception_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", name=~\"$name\", queue=~\"$queue\", worker=~\"$worker\"}[$interval]) / irate(<%= @oban_metric_prefix %>_producer_exception_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", name=~\"$name\", queue=~\"$queue\", worker=~\"$worker\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ queue }}",
           "refId": "A"
@@ -1695,7 +1705,7 @@
       "type": "row"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "This is the total number of trip events that have been encountered by the selected application and Oban instances.",
       "fieldConfig": {
         "defaults": {
@@ -1743,9 +1753,9 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "increase(my_app_prom_ex_oban_circuit_trip_total{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[1h])",
+          "expr": "increase(<%= @oban_metric_prefix %>_circuit_trip_total{job=\"$job\", instance=\"$instance\", name=~\"$name\"}[1h])",
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Trip events (1h)",
           "refId": "A"
         }
       ],
@@ -1755,7 +1765,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "This is the total number of trip events that have been encountered by the selected application and Oban instances.",
       "fieldConfig": {
         "defaults": {
@@ -1803,9 +1813,9 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_oban_circuit_trip_total{job=\"$job\", instance=\"$instance\", name=\"$oban\"}",
+          "expr": "<%= @oban_metric_prefix %>_circuit_trip_total{job=\"$job\", instance=\"$instance\", name=~\"$name\"}",
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Total trip",
           "refId": "A"
         }
       ],
@@ -1815,7 +1825,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "This is the total number of open events that have been encountered by the selected application and Oban instances.",
       "fieldConfig": {
         "defaults": {
@@ -1863,9 +1873,9 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "increase(my_app_prom_ex_oban_circuit_open_total{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[1h])",
+          "expr": "increase(<%= @oban_metric_prefix %>_circuit_open_total{job=\"$job\", instance=\"$instance\", name=~\"$name\"}[1h])",
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Open events (1h)",
           "refId": "A"
         }
       ],
@@ -1875,7 +1885,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "This is the total number of open events that have been encountered by the selected application and Oban instances.",
       "fieldConfig": {
         "defaults": {
@@ -1923,9 +1933,9 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_oban_circuit_open_total{job=\"$job\", instance=\"$instance\", name=\"$oban\"}",
+          "expr": "<%= @oban_metric_prefix %>_circuit_open_total{job=\"$job\", instance=\"$instance\", name=~\"$name\"}",
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Total open",
           "refId": "A"
         }
       ],
@@ -1935,7 +1945,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of circuit breaker trip events that occurred along with what component tripped the breaker.",
       "fieldConfig": {
         "defaults": {
@@ -1976,7 +1986,7 @@
       },
       "targets": [
         {
-          "expr": "increase(my_app_prom_ex_oban_circuit_trip_total{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "increase(<%= @oban_metric_prefix %>_circuit_trip_total{job=\"$job\", instance=\"$instance\", name=~\"$name\", circuit_breaker=~\"$circuit_breaker\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ circuit_breaker }}",
           "refId": "A"
@@ -1986,7 +1996,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of circuit breaker open events that occurred along with what component tripped the breaker.",
       "fieldConfig": {
         "defaults": {
@@ -2027,7 +2037,7 @@
       },
       "targets": [
         {
-          "expr": "increase(my_app_prom_ex_oban_circuit_open_total{job=\"$job\", instance=\"$instance\", name=\"$oban\"}[$interval])",
+          "expr": "increase(<%= @oban_metric_prefix %>_circuit_open_total{job=\"$job\", instance=\"$instance\", name=~\"$name\", circuit_breaker=~\"$circuit_breaker\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ circuit_breaker }}",
           "refId": "A"
@@ -2037,28 +2047,28 @@
       "type": "timeseries"
     }
   ],
-  "refresh": "15s",
+  "refresh": "<%= @dashboard_refresh %>",
   "schemaVersion": 26,
   "style": "dark",
   "tags": [
     "PromEx",
     "Oban",
-    "my_app"
+    "<%= @otp_app %>"
   ],
   "templating": {
     "list": [
       {
         "allValue": null,
         "current": {},
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_prom_ex_status_info, job)",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @prom_ex_metric_prefix %>_status_info, job)",
         "hide": 0,
         "includeAll": false,
         "label": "Prometheus Job",
         "multi": false,
         "name": "job",
         "options": [],
-        "query": "label_values(my_app_prom_ex_prom_ex_status_info, job)",
+        "query": "label_values(<%= @prom_ex_metric_prefix %>_status_info, job)",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
@@ -2072,15 +2082,15 @@
       {
         "allValue": null,
         "current": {},
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_prom_ex_status_info, instance)",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @prom_ex_metric_prefix %>_status_info, instance)",
         "hide": 0,
         "includeAll": false,
         "label": "Application Instance",
         "multi": false,
         "name": "instance",
         "options": [],
-        "query": "label_values(my_app_prom_ex_prom_ex_status_info{job=\"$job\"}, instance)",
+        "query": "label_values(<%= @prom_ex_metric_prefix %>_status_info{job=\"$job\"}, instance)",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
@@ -2092,20 +2102,104 @@
         "useTags": false
       },
       {
-        "allValue": null,
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_oban_init_status_info, name)",
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @oban_metric_prefix %>_init_status_info, name)",
         "hide": 0,
-        "includeAll": false,
+        "includeAll": true,
         "label": "Oban Instance",
-        "multi": false,
-        "name": "oban",
+        "multi": true,
+        "name": "name",
         "options": [],
-        "query": "label_values(my_app_prom_ex_oban_init_status_info, name)",
+        "query": "label_values(<%= @oban_metric_prefix %>_init_status_info, name)",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
         "sort": 1,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @oban_metric_prefix %>_job_processing_duration_milliseconds_count, state)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Job State",
+        "multi": true,
+        "name": "state",
+        "options": [],
+        "query": "label_values(<%= @oban_metric_prefix %>_job_processing_duration_milliseconds_count, state)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @oban_metric_prefix %>_job_processing_duration_milliseconds_count, worker)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Job Worker",
+        "multi": true,
+        "name": "worker",
+        "options": [],
+        "query": "label_values(<%= @oban_metric_prefix %>_job_processing_duration_milliseconds_count, worker)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @oban_metric_prefix %>_queue_length_count, queue)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Queue",
+        "multi": true,
+        "name": "queue",
+        "options": [],
+        "query": "label_values(<%= @oban_metric_prefix %>_queue_length_count, queue)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @oban_metric_prefix %>_circuit_trip_total, circuit_breaker)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Circuit Breaker",
+        "multi": true,
+        "name": "circuit_breaker",
+        "options": [],
+        "query": "label_values(<%= @oban_metric_prefix %>_circuit_trip_total, circuit_breaker)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
         "tagValuesQuery": "",
         "tags": [],
         "tagsQuery": "",
@@ -2126,37 +2220,37 @@
         "name": "interval",
         "options": [
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "15s" %>,
             "text": "15s",
             "value": "15s"
           },
           {
-            "selected": true,
+            "selected": <%= @default_selected_interval == "30s" %>,
             "text": "30s",
             "value": "30s"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "1m" %>,
             "text": "1m",
             "value": "1m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "5m" %>,
             "text": "5m",
             "value": "5m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "15m" %>,
             "text": "15m",
             "value": "15m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "30m" %>,
             "text": "30m",
             "value": "30m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "1h" %>,
             "text": "1h",
             "value": "1h"
           }
@@ -2183,7 +2277,7 @@
     ]
   },
   "timezone": "",
-  "title": "MyApp - PromEx Oban Dashboard",
-  "uid": "1241552EC5D6FD385D5FD6535085DE4D",
+  "title": "<%= @title %>",
+  "uid": "<%= @uid %>",
   "version": 1
 }

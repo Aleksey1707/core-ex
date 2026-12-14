@@ -59,7 +59,7 @@
       "type": "row"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The Phoenix Endpoint module currently active for config metrics.",
       "fieldConfig": {
         "defaults": {
@@ -102,10 +102,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_phoenix_endpoint_port_info{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}",
+          "expr": "<%= @phoenix_metric_prefix %>_endpoint_port_info{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}",
           "instant": true,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Endpoint",
           "refId": "A"
         }
       ],
@@ -121,7 +121,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The port that the server is listening on.",
       "fieldConfig": {
         "defaults": {
@@ -164,10 +164,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_phoenix_endpoint_port_info{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}",
+          "expr": "<%= @phoenix_metric_prefix %>_endpoint_port_info{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}",
           "instant": true,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Port",
           "refId": "A"
         }
       ],
@@ -183,7 +183,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The URL that the server is configured to be accessed from.",
       "fieldConfig": {
         "defaults": {
@@ -229,10 +229,10 @@
       "targets": [
         {
           "exemplar": true,
-          "expr": "my_app_prom_ex_phoenix_endpoint_url_info{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}",
+          "expr": "<%= @phoenix_metric_prefix %>_endpoint_url_info{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}",
           "format": "table",
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "URL",
           "queryType": "randomWalk",
           "refId": "A"
         }
@@ -247,7 +247,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The Apdex score of the app based on a satisfactory response time of 500ms and a tolerable response time of 1000ms. This only takes into account how long Phoenix has been handling the request and only requests that resulted in a 2xx status code. The score is based on the last 24 hours of requests.",
       "fieldConfig": {
         "defaults": {
@@ -303,10 +303,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "(\n  (\n    sum(increase(my_app_prom_ex_phoenix_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"500\", status=~\"2..\"}[24h])) + \n    (sum(increase(my_app_prom_ex_phoenix_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"1000\", status=~\"2..\"}[24h])) - sum(increase(my_app_prom_ex_phoenix_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"500\", status=~\"2..\"}[24h]))) / 2\n  ) \n  / \n  sum(increase(my_app_prom_ex_phoenix_http_request_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", status=~\"2..\"}[24h]))\n) * 100",
+          "expr": "(\n  (\n    sum(increase(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"500\", status=~\"2..\"}[24h])) + \n    (sum(increase(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"1000\", status=~\"2..\"}[24h])) - sum(increase(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"500\", status=~\"2..\"}[24h]))) / 2\n  ) \n  / \n  sum(increase(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", status=~\"2..\"}[24h]))\n) * 100",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Apdex (24h)",
           "refId": "A"
         }
       ],
@@ -316,7 +316,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A percentage of responses that resulted in 400s or 500s over the past 24 hours.",
       "fieldConfig": {
         "defaults": {
@@ -367,10 +367,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "sum(increase(my_app_prom_ex_phoenix_http_requests_total{job=\"$job\", instance=\"$instance\", status=~\"4..|5..\"}[24h])) / sum(increase(my_app_prom_ex_phoenix_http_requests_total{job=\"$job\", instance=\"$instance\"}[24h])) OR on() vector(0)",
+          "expr": "sum(increase(<%= @phoenix_metric_prefix %>_http_requests_total{job=\"$job\", instance=\"$instance\", status=~\"4..|5..\"}[24h])) / sum(increase(<%= @phoenix_metric_prefix %>_http_requests_total{job=\"$job\", instance=\"$instance\"}[24h])) OR on() vector(0)",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Errors (24h)",
           "refId": "A"
         }
       ],
@@ -380,7 +380,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The amount of data transferred by Phoenix in a 24 hour rolling window.",
       "fieldConfig": {
         "defaults": {
@@ -423,10 +423,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "sum(increase(my_app_prom_ex_phoenix_http_response_size_bytes_sum{job=\"$job\", instance=\"$instance\"}[24h]))",
+          "expr": "sum(increase(<%= @phoenix_metric_prefix %>_http_response_size_bytes_sum{job=\"$job\", instance=\"$instance\"}[24h]))",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Transferred (24h)",
           "refId": "A"
         }
       ],
@@ -436,7 +436,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The amount of requests received by Phoenix in a 24 hour rolling window.",
       "fieldConfig": {
         "defaults": {
@@ -479,10 +479,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "round(sum(increase(my_app_prom_ex_phoenix_http_requests_total{job=\"$job\", instance=\"$instance\"}[24h])))",
+          "expr": "round(sum(increase(<%= @phoenix_metric_prefix %>_http_requests_total{job=\"$job\", instance=\"$instance\"}[24h])))",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Requests (24h)",
           "refId": "A"
         }
       ],
@@ -492,7 +492,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The Apdex score of the app based on a satisfactory response time of 500ms and a tolerable response time of 1000ms. This only takes into account how long Phoenix has been handling the request and only requests that resulted in a 2xx status code. The score is based on the previous hour of requests.",
       "fieldConfig": {
         "defaults": {
@@ -548,10 +548,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "(\n  (\n    sum(increase(my_app_prom_ex_phoenix_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"500\", status=~\"2..\"}[1h])) + \n    (sum(increase(my_app_prom_ex_phoenix_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"1000\", status=~\"2..\"}[1h])) - sum(increase(my_app_prom_ex_phoenix_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"500\", status=~\"2..\"}[1h]))) / 2\n  ) \n  / \n  sum(increase(my_app_prom_ex_phoenix_http_request_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", status=~\"2..\"}[1h]))\n) * 100",
+          "expr": "(\n  (\n    sum(increase(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"500\", status=~\"2..\"}[1h])) + \n    (sum(increase(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"1000\", status=~\"2..\"}[1h])) - sum(increase(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", le=\"500\", status=~\"2..\"}[1h]))) / 2\n  ) \n  / \n  sum(increase(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", status=~\"2..\"}[1h]))\n) * 100",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Apdex (1h)",
           "refId": "A"
         }
       ],
@@ -561,7 +561,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A percentage of responses that resulted in 400s or 500s over the past hour.",
       "fieldConfig": {
         "defaults": {
@@ -613,10 +613,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "sum(increase(my_app_prom_ex_phoenix_http_requests_total{job=\"$job\", instance=\"$instance\", status=~\"4..|5..\"}[1h])) / sum(increase(my_app_prom_ex_phoenix_http_requests_total{job=\"$job\", instance=\"$instance\"}[1h])) OR on() vector(0)",
+          "expr": "sum(increase(<%= @phoenix_metric_prefix %>_http_requests_total{job=\"$job\", instance=\"$instance\", status=~\"4..|5..\"}[1h])) / sum(increase(<%= @phoenix_metric_prefix %>_http_requests_total{job=\"$job\", instance=\"$instance\"}[1h])) OR on() vector(0)",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Errors (1h)",
           "refId": "A"
         }
       ],
@@ -626,7 +626,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The amount of data transferred by Phoenix in the past hour.",
       "fieldConfig": {
         "defaults": {
@@ -669,10 +669,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "sum(increase(my_app_prom_ex_phoenix_http_response_size_bytes_sum{job=\"$job\", instance=\"$instance\"}[1h]))",
+          "expr": "sum(increase(<%= @phoenix_metric_prefix %>_http_response_size_bytes_sum{job=\"$job\", instance=\"$instance\"}[1h]))",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Transferred (1h)",
           "refId": "A"
         }
       ],
@@ -682,7 +682,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The amount of requests received by Phoenix in the past hour.",
       "fieldConfig": {
         "defaults": {
@@ -725,10 +725,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "round(sum(increase(my_app_prom_ex_phoenix_http_requests_total{job=\"$job\", instance=\"$instance\"}[1h])))",
+          "expr": "round(sum(increase(<%= @phoenix_metric_prefix %>_http_requests_total{job=\"$job\", instance=\"$instance\"}[1h])))",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Requests (1h)",
           "refId": "A"
         }
       ],
@@ -764,7 +764,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the request time spread across all requests (regardless of path).",
       "fieldConfig": {
         "defaults": {
@@ -789,7 +789,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_phoenix_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -836,7 +836,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the response payload size spread across all requests (regardless of path).",
       "fieldConfig": {
         "defaults": {
@@ -861,7 +861,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_phoenix_http_response_size_bytes_bucket{job=\"$job\", instance=\"$instance\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_http_response_size_bytes_bucket{job=\"$job\", instance=\"$instance\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -896,7 +896,7 @@
       "yBucketSize": null
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average request time per path per status code per HTTP method.",
       "fieldConfig": {
         "defaults": {
@@ -905,7 +905,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -937,7 +938,7 @@
       },
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_phoenix_http_request_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\"}[$interval])) by(method, path, status) / sum(irate(my_app_prom_ex_phoenix_http_request_duration_milliseconds_count{job=\"$job\", instance=\"$instance\"}[$interval])) by(method, path, status)",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", method=~\"$method\", path=~\"$path\"}[$interval])) by(method, path, status) / sum(irate(<%= @phoenix_metric_prefix %>_http_request_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", method=~\"$method\", path=~\"$path\"}[$interval])) by(method, path, status)",
           "interval": "",
           "legendFormat": "{{ method }} {{ path }} :: {{ status }}",
           "refId": "A"
@@ -947,7 +948,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average response size per path per status code per HTTP method.",
       "fieldConfig": {
         "defaults": {
@@ -956,7 +957,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "decbytes"
@@ -988,7 +990,7 @@
       },
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_phoenix_http_response_size_bytes_sum{job=\"$job\", instance=\"$instance\"}[$interval])) by(method, path, status) / sum(irate(my_app_prom_ex_phoenix_http_response_size_bytes_count{job=\"$job\", instance=\"$instance\"}[$interval])) by(method, path, status)",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_http_response_size_bytes_sum{job=\"$job\", instance=\"$instance\", method=~\"$method\", path=~\"$path\"}[$interval])) by(method, path, status) / sum(irate(<%= @phoenix_metric_prefix %>_http_response_size_bytes_count{job=\"$job\", instance=\"$instance\", method=~\"$method\", path=~\"$path\"}[$interval])) by(method, path, status)",
           "interval": "",
           "legendFormat": "{{ method }} {{ path }} :: {{ status }}",
           "refId": "A"
@@ -998,7 +1000,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "Shows the number of requests coming into certain paths and the resulting response codes.",
       "fieldConfig": {
         "defaults": {
@@ -1007,10 +1009,11 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
-          "unit": "locale"
+          "unit": "ops"
         },
         "overrides": []
       },
@@ -1039,7 +1042,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_phoenix_http_requests_total{job=\"$job\", instance=\"$instance\"}[$interval])",
+          "expr": "irate(<%= @phoenix_metric_prefix %>_http_requests_total{job=\"$job\", instance=\"$instance\", method=~\"$method\", path=~\"$path\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ method }} {{ path }} :: {{ status }}",
           "refId": "A"
@@ -1049,7 +1052,7 @@
       "type": "timeseries"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The aggregate response status of all the requests.",
       "fieldConfig": {
         "defaults": {
@@ -1058,10 +1061,11 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
-          "unit": "short"
+          "unit": "ops"
         },
         "overrides": []
       },
@@ -1090,19 +1094,19 @@
       },
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_phoenix_http_requests_total{status=~\"2..\", job=\"$job\", instance=\"$instance\"}[$interval]))",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_http_requests_total{status=~\"2..\", job=\"$job\", instance=\"$instance\"}[$interval]))",
           "interval": "",
           "legendFormat": "2xx",
           "refId": "A"
         },
         {
-          "expr": "sum(irate(my_app_prom_ex_phoenix_http_requests_total{status=~\"4..\", job=\"$job\", instance=\"$instance\"}[$interval]))",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_http_requests_total{status=~\"4..\", job=\"$job\", instance=\"$instance\"}[$interval]))",
           "interval": "",
           "legendFormat": "4xx",
           "refId": "B"
         },
         {
-          "expr": "sum(irate(my_app_prom_ex_phoenix_http_requests_total{status=~\"5..\", job=\"$job\", instance=\"$instance\"}[$interval]))",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_http_requests_total{status=~\"5..\", job=\"$job\", instance=\"$instance\"}[$interval]))",
           "interval": "",
           "legendFormat": "5xx",
           "refId": "C"
@@ -1126,7 +1130,7 @@
       "type": "row"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "How many channel joins have occurred over time.",
       "fieldConfig": {
         "defaults": {
@@ -1135,10 +1139,11 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
-          "unit": "short"
+          "unit": "ops"
         },
         "overrides": []
       },
@@ -1167,7 +1172,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_phoenix_channel_joined_total{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval])",
+          "expr": "irate(<%= @phoenix_metric_prefix %>_channel_joined_total{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\", transport=~\"$transport\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ transport }} :: {{ result }}",
           "refId": "A"
@@ -1189,7 +1194,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the request time spread across all channel events.",
       "fieldConfig": {
         "defaults": {
@@ -1214,7 +1219,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_phoenix_channel_handled_in_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_channel_handled_in_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -1249,7 +1254,7 @@
       "yBucketSize": null
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average response time for a channel message.",
       "fieldConfig": {
         "defaults": {
@@ -1258,7 +1263,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -1290,7 +1296,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_phoenix_channel_handled_in_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval]) / irate(my_app_prom_ex_phoenix_channel_handled_in_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval])",
+          "expr": "irate(<%= @phoenix_metric_prefix %>_channel_handled_in_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\", transport=~\"$transport\"}[$interval]) / irate(<%= @phoenix_metric_prefix %>_channel_handled_in_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\", transport=~\"$transport\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ transport }} :: {{ result }}",
           "refId": "A"
@@ -1314,7 +1320,7 @@
       "type": "row"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "How many socket connections have occurred over time.",
       "fieldConfig": {
         "defaults": {
@@ -1323,10 +1329,11 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
-          "unit": "short"
+          "unit": "ops"
         },
         "overrides": []
       },
@@ -1355,7 +1362,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_phoenix_socket_connected_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval])",
+          "expr": "irate(<%= @phoenix_metric_prefix %>_socket_connected_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\", transport=~\"$transport\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ transport }} :: {{ result }}",
           "refId": "A"
@@ -1377,7 +1384,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the request time spread across all socket connections.",
       "gridPos": {
         "h": 13,
@@ -1397,7 +1404,7 @@
       "targets": [
         {
           "exemplar": true,
-          "expr": "sum(irate(my_app_prom_ex_phoenix_socket_connected_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @phoenix_metric_prefix %>_socket_connected_duration_milliseconds_bucket{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -1432,7 +1439,7 @@
       "yBucketSize": null
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average time it connects to establish a socket connection.",
       "fieldConfig": {
         "defaults": {
@@ -1441,7 +1448,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -1473,7 +1481,7 @@
       },
       "targets": [
         {
-          "expr": "irate(my_app_prom_ex_phoenix_socket_connected_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval]) / irate(my_app_prom_ex_phoenix_socket_connected_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\"}[$interval])",
+          "expr": "irate(<%= @phoenix_metric_prefix %>_socket_connected_duration_milliseconds_sum{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\", transport=~\"$transport\"}[$interval]) / irate(<%= @phoenix_metric_prefix %>_socket_connected_duration_milliseconds_count{job=\"$job\", instance=\"$instance\", endpoint=\"$endpoint\", transport=~\"$transport\"}[$interval])",
           "interval": "",
           "legendFormat": "{{ transport }} :: {{ result }}",
           "refId": "A"
@@ -1483,27 +1491,27 @@
       "type": "timeseries"
     }
   ],
-  "refresh": "15s",
+  "refresh": "<%= @dashboard_refresh %>",
   "schemaVersion": 26,
   "style": "dark",
   "tags": [
     "PromEx",
     "Phoenix",
-    "my_app"
+    "<%= @otp_app %>"
   ],
   "templating": {
     "list": [
       {
         "allValue": null,
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_prom_ex_status_info, job)",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @prom_ex_metric_prefix %>_status_info, job)",
         "hide": 0,
         "includeAll": false,
         "label": "Prometheus Job",
         "multi": false,
         "name": "job",
         "options": [],
-        "query": "label_values(my_app_prom_ex_prom_ex_status_info, job)",
+        "query": "label_values(<%= @prom_ex_metric_prefix %>_status_info, job)",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
@@ -1516,15 +1524,15 @@
       },
       {
         "allValue": null,
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_prom_ex_status_info, instance)",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @prom_ex_metric_prefix %>_status_info, instance)",
         "hide": 0,
         "includeAll": false,
         "label": "Application Instance",
         "multi": false,
         "name": "instance",
         "options": [],
-        "query": "label_values(my_app_prom_ex_prom_ex_status_info{job=\"$job\"}, instance)",
+        "query": "label_values(<%= @prom_ex_metric_prefix %>_status_info{job=\"$job\"}, instance)",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
@@ -1536,15 +1544,78 @@
       },
       {
         "allValue": null,
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_phoenix_endpoint_port_info, endpoint)",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @phoenix_metric_prefix %>_endpoint_port_info, endpoint)",
         "hide": 0,
         "includeAll": false,
         "label": "Phoenix Endpoint",
         "multi": false,
         "name": "endpoint",
         "options": [],
-        "query": "label_values(my_app_prom_ex_phoenix_endpoint_port_info, endpoint)",
+        "query": "label_values(<%= @phoenix_metric_prefix %>_endpoint_port_info, endpoint)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @phoenix_metric_prefix %>_http_requests_total, method)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "HTTP Method",
+        "multi": true,
+        "name": "method",
+        "options": [],
+        "query": "label_values(<%= @phoenix_metric_prefix %>_http_requests_total, method)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @phoenix_metric_prefix %>_http_requests_total, path)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "HTTP Path",
+        "multi": true,
+        "name": "path",
+        "options": [],
+        "query": "label_values(<%= @phoenix_metric_prefix %>_http_requests_total, path)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @phoenix_metric_prefix %>_channel_joined_total, transport)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Transport",
+        "multi": true,
+        "name": "transport",
+        "options": [],
+        "query": "label_values(<%= @phoenix_metric_prefix %>_channel_joined_total, transport)",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
@@ -1561,45 +1632,45 @@
         "auto_min": "10s",
         "current": {
           "selected": false,
-          "text": "30s",
-          "value": "30s"
+          "text": "<%= @default_selected_interval %>",
+          "value": "<%= @default_selected_interval %>"
         },
         "hide": 0,
         "label": "Interval",
         "name": "interval",
         "options": [
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "15s" %>,
             "text": "15s",
             "value": "15s"
           },
           {
-            "selected": true,
+            "selected": <%= @default_selected_interval == "30s" %>,
             "text": "30s",
             "value": "30s"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "1m" %>,
             "text": "1m",
             "value": "1m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "5m" %>,
             "text": "5m",
             "value": "5m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "15m" %>,
             "text": "15m",
             "value": "15m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "30m" %>,
             "text": "30m",
             "value": "30m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "1h" %>,
             "text": "1h",
             "value": "1h"
           }
@@ -1626,7 +1697,7 @@
     ]
   },
   "timezone": "",
-  "title": "MyApp - PromEx Phoenix Dashboard",
-  "uid": "CECFE8EA6041A1FF6F96BBCC87524345",
+  "title": "<%= @title %>",
+  "uid": "<%= @uid %>",
   "version": 1
 }

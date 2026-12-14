@@ -54,6 +54,10 @@ defmodule Core.MixProject do
       {:telemetry, "~> 1.0"},
       {:telemetry_metrics, "~> 1.0"},
       {:prom_ex, "~> 1.11"},
+      # Штатные плагины PromEx: без живой зависимости их объявления метрик — заглушка,
+      # и стандартный дашборд phoenix/oban проверялся бы вслепую.
+      {:phoenix, "~> 1.7", only: :test, runtime: false},
+      {:oban, "~> 2.10", only: :test, runtime: false},
       # Пропагация трейса. Без SDK у потребителя вызовы API — no-op,
       # экспортёров и коллекторов зависимость не тянет.
       {:opentelemetry_api, "~> 1.4"},

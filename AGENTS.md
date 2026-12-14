@@ -145,9 +145,12 @@ make release-check       # версия сведена в mix.exs и README.md (
 make release VERSION=X.Y.Z # свести версию: у финала — три файла («Не выпущено» → ## X.Y.Z), у X.Y.Z-rc.N — два
 make infra-up            # Postgres + RabbitMQ + Kafka (podman compose, deploy/infra)
 make infra-down
-mix test                 # :rabbit_stream и :kafka исключены по умолчанию
+make monitoring-up       # Prometheus + Grafana стенда дашбордов (deploy/infra/monitoring.yml)
+make monitoring-down
+mix test                 # :rabbit_stream, :kafka и :grafana исключены по умолчанию
 make test-stream         # включая тесты живого RabbitMQ Stream
 make test-kafka          # включая тесты живого Kafka; образ брокера — KAFKA_IMAGE
+make test-grafana        # включая тест стенда дашбордов; образы — PROMETHEUS_IMAGE, GRAFANA_IMAGE
 mix test path/to/file_test.exs:42
 mix credo --strict
 mix dialyzer

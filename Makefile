@@ -172,6 +172,13 @@ test-stream: infra-up
 test-kafka: infra-up
 	mix test --include kafka
 
+# Дымовой тест штатных дашбордов на стенде Prometheus + Grafana (по умолчанию исключён тегом).
+# Тестовая БД нужна `test_helper.exs`, поэтому стенд инфраструктуры — как у остальных прогонов;
+# образы — `PROMETHEUS_IMAGE` / `GRAFANA_IMAGE` (`deploy/infra/monitoring.yml`).
+.PHONY: test-grafana
+test-grafana: monitoring-up infra-up
+	mix test --include grafana test/core/prom_ex/grafana_stand_test.exs
+
 .PHONY: deps-clean
 deps-clean:
 	mix deps.clean --unused
@@ -205,3 +212,14 @@ infra-up:
 .PHONY: infra-down
 infra-down:
 	$(DOCKER) compose -f deploy/infra/compose.yml down
+
+# Стенд дымового теста дашбордов: Prometheus (скрейпит себя) и Grafana. Отдельно от `infra-up`:
+# обычный `make` и `mix test` стенд не поднимают. Проект задан явно: `.env` инфраструктуры
+# (`COMPOSE_PROJECT_NAME`) иначе переименовал бы стенд и `down` снёс бы чужую сеть.
+.PHONY: monitoring-up
+monitoring-up:
+	$(DOCKER) compose -p core-monitoring -f deploy/infra/monitoring.yml up -d --wait
+
+.PHONY: monitoring-down
+monitoring-down:
+	$(DOCKER) compose -p core-monitoring -f deploy/infra/monitoring.yml down

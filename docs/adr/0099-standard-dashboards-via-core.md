@@ -1,5 +1,9 @@
 # Штатные дашборды PromEx выгружает core с миграцией legacy-панелей
 
+Заменён ADR-0116 (`0116-standard-dashboards-owned-templates.md`): шаблоны штатных дашбордов хранит
+core, миграция legacy-панелей и исправления по заголовкам из конвейера уходят, дрейф PromEx ловит
+сторож SHA-256. Схема `uid`, набор `standard/0` и проверки свежести в силе.
+
 Штатные дашборды PromEx (`application`, `beam`, `phoenix`, `ecto`, `oban`) выгружает core той же
 задачей, что и дашборды подсистем библиотеки (`mix core.dashboards.export`): он рендерит шаблоны
 `:prom_ex` через `PromEx.DashboardRenderer`, приводит панели `graph` к `timeseries` Grafana 11 и

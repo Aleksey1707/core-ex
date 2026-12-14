@@ -1,10 +1,18 @@
 defmodule Core.PromEx.DashboardsTest do
+  # assert_form!/3 объявляет метрики плагинов PromEx: Phoenix, Ecto и Oban заодно ставят
+  # telemetry-прокси (глобальное состояние узла). Модуль синхронный, поставленные обработчики
+  # снимаются в on_exit.
   use ExUnit.Case,
-    async: true
+    async: false
 
-  alias Core.Helper
   alias Core.PromEx.Dashboards
   alias Core.PromExFixture
+
+  setup_all do
+    handlers = PromExFixture.telemetry_handler_ids()
+    on_exit(fn -> PromExFixture.detach_new_handlers(handlers) end)
+    :ok
+  end
 
   describe "render/2" do
     test "дашборд outbox — JSON с префиксом, заголовком, тегами и datasource приложения" do
@@ -166,33 +174,6 @@ defmodule Core.PromEx.DashboardsTest do
   end
 
   describe "шаблоны библиотеки" do
-    test "каждая метрика в запросах и переменных объявлена плагином" do
-      declared = declared_metrics(:my_app)
-
-      for name <- Dashboards.names() do
-        json = Dashboards.render(PromExFixture.Outbox, name)
-        used = List.flatten(Regex.scan(~r/\bmy_app_prom_ex_([a-z0-9_]+)/, json, capture: :all_but_first))
-        undeclared = Enum.reject(Enum.uniq(used), &(&1 in declared))
-
-        assert used != [], "#{name}: в шаблоне нет метрик"
-        assert undeclared == [], "#{name}: метрики не объявлены плагинами: #{inspect(undeclared)}"
-        assert stray_name_patterns(json, :my_app) == [], "#{name}: регулярка __name__ мимо счётчиков сбоев сбора"
-      end
-    end
-
-    test "регулярка __name__ сверяется со счётчиками сбоев сбора Core.PromEx.Safe" do
-      json = Dashboards.render(PromExFixture.Outbox, :workers)
-
-      assert name_patterns(json) == ["my_app_prom_ex_.+_collect_errors_total"]
-      assert stray_name_patterns(json, :my_app) == []
-
-      assert stray_name_patterns(Dashboards.render(PromExFixture.Runtime, :workers), :my_app) ==
-               ["legacy_.+_collect_errors_total"]
-
-      assert stray_name_patterns(~s({"expr": "{__name__=~\\"my_app_prom_ex_.+_up\\"}"}), :my_app) ==
-               ["my_app_prom_ex_.+_up"]
-    end
-
     test "префикс метрик — только от otp_app приложения" do
       for name <- Dashboards.names() do
         json = Dashboards.render(PromExFixture.Outbox, name)
@@ -562,14 +543,17 @@ defmodule Core.PromEx.DashboardsTest do
     end
 
     @tag :tmp_dir
-    test "каталог: нарушения с именем файла, штатные дашборды PromEx вне охвата", %{tmp_dir: dir} do
-      growing = panel("state-timeline", "Up", [target("my_app_prom_ex_workers_up", "{{component}}")])
+    test "каталог: нарушения с именем файла, штатные выгрузки проверяются", %{tmp_dir: dir} do
+      growing =
+        panel("state-timeline", "Up", [target(~s(my_app_prom_ex_beam_stats_process_count{type="normal"}), "{{type}}")])
+
       write!(dir, "domain.json", dashboard([growing]))
       write!(dir, "beam.json", dashboard([growing]))
       File.write!(Path.join(dir, "outbox.json"), Dashboards.render(PromExFixture.Outbox, :outbox))
 
       assert Dashboards.form_violations(PromExFixture.Outbox, dir) == [
-               %{dashboard: "domain.json", panel: "Up", rule: :state_timeline, labels: ["component"]}
+               %{dashboard: "beam.json", panel: "Up", rule: :state_timeline, labels: ["type"]},
+               %{dashboard: "domain.json", panel: "Up", rule: :state_timeline, labels: ["type"]}
              ]
     end
 
@@ -577,6 +561,136 @@ defmodule Core.PromEx.DashboardsTest do
       assert_raise ArgumentError, ~r/^Core.PromEx.Dashboards.form_violations\/3: каталог дашбордов не найден: /, fn ->
         Dashboards.form_violations(PromExFixture.Outbox, "no/such/dir")
       end
+    end
+  end
+
+  describe "сверка метрик" do
+    test "необъявленная метрика — нарушение с дашбордом, панелью и метрикой" do
+      queue = panel("stat", "Queue", [target(~s(my_app_prom_ex_outbox_queue_typo{status="new"}), "queue")])
+
+      error =
+        assert_raise Dashboards.FormError, fn ->
+          Dashboards.assert_form!(PromExFixture.Outbox, {"outbox.json", dashboard([queue])})
+        end
+
+      assert error.violations == [
+               %{
+                 dashboard: "outbox.json",
+                 panel: "Queue",
+                 rule: :undeclared_metric,
+                 metric: "my_app_prom_ex_outbox_queue_typo"
+               }
+             ]
+
+      assert Exception.message(error) =~ "outbox.json: Queue — undeclared_metric (my_app_prom_ex_outbox_queue_typo)"
+    end
+
+    test "дашборд плагина, которого нет в plugins/0, пропускается" do
+      jobs = panel("stat", "Jobs", [target("my_app_prom_ex_oban_queue_length_count", "jobs")])
+
+      assert Dashboards.form_violations(PromExFixture.Outbox, {"oban.json", dashboard([jobs])}) == []
+    end
+
+    test "непонятная форма PromQL — нарушение, а не пропуск" do
+      bare = panel("stat", "Queue", [target("sum(my_app_prom_ex_outbox_queue_count)", "queue")])
+
+      assert Dashboards.form_violations(PromExFixture.Outbox, {"outbox.json", dashboard([bare])}) == [
+               %{
+                 dashboard: "outbox.json",
+                 panel: "Queue",
+                 rule: :query_form,
+                 expr: "sum(my_app_prom_ex_outbox_queue_count)"
+               }
+             ]
+    end
+
+    test "чужой или опечатанный префикс — непонятная форма, а не пропуск" do
+      foreign = panel("stat", "Queue", [target("sum(foreign_prom_ex_outbox_queue_count)", "queue")])
+
+      assert Dashboards.form_violations(PromExFixture.Outbox, {"outbox.json", dashboard([foreign])}) == [
+               %{
+                 dashboard: "outbox.json",
+                 panel: "Queue",
+                 rule: :query_form,
+                 expr: "sum(foreign_prom_ex_outbox_queue_count)"
+               }
+             ]
+    end
+
+    test "__name__=~: каждая альтернатива сверяется с объявлениями" do
+      declared =
+        panel("stat", "Queue", [
+          target(
+            ~s({__name__=~"my_app_prom_ex_outbox_queue_count|my_app_prom_ex_outbox_queue_oldest_age_seconds"}),
+            "queue"
+          )
+        ])
+
+      typo =
+        panel("stat", "Typo", [
+          target(~s({__name__=~"my_app_prom_ex_outbox_queue_count|my_app_prom_ex_outbox_queue_typo"}), "queue")
+        ])
+
+      assert Dashboards.form_violations(PromExFixture.Outbox, {"outbox.json", dashboard([declared])}) == []
+
+      assert Dashboards.form_violations(PromExFixture.Outbox, {"outbox.json", dashboard([typo])}) == [
+               %{
+                 dashboard: "outbox.json",
+                 panel: "Typo",
+                 rule: :undeclared_metric,
+                 metric: "my_app_prom_ex_outbox_queue_typo"
+               }
+             ]
+    end
+
+    test "регулярка счётчиков сбоев сбора сверяется с объявлениями" do
+      collect = ~s({__name__=~"my_app_prom_ex_.+_collect_errors_total"})
+      declared = panel("stat", "Collect errors", [target(collect, "errors")])
+
+      assert Dashboards.form_violations(PromExFixture.Runtime, {"workers.json", dashboard([declared])}) == []
+
+      legacy = panel("stat", "Collect errors", [target(~s({__name__=~"legacy_.+_collect_errors_total"}), "errors")])
+
+      assert Dashboards.form_violations(PromExFixture.Runtime, {"workers.json", dashboard([legacy])}) == [
+               %{
+                 dashboard: "workers.json",
+                 panel: "Collect errors",
+                 rule: :undeclared_metric,
+                 metric: "legacy_.+_collect_errors_total"
+               }
+             ]
+    end
+
+    test "label_values сверяется с объявлениями, непонятный вызов — нарушение" do
+      declared = variable("projection", "label_values(custom_es_projection_cycles_total, projection)")
+      typo = variable("projection", "label_values(custom_es_projection_typo, projection)")
+      broken = variable("projection", "label_values()")
+
+      assert Dashboards.form_violations(PromExFixture.EsCache, {"es.json", dashboard([], [declared])}) == []
+
+      assert Dashboards.form_violations(PromExFixture.EsCache, {"es.json", dashboard([], [typo])}) == [
+               %{
+                 dashboard: "es.json",
+                 panel: "$projection",
+                 rule: :undeclared_metric,
+                 metric: "custom_es_projection_typo"
+               }
+             ]
+
+      assert Dashboards.form_violations(PromExFixture.EsCache, {"es.json", dashboard([], [broken])}) == [
+               %{
+                 dashboard: "es.json",
+                 panel: "$projection",
+                 rule: :query_form,
+                 expr: "label_values()"
+               }
+             ]
+    end
+
+    test "сверка идёт с опциями плагина из plugins/0" do
+      dashboard = Jason.decode!(Dashboards.render(PromExFixture.Custom, :outbox))
+
+      assert Dashboards.assert_form!(PromExFixture.Custom, {"outbox.json", dashboard}) == :ok
     end
   end
 
@@ -860,61 +974,6 @@ defmodule Core.PromEx.DashboardsTest do
 
   # ---
 
-  @provider {Kernel, :node, []}
-  @plugins [
-    {PromEx.Plugins.PromEx, []},
-    {Core.Outbox.PromEx, []},
-    {Core.Mq.PromEx, stream_readers: @provider, kafka_readers: @provider, dlq_repo: Core.TestRepo},
-    {Core.Es.PromEx, projections: @provider, processes: @provider},
-    {Core.Cache.PromEx, sizes: @provider},
-    {Core.Workers.PromEx, watch: @provider},
-    {Core.External.PromEx, []},
-    {Core.Cgroup.PromEx, []}
-  ]
-
-  defp declared_metrics(otp_app) do
-    for metric <- plugin_metrics(otp_app), name <- exported_names(metric) do
-      String.replace_prefix(name, "#{otp_app}_prom_ex_", "")
-    end
-  end
-
-  defp plugin_metrics(otp_app) do
-    for {plugin, plugin_opts} <- @plugins,
-        callback <- [:event_metrics, :polling_metrics, :manual_metrics],
-        Helper.Module.exports?(plugin, callback, 1),
-        %{metrics: metrics} <- List.wrap(apply(plugin, callback, [[otp_app: otp_app] ++ plugin_opts])),
-        metric <- metrics,
-        do: metric
-  end
-
-  # Регулярка `{__name__=~"…"}` (якорная, как в PromQL), которая не выбирает ни одной метрики
-  # плагинов или выбирает что-то кроме счётчиков сбоев сбора `Core.PromEx.Safe`.
-  defp stray_name_patterns(json, otp_app) do
-    metrics = plugin_metrics(otp_app)
-    names = for metric <- metrics, name <- exported_names(metric), do: name
-
-    collect_errors =
-      for %{event_name: [:prom_ex, :plugin, _plugin, :collect, :error]} = metric <- metrics,
-          name <- exported_names(metric),
-          do: name
-
-    for pattern <- name_patterns(json),
-        regex = Regex.compile!("\\A(?:#{pattern})\\z"),
-        matched = Enum.filter(names, &Regex.match?(regex, &1)),
-        matched == [] or matched -- collect_errors != [],
-        do: pattern
-  end
-
-  defp name_patterns(json),
-    do: List.flatten(Regex.scan(~r/__name__=~\\"(.*?)\\"/, json, capture: :all_but_first))
-
-  defp exported_names(%Telemetry.Metrics.Distribution{name: name}) do
-    base = Enum.join(name, "_")
-    for suffix <- ~w(_bucket _sum _count), do: base <> suffix
-  end
-
-  defp exported_names(%{name: name}), do: [Enum.join(name, "_")]
-
   defp panels(dashboard), do: Enum.flat_map(dashboard["panels"], &[&1 | Map.get(&1, "panels", [])])
 
   defp exprs(dashboard) do
@@ -961,4 +1020,6 @@ defmodule Core.PromEx.DashboardsTest do
   defp write!(dir, file, dashboard), do: File.write!(Path.join(dir, file), Jason.encode!(dashboard))
 
   defp variable(name), do: %{"name" => name, "multi" => true, "includeAll" => true, "allValue" => ".*"}
+
+  defp variable(name, query), do: Map.put(variable(name), "query", query)
 end

@@ -42,16 +42,20 @@ defmodule ChangelogLintTest do
     end
   end
 
+  # `bare_env/0` обязателен и здесь: `GIT_INDEX_FILE` из pre-commit направил бы `git add`
+  # вложенного репозитория в индекс рабочей копии библиотеки.
   defp repo(dir) do
     # credo:disable-for-next-line Credo.Check.Warning.LeakyEnvironment
-    {out, code} = System.cmd("git", ["init", "-q"], cd: dir, stderr_to_stdout: true)
+    {out, code} = System.cmd("git", ["init", "-q"], cd: dir, env: bare_env(), stderr_to_stdout: true)
     assert code == 0, out
   end
 
   defp stage(dir, path) do
     write(dir, path, "изменение\n")
+
     # credo:disable-for-next-line Credo.Check.Warning.LeakyEnvironment
-    {out, code} = System.cmd("git", ["add", "--", path], cd: dir, stderr_to_stdout: true)
+    {out, code} = System.cmd("git", ["add", "--", path], cd: dir, env: bare_env(), stderr_to_stdout: true)
+
     assert code == 0, out
   end
 

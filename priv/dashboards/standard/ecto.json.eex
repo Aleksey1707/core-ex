@@ -59,7 +59,7 @@
       "type": "row"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The time the connection spent waiting before being checked out for the query.",
       "fieldConfig": {
         "defaults": {
@@ -102,10 +102,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_ecto_repo_query_idle_time_milliseconds_sum{instance=\"$instance\", job=\"$job\", repo=\"$repo\"} / my_app_prom_ex_ecto_repo_query_idle_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}",
+          "expr": "<%= @ecto_metric_prefix %>_repo_query_idle_time_milliseconds_sum{instance=\"$instance\", job=\"$job\", repo=\"$repo\"} / <%= @ecto_metric_prefix %>_repo_query_idle_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Idle time",
           "refId": "A"
         }
       ],
@@ -115,7 +115,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The time spent waiting to check out a database connection.",
       "fieldConfig": {
         "defaults": {
@@ -158,10 +158,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_ecto_repo_query_queue_time_milliseconds_sum{instance=\"$instance\", job=\"$job\", repo=\"$repo\"} / my_app_prom_ex_ecto_repo_query_queue_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}",
+          "expr": "<%= @ecto_metric_prefix %>_repo_query_queue_time_milliseconds_sum{instance=\"$instance\", job=\"$job\", repo=\"$repo\"} / <%= @ecto_metric_prefix %>_repo_query_queue_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Queue time",
           "refId": "A"
         }
       ],
@@ -171,7 +171,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The time spent decoding the data received from the database.",
       "fieldConfig": {
         "defaults": {
@@ -214,10 +214,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_ecto_repo_query_decode_time_milliseconds_sum{instance=\"$instance\", job=\"$job\", repo=\"$repo\"} / my_app_prom_ex_ecto_repo_query_decode_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}",
+          "expr": "<%= @ecto_metric_prefix %>_repo_query_decode_time_milliseconds_sum{instance=\"$instance\", job=\"$job\", repo=\"$repo\"} / <%= @ecto_metric_prefix %>_repo_query_decode_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Decode time",
           "refId": "A"
         }
       ],
@@ -227,7 +227,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The time spent executing the query. This value is the average time across all query types (SELECT, DELETE, etc).",
       "fieldConfig": {
         "defaults": {
@@ -270,10 +270,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "sum(my_app_prom_ex_ecto_repo_query_execution_time_milliseconds_sum{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}) / sum(my_app_prom_ex_ecto_repo_query_execution_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"})",
+          "expr": "sum(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_sum{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}) / sum(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"})",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Execution time",
           "refId": "A"
         }
       ],
@@ -283,7 +283,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The name of the Ecto Repo module",
       "fieldConfig": {
         "defaults": {
@@ -326,10 +326,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_ecto_repo_init_status_info{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
+          "expr": "<%= @ecto_metric_prefix %>_repo_init_status_info{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
           "instant": true,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Repo",
           "refId": "A"
         }
       ],
@@ -345,7 +345,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The host of the database that the Repo is connected to.",
       "fieldConfig": {
         "defaults": {
@@ -388,10 +388,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_ecto_repo_init_status_info{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
+          "expr": "<%= @ecto_metric_prefix %>_repo_init_status_info{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
           "instant": true,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Host",
           "refId": "A"
         }
       ],
@@ -407,7 +407,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The name of the database that the Repo is connected to.",
       "fieldConfig": {
         "defaults": {
@@ -450,10 +450,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_ecto_repo_init_status_info{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
+          "expr": "<%= @ecto_metric_prefix %>_repo_init_status_info{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
           "instant": false,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Database",
           "refId": "A"
         }
       ],
@@ -469,7 +469,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The pool size that the repo was initialized with.",
       "fieldConfig": {
         "defaults": {
@@ -512,10 +512,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_ecto_repo_init_pool_size{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
+          "expr": "<%= @ecto_metric_prefix %>_repo_init_pool_size{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
           "instant": true,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Pool size",
           "refId": "A"
         }
       ],
@@ -531,7 +531,7 @@
       "type": "stat"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The timeout duration that the Repo was initialized with.",
       "fieldConfig": {
         "defaults": {
@@ -574,10 +574,10 @@
       "pluginVersion": "7.1.3",
       "targets": [
         {
-          "expr": "my_app_prom_ex_ecto_repo_init_timeout_duration{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
+          "expr": "<%= @ecto_metric_prefix %>_repo_init_timeout_duration{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}",
           "instant": true,
           "interval": "",
-          "legendFormat": "",
+          "legendFormat": "Timeout",
           "refId": "A"
         }
       ],
@@ -607,7 +607,7 @@
       "type": "row"
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average total time to execute and decode a database query.",
       "fieldConfig": {
         "defaults": {
@@ -616,7 +616,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -647,7 +648,7 @@
       },
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_ecto_repo_query_total_time_milliseconds_sum{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by(command) / sum(irate(my_app_prom_ex_ecto_repo_query_total_time_milliseconds_count{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by(command)",
+          "expr": "sum(irate(<%= @ecto_metric_prefix %>_repo_query_total_time_milliseconds_sum{job=\"$job\", instance=\"$instance\", repo=\"$repo\", command=~\"$command\"}[$interval])) by(command) / sum(irate(<%= @ecto_metric_prefix %>_repo_query_total_time_milliseconds_count{job=\"$job\", instance=\"$instance\", repo=\"$repo\", command=~\"$command\"}[$interval])) by(command)",
           "interval": "",
           "legendFormat": "{{ command }}",
           "refId": "A"
@@ -669,7 +670,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the total time spread across all Repo query executions (regardless of query type).",
       "fieldConfig": {
         "defaults": {
@@ -694,7 +695,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_ecto_repo_query_execution_time_milliseconds_bucket{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_bucket{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -729,7 +730,7 @@
       "yBucketSize": null
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The average query execution time per Ecto command.",
       "fieldConfig": {
         "defaults": {
@@ -738,7 +739,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "ms"
@@ -769,7 +771,7 @@
       },
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_ecto_repo_query_execution_time_milliseconds_sum{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by(command) / sum(irate(my_app_prom_ex_ecto_repo_query_execution_time_milliseconds_count{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by(command)",
+          "expr": "sum(irate(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_sum{job=\"$job\", instance=\"$instance\", repo=\"$repo\", command=~\"$command\"}[$interval])) by(command) / sum(irate(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_count{job=\"$job\", instance=\"$instance\", repo=\"$repo\", command=~\"$command\"}[$interval])) by(command)",
           "interval": "",
           "legendFormat": "{{ command }}",
           "refId": "A"
@@ -791,7 +793,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the request time spread across all Repo query executions (regardless of query type).",
       "fieldConfig": {
         "defaults": {
@@ -816,7 +818,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_ecto_repo_query_execution_time_milliseconds_bucket{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_bucket{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -851,7 +853,7 @@
       "yBucketSize": null
     },
     {
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "The number of operations taking place on each data source.",
       "fieldConfig": {
         "defaults": {
@@ -860,7 +862,8 @@
             "drawStyle": "line",
             "fillOpacity": 10,
             "lineWidth": 1,
-            "showPoints": "never"
+            "showPoints": "never",
+            "spanNulls": true
           },
           "min": 0,
           "unit": "locale"
@@ -892,7 +895,7 @@
       },
       "targets": [
         {
-          "expr": "sum(increase(my_app_prom_ex_ecto_repo_query_execution_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\"}[$interval])) by(source)",
+          "expr": "sum(increase(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_count{instance=\"$instance\", job=\"$job\", repo=\"$repo\", source=~\"$source\"}[$interval])) by(source)",
           "interval": "",
           "legendFormat": "{{ source }}",
           "refId": "A"
@@ -915,7 +918,7 @@
         "mode": "spectrum"
       },
       "dataFormat": "tsbuckets",
-      "datasource": "prometheus",
+      "datasource": "<%= @datasource_id %>",
       "description": "A heatmap showing the number of results returned from the database (summed up across all operations and sources).",
       "fieldConfig": {
         "defaults": {
@@ -940,7 +943,7 @@
       "reverseYBuckets": false,
       "targets": [
         {
-          "expr": "sum(irate(my_app_prom_ex_ecto_repo_query_results_returned_bucket{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by (le)",
+          "expr": "sum(irate(<%= @ecto_metric_prefix %>_repo_query_results_returned_bucket{job=\"$job\", instance=\"$instance\", repo=\"$repo\"}[$interval])) by (le)",
           "format": "heatmap",
           "hide": false,
           "interval": "",
@@ -975,27 +978,27 @@
       "yBucketSize": null
     }
   ],
-  "refresh": "15s",
+  "refresh": "<%= @dashboard_refresh %>",
   "schemaVersion": 26,
   "style": "dark",
   "tags": [
     "PromEx",
     "Ecto",
-    "my_app"
+    "<%= @otp_app %>"
   ],
   "templating": {
     "list": [
       {
         "allValue": null,
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_prom_ex_status_info, job)",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @prom_ex_metric_prefix %>_status_info, job)",
         "hide": 0,
         "includeAll": false,
         "label": "Prometheus Job",
         "multi": false,
         "name": "job",
         "options": [],
-        "query": "label_values(my_app_prom_ex_prom_ex_status_info, job)",
+        "query": "label_values(<%= @prom_ex_metric_prefix %>_status_info, job)",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
@@ -1008,15 +1011,15 @@
       },
       {
         "allValue": null,
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_prom_ex_status_info, instance)",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @prom_ex_metric_prefix %>_status_info, instance)",
         "hide": 0,
         "includeAll": false,
         "label": "Application Instance",
         "multi": false,
         "name": "instance",
         "options": [],
-        "query": "label_values(my_app_prom_ex_prom_ex_status_info{job=\"$job\"}, instance)",
+        "query": "label_values(<%= @prom_ex_metric_prefix %>_status_info{job=\"$job\"}, instance)",
         "refresh": 2,
         "regex": "",
         "skipUrlSync": false,
@@ -1029,19 +1032,61 @@
       },
       {
         "allValue": null,
-        "datasource": "prometheus",
-        "definition": "label_values(my_app_prom_ex_ecto_repo_init_status_info, repo)",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @ecto_metric_prefix %>_repo_init_status_info, repo)",
         "hide": 0,
         "includeAll": false,
         "label": "Ecto Repo",
         "multi": false,
         "name": "repo",
         "options": [],
-        "query": "label_values(my_app_prom_ex_ecto_repo_init_status_info, repo)",
+        "query": "label_values(<%= @ecto_metric_prefix %>_repo_init_status_info, repo)",
         "refresh": 1,
         "regex": "",
         "skipUrlSync": false,
         "sort": 1,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @ecto_metric_prefix %>_repo_query_total_time_milliseconds_count, command)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Query Command",
+        "multi": true,
+        "name": "command",
+        "options": [],
+        "query": "label_values(<%= @ecto_metric_prefix %>_repo_query_total_time_milliseconds_count, command)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "tagValuesQuery": "",
+        "tags": [],
+        "tagsQuery": "",
+        "type": "query",
+        "useTags": false
+      },
+      {
+        "allValue": ".*",
+        "datasource": "<%= @datasource_id %>",
+        "definition": "label_values(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_count, source)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Query Source",
+        "multi": true,
+        "name": "source",
+        "options": [],
+        "query": "label_values(<%= @ecto_metric_prefix %>_repo_query_execution_time_milliseconds_count, source)",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
         "tagValuesQuery": "",
         "tags": [],
         "tagsQuery": "",
@@ -1054,45 +1099,45 @@
         "auto_min": "10s",
         "current": {
           "selected": false,
-          "text": "30s",
-          "value": "30s"
+          "text": "<%= @default_selected_interval %>",
+          "value": "<%= @default_selected_interval %>"
         },
         "hide": 0,
         "label": "Interval",
         "name": "interval",
         "options": [
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "15s" %>,
             "text": "15s",
             "value": "15s"
           },
           {
-            "selected": true,
+            "selected": <%= @default_selected_interval == "30s" %>,
             "text": "30s",
             "value": "30s"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "1m" %>,
             "text": "1m",
             "value": "1m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "5m" %>,
             "text": "5m",
             "value": "5m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "15m" %>,
             "text": "15m",
             "value": "15m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "30m" %>,
             "text": "30m",
             "value": "30m"
           },
           {
-            "selected": false,
+            "selected": <%= @default_selected_interval == "1h" %>,
             "text": "1h",
             "value": "1h"
           }
@@ -1119,7 +1164,7 @@
     ]
   },
   "timezone": "",
-  "title": "MyApp - PromEx Ecto Dashboard",
-  "uid": "A4FD637700D9E00DAE0F2DFECA919B0E",
+  "title": "<%= @title %>",
+  "uid": "<%= @uid %>",
   "version": 1
 }

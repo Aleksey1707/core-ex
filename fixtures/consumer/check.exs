@@ -40,6 +40,7 @@ defmodule ConsumerCheck do
 
     report(reconcile(markers, warnings, []), length(markers))
     check_cache_seam()
+    check_dashboards!()
   end
 
   def main(_args) do
@@ -53,6 +54,28 @@ defmodule ConsumerCheck do
   defp check_cache_seam do
     {:error, :unavailable} = Core.Cache.ReadRepo.Cache.get(:cache, :key)
     :ok
+  end
+
+  # Выгрузка core проверяется настоящими опциями `plugins/0` фикстуры: при
+  # `metric_prefix:` объявления метрик и PromQL шаблона сходятся.
+  defp check_dashboards! do
+    prom_ex = Consumer.Infra.PromEx
+    dashboards = Core.PromEx.Dashboards
+    dir = Path.join(System.tmp_dir!(), "consumer-dashboards-#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+
+    try do
+      for name <- dashboards.defaults(prom_ex) do
+        dashboard = prom_ex |> dashboards.render(name) |> Jason.decode!()
+        :ok = dashboards.assert_form!(prom_ex, {"#{name}.json", dashboard})
+        File.write!(Path.join(dir, "#{name}.json"), Jason.encode!(dashboard))
+      end
+
+      :ok = dashboards.assert_fresh!(prom_ex, dir)
+      :ok = dashboards.assert_no_surplus!(prom_ex, dir)
+    after
+      File.rm_rf!(dir)
+    end
   end
 
   # Пересобирает фикстуру и отдаёт её предупреждения; ошибка компиляции — выход с кодом 1.

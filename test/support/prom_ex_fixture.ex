@@ -100,6 +100,14 @@ defmodule Core.PromExFixture do
     end
   end
 
+  defmodule Endpoint do
+    @moduledoc "Заглушка endpoint: объявления метрик `PromEx.Plugins.Phoenix` модуль не зовут."
+  end
+
+  defmodule Router do
+    @moduledoc "Заглушка router: объявления метрик `PromEx.Plugins.Phoenix` модуль не зовут."
+  end
+
   defmodule Standard do
     @moduledoc "Штатные плагины PromEx: application, beam, phoenix, ecto, oban."
 
@@ -111,8 +119,8 @@ defmodule Core.PromExFixture do
       [
         PromEx.Plugins.Application,
         PromEx.Plugins.Beam,
-        PromEx.Plugins.Phoenix,
-        PromEx.Plugins.Ecto,
+        {PromEx.Plugins.Phoenix, endpoint: Endpoint, router: Router},
+        {PromEx.Plugins.Ecto, repos: [Core.TestRepo]},
         PromEx.Plugins.Oban
       ]
     end
@@ -280,5 +288,15 @@ defmodule Core.PromExFixture do
 
     @impl true
     def dashboard_assigns, do: [datasource_id: "prometheus"]
+  end
+
+  @doc false
+  def telemetry_handler_ids, do: for(%{id: id} <- :telemetry.list_handlers([]), do: id)
+
+  @doc false
+  def detach_new_handlers(ids) do
+    for %{id: id} <- :telemetry.list_handlers([]), id not in ids, do: :telemetry.detach(id)
+
+    :ok
   end
 end

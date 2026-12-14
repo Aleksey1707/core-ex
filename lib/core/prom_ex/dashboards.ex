@@ -1,10 +1,9 @@
 defmodule Core.PromEx.Dashboards do
   @moduledoc """
   Дашборды подсистем библиотеки и штатные дашборды PromEx: рендер шаблонов `priv/dashboards/*.json.eex`
-  и `:prom_ex` для модуля PromEx приложения (ADR-0089, ADR-0099).
+  и `priv/dashboards/standard/*.json.eex` для модуля PromEx приложения (ADR-0089, ADR-0116).
 
-  Рендер идёт через `PromEx.DashboardRenderer`, как у штатных дашбордов PromEx. Параметры шаблона
-  собираются по возрастанию приоритета:
+  Рендер идёт через `PromEx.DashboardRenderer`. Параметры шаблона собираются по возрастанию приоритета:
 
   1. умолчания рендерера — префиксы штатных плагинов (`prom_ex_metric_prefix` и др.);
   2. умолчания библиотеки — префикс плагина подсистемы и пороги панелей (таблица ниже);
@@ -67,20 +66,21 @@ defmodule Core.PromEx.Dashboards do
   регулярки. Система внешнего вызова у дашборда `external` — переменная `system`.
 
   Штатные дашборды PromEx (`standard/0`) — `application`, `beam`, `phoenix`, `ecto`, `oban` — core
-  рендерит из шаблонов `:prom_ex` с assigns приложения и приводит к Grafana 11: панели `graph`
-  мигрируют в `timeseries` (`migrate_graph_panels/1`), снимаются мёртвые аннотации и демо-значения
-  переменных, `refresh` берётся из `dashboard_refresh`. Штатный дашборд входит в `defaults/1` по
-  наличию его плагина в `plugins/0`. `uid` штатного дашборда — как у подсистемного: от `otp_app` и
-  имени, а не от `title` и имени модуля PromEx.
+  рендерит из своих шаблонов рядом с дашбордами подсистем; подстановки те же: `otp_app`, `title`,
+  `uid`, datasource, `refresh` и префиксы метрик штатных плагинов. Миграции legacy-панелей и
+  исправлений по заголовкам в пути штатных дашбордов нет: их форма задана шаблоном. Штатный дашборд
+  входит в `defaults/1` по наличию его плагина в `plugins/0`. `uid` штатного дашборда — как у
+  подсистемного: от `otp_app` и имени, а не от `title` и имени модуля PromEx.
 
   Выгрузку в каталог дашбордов приложения делает `mix core.dashboards.export`; совпадение выгрузок
-  с текущим рендером проверяют `stale/2` и вариант для теста `assert_fresh!/2`, форму панелей всех
-  дашбордов каталога — `form_violations/3` и `assert_form!/3`, выгрузку вне набора `defaults/1`
-  (файл остался после смены `plugins/0`) — `surplus/2` и `assert_no_surplus!/2`.
+  с текущим рендером проверяют `stale/2` и вариант для теста `assert_fresh!/2`, форму панелей и
+  имена серий всех дашбордов каталога — `form_violations/3` и `assert_form!/3`, выгрузку вне набора
+  `defaults/1` (файл остался после смены `plugins/0`) — `surplus/2` и `assert_no_surplus!/2`.
   """
 
   use Core.Options
 
+  alias Core.Helper
   alias PromEx.DashboardRenderer
 
   defmodule Stale do
@@ -123,10 +123,27 @@ defmodule Core.PromEx.Dashboards do
   @type surplus_export :: dashboard_export()
 
   @typedoc "Правило формы панелей; таблица — `form_violations/3`."
-  @type form_rule :: :summary_legend | :state_timeline | :timeseries_legend | :state_legend | :variable_filter
+  @type form_rule ::
+          :summary_legend
+          | :state_timeline
+          | :timeseries_legend
+          | :state_legend
+          | :variable_filter
+          | :undeclared_metric
+          | :query_form
 
-  @typedoc "Нарушение формы: дашборд, заголовок панели, правило и растущие метки, на которых оно сработало."
-  @type form_violation :: %{dashboard: String.t(), panel: String.t(), rule: form_rule(), labels: [String.t()]}
+  @typedoc """
+  Нарушение формы: дашборд, заголовок панели, правило и предмет нарушения — растущие метки
+  (`labels`), необъявленная метрика (`metric`) или неразобранный PromQL (`expr`).
+  """
+  @type form_violation :: %{
+          required(:dashboard) => String.t(),
+          required(:panel) => String.t(),
+          required(:rule) => form_rule(),
+          optional(:labels) => [String.t()],
+          optional(:metric) => String.t(),
+          optional(:expr) => String.t()
+        }
 
   @dashboards [
     outbox: %{
@@ -205,6 +222,9 @@ defmodule Core.PromEx.Dashboards do
   ]
   @standard_names Keyword.keys(@standard)
   @all_names @names ++ @standard_names
+  @dashboard_plugins Map.new(@dashboards ++ @standard, fn {name, %{plugin: plugin}} ->
+                       {"#{name}.json", plugin}
+                     end)
   @assign_keys for {_name, %{prefix: prefix}} <- @dashboards,
                    kind <- ~w(metric_prefix duration_unit duration_axis_unit)a,
                    into: %{},
@@ -264,11 +284,10 @@ defmodule Core.PromEx.Dashboards do
   Отрендерить дашборд `name` — подсистемы библиотеки или штатный PromEx — для модуля PromEx
   приложения; JSON выгрузки.
 
-  Штатный дашборд рендерится из шаблона `:prom_ex` и приводится к Grafana 11: панели `graph`
-  мигрируют в `timeseries`, снимаются мёртвые аннотации, `refresh` берётся из `dashboard_refresh`.
+  Штатный дашборд рендерится из шаблона core `priv/dashboards/standard/<имя>.json.eex`.
 
   `ArgumentError` — в `dashboard_assigns/0` нет `datasource_id`, `app_title` не непустая строка,
-  параметры дали невалидный JSON или шаблона PromEx нет.
+  параметры дали невалидный JSON или шаблона core нет.
   """
   @spec render(module(), dashboard_name()) :: String.t()
 
@@ -303,8 +322,8 @@ defmodule Core.PromEx.Dashboards do
     %{label: label} = Keyword.fetch!(@standard, name)
 
     dashboard =
-      :prom_ex
-      |> DashboardRenderer.build("#{name}.json", otp_app)
+      :core
+      |> DashboardRenderer.build("dashboards/standard/#{name}.json", otp_app)
       |> template!(prom_ex, name)
       |> DashboardRenderer.merge_assigns(dashboard_refresh())
       |> DashboardRenderer.merge_assigns(prom_ex.dashboard_assigns())
@@ -315,8 +334,6 @@ defmodule Core.PromEx.Dashboards do
 
     dashboard
     |> decoded!(prom_ex, name)
-    |> migrate_graph_panels()
-    |> standard_fixes(name, dashboard.assigns)
     |> Jason.encode!()
   end
 
@@ -436,209 +453,6 @@ defmodule Core.PromEx.Dashboards do
           "Core.PromEx.Dashboards.render/2: дашборд #{name} для #{inspect(prom_ex)} не отрендерился: " <>
             inspect(error)
   end
-
-  defp standard_fixes(dashboard, name, assigns) do
-    dashboard
-    |> fix_panels(name, assigns)
-    |> drop_tag_annotations()
-    |> Map.put("refresh", Keyword.fetch!(assigns, :dashboard_refresh))
-  end
-
-  defp fix_panels(dashboard, :application, _assigns), do: update_panels(dashboard, &fix_application_panel/1)
-  defp fix_panels(dashboard, :phoenix, _assigns), do: update_panels(dashboard, &fix_phoenix_panel/1)
-
-  defp fix_panels(dashboard, :beam, assigns) do
-    prefix = Keyword.fetch!(assigns, :beam_metric_prefix)
-    update_panels(dashboard, &fix_beam_panel(&1, prefix))
-  end
-
-  defp fix_panels(dashboard, :oban, _assigns) do
-    dashboard
-    |> update_panels(&fix_oban_panel/1)
-    |> blank_oban_variables()
-  end
-
-  defp fix_panels(dashboard, _name, _assigns), do: dashboard
-
-  defp update_panels(%{"panels" => panels} = dashboard, fun) when is_list(panels),
-    do: %{dashboard | "panels" => Enum.map(panels, &update_panel(&1, fun))}
-
-  defp update_panels(dashboard, _fun), do: dashboard
-
-  defp update_panel(panel, fun) do
-    panel = fun.(panel)
-
-    case panel do
-      %{"panels" => panels} when is_list(panels) ->
-        %{panel | "panels" => Enum.map(panels, &update_panel(&1, fun))}
-
-      panel ->
-        panel
-    end
-  end
-
-  @application_label_panels [
-    "Application Name",
-    "Application Version",
-    "Application Modules Loaded",
-    "Application Git SHA",
-    "Application Git Author"
-  ]
-  @phoenix_http_panels ["Average HTTP Request Time", "Average HTTP Response Size"]
-  @phoenix_label_panels ["Server URL"]
-  @oban_poll_interval "_init_poll_interval_milliseconds"
-
-  defp fix_application_panel(%{"title" => title} = panel) when title in @application_label_panels,
-    do: put_labels_to_fields(panel)
-
-  defp fix_application_panel(panel), do: panel
-
-  defp fix_phoenix_panel(%{"title" => title} = panel) when title in @phoenix_label_panels,
-    do: put_labels_to_fields(panel)
-
-  defp fix_phoenix_panel(%{"title" => title, "targets" => targets} = panel) when title in @phoenix_http_panels do
-    targets =
-      Enum.map(targets, fn
-        %{"expr" => expr} = target ->
-          %{target | "expr" => String.replace(expr, "by(path, status)", "by(method, path, status)")}
-
-        target ->
-          target
-      end)
-
-    %{panel | "targets" => targets}
-  end
-
-  defp fix_phoenix_panel(panel), do: panel
-
-  defp fix_beam_panel(%{"title" => "System Limits"} = panel, prefix) do
-    metric = "#{prefix}_system_thread_pool_size_info"
-
-    panel
-    |> put_thread_pool_targets(metric)
-    |> put_thread_pool_overrides(metric)
-  end
-
-  defp fix_beam_panel(panel, _prefix), do: panel
-
-  defp put_thread_pool_targets(%{"targets" => targets} = panel, metric) when is_list(targets) do
-    targets =
-      Enum.map(targets, fn
-        %{"expr" => expr} = target when is_binary(expr) ->
-          Map.put(target, "expr", put_thread_pool_expr(expr, metric))
-
-        target ->
-          target
-      end)
-
-    Map.put(panel, "targets", targets)
-  end
-
-  defp put_thread_pool_targets(panel, _metric), do: panel
-
-  defp put_thread_pool_expr(expr, metric) do
-    Regex.replace(~r/__name__=~"([^"]*)"/, expr, fn match, names ->
-      if String.contains?(names, metric),
-        do: match,
-        else: ~s(__name__=~"#{names}|#{metric}")
-    end)
-  end
-
-  defp put_thread_pool_overrides(%{"fieldConfig" => %{"overrides" => overrides} = field_config} = panel, metric)
-       when is_list(overrides) do
-    overrides = Enum.map(overrides, &put_thread_pool_override(&1, metric))
-
-    Map.put(panel, "fieldConfig", Map.put(field_config, "overrides", overrides))
-  end
-
-  defp put_thread_pool_overrides(panel, _metric), do: panel
-
-  defp put_thread_pool_override(%{"properties" => properties} = override, metric) when is_list(properties) do
-    Map.put(override, "properties", Enum.map(properties, &put_thread_pool_property(&1, metric)))
-  end
-
-  defp put_thread_pool_override(override, _metric), do: override
-
-  defp put_thread_pool_property(%{"id" => "mappings", "value" => mappings} = property, metric)
-       when is_list(mappings) do
-    Map.put(property, "value", Enum.map(mappings, &put_thread_pool_mapping_value(&1, metric)))
-  end
-
-  defp put_thread_pool_property(property, _metric), do: property
-
-  defp put_thread_pool_mapping_value(%{"text" => "Thread Pool Size"} = mapping, metric),
-    do: Map.put(mapping, "value", metric)
-
-  defp put_thread_pool_mapping_value(mapping, _metric), do: mapping
-
-  defp put_labels_to_fields(panel) do
-    transformations = Map.get(panel, "transformations") || []
-
-    if Enum.any?(transformations, &(&1["id"] == "labelsToFields")),
-      do: panel,
-      else: Map.put(panel, "transformations", [%{"id" => "labelsToFields", "options" => %{}} | transformations])
-  end
-
-  defp fix_oban_panel(%{"title" => "Oban Time Limit Settings"} = panel) do
-    panel
-    |> update_in(["fieldConfig", "overrides"], &drop_poll_interval_mapping/1)
-    |> update_in(["targets"], &drop_poll_interval_expr/1)
-  end
-
-  defp fix_oban_panel(panel), do: panel
-
-  defp drop_poll_interval_mapping(overrides) when is_list(overrides) do
-    Enum.map(overrides, &drop_poll_interval_property/1)
-  end
-
-  defp drop_poll_interval_mapping(overrides), do: overrides
-
-  defp drop_poll_interval_property(override) do
-    update_in(override, ["properties"], fn properties ->
-      Enum.map(properties, &drop_poll_interval_mappings/1)
-    end)
-  end
-
-  defp drop_poll_interval_mappings(%{"id" => "mappings", "value" => mappings} = property)
-       when is_list(mappings),
-       do: Map.put(property, "value", Enum.reject(mappings, &poll_interval_mapping?/1))
-
-  defp drop_poll_interval_mappings(property), do: property
-
-  defp drop_poll_interval_expr(targets) when is_list(targets) do
-    Enum.map(targets, fn
-      %{"expr" => expr} = target ->
-        Map.put(target, "expr", Regex.replace(~r/\|[\w]+#{@oban_poll_interval}/, expr, ""))
-
-      target ->
-        target
-    end)
-  end
-
-  defp drop_poll_interval_expr(targets), do: targets
-
-  defp poll_interval_mapping?(%{"value" => value}) when is_binary(value),
-    do: String.ends_with?(value, @oban_poll_interval)
-
-  defp poll_interval_mapping?(_mapping), do: false
-
-  defp blank_oban_variables(%{"templating" => %{"list" => variables}} = dashboard) when is_list(variables) do
-    variables =
-      Enum.map(variables, fn
-        %{"name" => name} = variable when name in ["job", "instance"] -> Map.put(variable, "current", %{})
-        variable -> variable
-      end)
-
-    put_in(dashboard, ["templating", "list"], variables)
-  end
-
-  defp blank_oban_variables(dashboard), do: dashboard
-
-  defp drop_tag_annotations(%{"annotations" => %{"list" => list}} = dashboard) when is_list(list) do
-    put_in(dashboard, ["annotations", "list"], Enum.reject(list, &(&1["type"] == "tags")))
-  end
-
-  defp drop_tag_annotations(dashboard), do: dashboard
 
   # ===== миграция панелей =====
 
@@ -980,6 +794,14 @@ defmodule Core.PromEx.Dashboards do
   @ignored_labels ~w(le job instance quantile)
   @aggregation_ops ~w(sum min max avg count group stddev stdvar count_values quantile)
   @aggregation ~r/\b(#{Enum.join(@aggregation_ops, "|")})\s*(?:(?:by|without)\s*\([^)]*\))?\s*\(/
+  @form_keywords @aggregation_ops ++
+                   ~w(by without on ignoring group_left group_right offset bool and or unless atan2 inf nan)
+  @metric_token ~r/[A-Za-z_:][A-Za-z0-9_:]*/
+  @label_group ~r/\b(?:by|without|on|ignoring|group_left|group_right)\s*\(([^)]*)\)/
+  @label_values "label_values\\s*\\(\\s*([A-Za-z_:][A-Za-z0-9_:]*)"
+  @label_values_regex Regex.compile!(@label_values)
+  @label_values_anchored Regex.compile!("\\A" <> @label_values)
+
   @summaries ~w(stat gauge bargauge)
   @form_rules [
     summary_legend: "сводка без legendFormat (в том числе null) или с растущей меткой в нём",
@@ -987,7 +809,9 @@ defmodule Core.PromEx.Dashboards do
     timeseries_legend: "легенда графика — не таблица справа: lastNotNull, max, сортировка по max desc",
     state_legend: "состояние «1 = проблема»: легенда не список справа без calcs или подсказка не multi с hideZeros",
     variable_filter:
-      ~s(график с растущей меткой без фильтра переменной дашборда: label=~"$label", multi, All, allValue ".*")
+      ~s(график с растущей меткой без фильтра переменной дашборда: label=~"$label", multi, All, allValue ".*"),
+    undeclared_metric: "запрос ссылается на метрику, которую плагин PromEx не объявляет",
+    query_form: "запрос не в поддерживаемой форме: селектор metric{...}, __name__=~ или label_values"
   ]
   @form_norm "`deps/core/docs/rules/app/21-observability.md`, «Форма панелей»"
   @table_legend %{
@@ -1024,10 +848,20 @@ defmodule Core.PromEx.Dashboards do
 
   `source` — каталог дашбордов (`*.json`, имя дашборда в нарушении — имя файла) либо один дашборд
   `{имя, декодированный JSON}`. Каталога нет — `ArgumentError`: проверка пустоты прошла бы
-  вхолостую. Файл каталога с именем шаблона PromEx (`beam.json`, `application.json`, …) —
-  выгрузка штатного дашборда, её форму задаёт PromEx и миграция legacy-панелей core, и проверка его
-  пропускает; доменный дашборд с таким именем выпал бы из проверки вместе с ним, поэтому имя шаблона
-  PromEx ему не дают.
+  вхолостую. Проверяются все файлы каталога, включая выгрузки штатных дашбордов PromEx: их форма
+  задана шаблоном core и подчиняется той же норме.
+
+  У выгрузки известного имени (`names/0`, `standard/0`) каждый PromQL сверяется с метриками,
+  объявленными её плагином и `PromEx.Plugins.PromEx`, с опциями из `plugins/0` (умолчание
+  `otp_app:` перекрывается опциями плагина, как в `PromEx.init_plugins/3`). Понимаются селектор
+  `metric{...}`, `__name__="...|..."` с якорной сверкой каждой альтернативы и `label_values(...)` в
+  переменной дашборда; остальная ссылка на метрику — голая метрика без `{...}` (в том числе с чужим
+  или опечатанным префиксом) — `:query_form`, а не пропуск. Дашборд плагина, которого нет в
+  `plugins/0`, и файл другого имени пропускаются.
+
+  Объявления строятся вызовом `event_metrics/1`, `polling_metrics/1` и `manual_metrics/1` — как при
+  старте PromEx: `PromEx.Plugins.Phoenix`, `Ecto` и `Oban` заодно ставят telemetry-прокси.
+  Повторный вызов получает `{:error, :already_exists}`, поэтому обработчики не дублируются.
 
   Проверяются запросы панелей (и панелей свёрнутых рядов) с метриками плагинов модуля PromEx:
   префикс `<otp_app>_prom_ex_` (умолчание `PromEx.metric_prefix/2` у каждого плагина) и
@@ -1047,6 +881,12 @@ defmodule Core.PromEx.Dashboards do
   | `:timeseries_legend` | `timeseries` с растущей меткой: легенда не таблица справа (`lastNotNull`, `max`, `Max`↓) |
   | `:state_legend` | состояние `1 - …`: легенда не список справа без `calcs`, подсказка не `multi` + `hideZeros` |
   | `:variable_filter` | `timeseries` с растущей меткой без `<метка>=~"$<метка>"` и переменной `multi`, All, `allValue: ".*"` |
+  | `:undeclared_metric` | запрос ссылается на метрику, которой нет в объявлениях плагина |
+  | `:query_form` | PromQL нельзя разобрать: нет селектора `metric{...}`, битый `__name__` или `label_values` |
+
+  `:undeclared_metric` называет метрику или альтернативу `__name__` в поле `metric`,
+  `:query_form` — в поле `expr`; правила формы — в `labels`. В нарушениях `:query_form` строка —
+  сам запрос.
 
   `:variable_filter` проверяется только у `timeseries`: `table` прокручивает строки, у сводки и
   `state-timeline` растущая метка — уже нарушение их правила, остальные типы фильтра не требуют.
@@ -1060,18 +900,37 @@ defmodule Core.PromEx.Dashboards do
   def form_violations(prom_ex, source, opts \\ []) when is_atom(prom_ex) and is_list(opts) do
     prefixes = metric_prefixes(prom_ex)
     fixed = @fixed_labels ++ Keyword.fetch!(opts, :fixed_labels)
+    sources = form_sources(source)
+    declarations = metric_declarations(prom_ex, sources)
 
-    for {name, dashboard} <- form_sources(source),
-        target <- form_targets(dashboard, prefixes, fixed),
-        violation <- target_violations(target),
-        uniq: true,
-        do: Map.put(violation, :dashboard, name)
+    violations =
+      for {name, dashboard} <- sources,
+          target <- form_targets(dashboard, prefixes, fixed),
+          violation <- target_violations(target),
+          uniq: true,
+          do: Map.put(violation, :dashboard, name)
+
+    series_violations =
+      for {name, dashboard} <- sources,
+          declared = Map.get(declarations, name),
+          is_list(declared),
+          violation <- metric_violations(name, dashboard, declared),
+          uniq: true,
+          do: violation
+
+    violations ++ series_violations
   end
 
   @doc """
   `form_violations/3` для теста приложения: `:ok` при норме, иначе `Core.PromEx.Dashboards.FormError`
-  с перечнем нарушений — дашборд, панель, правило, растущие метки. `source` и опции
+  с перечнем нарушений — дашборд, панель, правило, растущие метки или имена серий. `source` и опции
   (`fixed_labels:`) — как у `form_violations/3`.
+
+  Как и `form_violations/3`, извлечение объявлений вызывает `event_metrics/1`, `polling_metrics/1` и
+  `manual_metrics/1` плагинов: `Phoenix`, `Ecto` и `Oban` заодно ставят telemetry-прокси —
+  глобальное состояние узла. Повторный вызов получает `{:error, :already_exists}`, дубликатов нет;
+  тестовый модуль, зовущий проверку, SHOULD быть синхронным и снимать поставленные обработчики в
+  `on_exit`.
 
       test "форма панелей" do
         Core.PromEx.Dashboards.assert_form!(ProjectApp.PromEx, "deploy/monitoring/grafana/dashboards")
@@ -1090,17 +949,23 @@ defmodule Core.PromEx.Dashboards do
 
   defp form_message(violations) do
     lines =
-      for %{dashboard: dashboard, panel: panel, rule: rule, labels: labels} <- violations do
-        labels =
-          if labels == [],
-            do: "",
-            else: " (#{Enum.join(labels, ", ")})"
+      for %{dashboard: dashboard, panel: panel, rule: rule} = violation <- violations do
+        subject =
+          case violation_subject(violation) do
+            [] -> ""
+            subjects -> " (#{Enum.join(subjects, ", ")})"
+          end
 
-        "  #{dashboard}: #{panel} — #{rule}#{labels}: #{Keyword.fetch!(@form_rules, rule)}"
+        "  #{dashboard}: #{panel} — #{rule}#{subject}: #{Keyword.fetch!(@form_rules, rule)}"
       end
 
     Enum.join(["форма панелей нарушена (#{@form_norm}):" | lines], "\n")
   end
+
+  defp violation_subject(%{metric: metric}), do: [metric]
+  defp violation_subject(%{expr: expr}), do: [expr]
+  defp violation_subject(%{labels: labels}), do: labels
+  defp violation_subject(_violation), do: []
 
   defp metric_prefixes(prom_ex) do
     own =
@@ -1112,25 +977,235 @@ defmodule Core.PromEx.Dashboards do
     Enum.uniq(["#{prom_ex.__otp_app__()}_prom_ex_" | own])
   end
 
+  defp metric_declarations(prom_ex, sources) do
+    otp_app = prom_ex.__otp_app__()
+    plugins = plugins(prom_ex)
+
+    targets =
+      for {name, _dashboard} <- sources,
+          plugin = dashboard_plugin(name),
+          plugin,
+          Map.has_key?(plugins, plugin),
+          do: {name, plugin}
+
+    case targets do
+      [] ->
+        %{}
+
+      _ ->
+        prom_ex_metrics = declared_metrics(otp_app, PromEx.Plugins.PromEx, [])
+
+        by_plugin =
+          targets
+          |> Enum.map(fn {_name, plugin} -> plugin end)
+          |> Enum.uniq()
+          |> Map.new(fn plugin ->
+            {plugin, prom_ex_metrics ++ declared_metrics(otp_app, plugin, Map.fetch!(plugins, plugin))}
+          end)
+
+        Map.new(targets, fn {name, plugin} -> {name, Map.fetch!(by_plugin, plugin)} end)
+    end
+  end
+
+  defp dashboard_plugin(name) when is_binary(name), do: Map.get(@dashboard_plugins, Path.basename(name))
+
+  # Опции — как у `PromEx.init_plugins/3`: умолчание `otp_app:` перекрывается опциями плагина.
+  defp declared_metrics(otp_app, plugin, plugin_opts) do
+    opts = Keyword.merge([otp_app: otp_app], plugin_opts)
+
+    for callback <- [:event_metrics, :polling_metrics, :manual_metrics],
+        Helper.Module.exports?(plugin, callback, 1),
+        %{metrics: metrics} <- List.wrap(apply(plugin, callback, [opts])),
+        metric <- metrics,
+        name <- exported_names(metric),
+        uniq: true,
+        do: name
+  end
+
+  defp exported_names(%Telemetry.Metrics.Distribution{name: name}) do
+    base = Enum.join(name, "_")
+    for suffix <- ~w(_bucket _sum _count), do: base <> suffix
+  end
+
+  defp exported_names(%{name: name}), do: [Enum.join(name, "_")]
+
+  defp metric_violations(name, dashboard, declared) do
+    for reference <- metric_references(dashboard),
+        violation <- reference_violations(reference, declared),
+        do:
+          violation
+          |> Map.put(:dashboard, name)
+          |> Map.put(:panel, reference.panel)
+  end
+
+  defp metric_references(dashboard) do
+    targets =
+      for panel <- form_panels(dashboard),
+          %{"expr" => expr} <- Map.get(panel, "targets", []),
+          is_binary(expr),
+          do: %{panel: panel_title(panel), expr: expr, kind: :promql}
+
+    variables =
+      for variable <- get_in(dashboard, ["templating", "list"]) || [],
+          query <- variable_queries(variable),
+          String.starts_with?(String.trim_leading(query), "label_values"),
+          do: %{panel: "$#{Map.get(variable, "name", "")}", expr: query, kind: :label_values}
+
+    targets ++ variables
+  end
+
+  defp panel_title(panel) do
+    case Map.get(panel, "title") do
+      title when is_binary(title) -> title
+      _title -> ""
+    end
+  end
+
+  defp variable_queries(%{"query" => query}) when is_binary(query), do: [query]
+  defp variable_queries(%{"query" => %{"query" => query}}) when is_binary(query), do: [query]
+  defp variable_queries(_variable), do: []
+
+  defp reference_violations(%{kind: :label_values, expr: expr}, declared) do
+    case Regex.run(@label_values_anchored, String.trim_leading(expr), capture: :all_but_first) do
+      [metric] ->
+        if metric in declared,
+          do: [],
+          else: [undeclared_metric(metric)]
+
+      nil ->
+        [query_form(expr)]
+    end
+  end
+
+  defp reference_violations(%{kind: :promql, expr: expr}, declared) do
+    masked = unquoted(expr)
+    selectors = selectors(masked)
+    label_values = label_values(masked)
+
+    matcher_violations(expr, declared) ++
+      for({name, _pos} <- selectors, name not in declared, do: undeclared_metric(name)) ++
+      unknown_form_violations(expr, masked, selectors ++ label_values)
+  end
+
+  defp selectors(masked) do
+    for [_full, {start, len}] <-
+          Regex.scan(~r/([A-Za-z_:][A-Za-z0-9_:]*)\s*\{/, masked, return: :index),
+        do: {binary_part(masked, start, len), start}
+  end
+
+  defp label_values(masked) do
+    for [_full, {start, len}] <- Regex.scan(@label_values_regex, masked, return: :index),
+        do: {binary_part(masked, start, len), start}
+  end
+
+  defp matcher_violations(expr, declared) do
+    matchers =
+      for [operator, value] <-
+            Regex.scan(~r/__name__\s*(=~|=)\s*"([^"]*)"/, expr, capture: :all_but_first),
+          do: {operator, value}
+
+    violations =
+      Enum.flat_map(matchers, fn
+        {"=", value} ->
+          if value in declared,
+            do: [],
+            else: [undeclared_metric(value)]
+
+        {"=~", value} ->
+          regex_violations(value, declared)
+      end)
+
+    # `__name__` вне разобранного матчера (другая кавычка, `!=`, незакрытая строка).
+    if length(Regex.scan(~r/__name__/, unquoted(expr))) > length(matchers),
+      do: violations ++ [query_form(expr)],
+      else: violations
+  end
+
+  defp regex_violations(pattern, declared) do
+    pattern
+    |> String.split("|")
+    |> Enum.flat_map(&alternative_violations(&1, pattern, declared))
+  end
+
+  defp alternative_violations(alternative, pattern, declared) do
+    case compile_anchored(alternative) do
+      {:ok, regex} ->
+        if Enum.any?(declared, &Regex.match?(regex, &1)),
+          do: [],
+          else: [undeclared_metric(alternative)]
+
+      :error ->
+        [query_form(pattern)]
+    end
+  end
+
+  defp compile_anchored(pattern) do
+    {:ok, Regex.compile!("\\A(?:#{pattern})\\z")}
+  rescue
+    Regex.CompileError -> :error
+  end
+
+  defp unknown_form_violations(expr, masked, references) do
+    recognized = MapSet.new(references, fn {_name, start} -> start end)
+    skipped = label_ranges(masked)
+
+    unknown? =
+      Enum.any?(Regex.scan(@metric_token, masked, return: :index), fn [{start, len}] ->
+        token = binary_part(masked, start, len)
+
+        not MapSet.member?(recognized, start) and
+          not skipped?(skipped, start) and
+          not function_call?(masked, start + len) and
+          not variable?(masked, start) and
+          not number_suffix?(masked, start) and
+          String.downcase(token) not in @form_keywords
+      end)
+
+    if unknown?,
+      do: [query_form(expr)],
+      else: []
+  end
+
+  defp label_ranges(masked) do
+    braces =
+      for [{start, len}] <- Regex.scan(~r/\{[^}]*\}/, masked, return: :index),
+          do: {start, len}
+
+    groups =
+      for [_full, {start, len}] <- Regex.scan(@label_group, masked, return: :index),
+          do: {start, len}
+
+    braces ++ groups
+  end
+
+  defp skipped?(ranges, pos), do: Enum.any?(ranges, fn {start, len} -> pos >= start and pos < start + len end)
+
+  defp function_call?(masked, pos) do
+    rest = binary_part(masked, pos, byte_size(masked) - pos)
+    Regex.match?(~r/\A\s*\(/, rest)
+  end
+
+  defp variable?(masked, start) when start > 0 do
+    previous = :binary.at(masked, start - 1)
+
+    previous == ?$ or (previous == ?{ and start > 1 and :binary.at(masked, start - 2) == ?$)
+  end
+
+  defp variable?(_masked, _start), do: false
+
+  defp number_suffix?(masked, start) when start > 0, do: :binary.at(masked, start - 1) in ?0..?9
+  defp number_suffix?(_masked, _start), do: false
+
+  defp undeclared_metric(metric), do: %{rule: :undeclared_metric, metric: metric}
+  defp query_form(expr) when is_binary(expr), do: %{rule: :query_form, expr: expr}
+
   defp form_sources({name, %{} = dashboard}) when is_binary(name), do: [{name, dashboard}]
 
   defp form_sources(dir) when is_binary(dir) do
     dir!(dir, "form_violations/3")
 
-    standard = promex_files()
-
     for path <- Enum.sort(Path.wildcard(Path.join(dir, "*.json"))),
-        file = Path.basename(path),
-        file not in standard,
-        do: {file, Jason.decode!(File.read!(path))}
-  end
-
-  defp promex_files do
-    :prom_ex
-    |> :code.priv_dir()
-    |> Path.join("*.json.eex")
-    |> Path.wildcard()
-    |> Enum.map(&Path.basename(&1, ".eex"))
+        do: {Path.basename(path), Jason.decode!(File.read!(path))}
   end
 
   defp form_targets(dashboard, prefixes, fixed) do

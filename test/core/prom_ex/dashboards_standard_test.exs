@@ -1,35 +1,210 @@
 defmodule Core.PromEx.DashboardsStandardTest do
   @moduledoc """
-  Штатные дашборды PromEx: рендер из шаблонов `:prom_ex`, миграция legacy-панелей и golden-выгрузки.
+  Штатные дашборды PromEx: рендер из шаблонов core, форма панелей, миграция legacy-панелей.
 
-  `UPDATE_DASHBOARDS=1 mix test test/core/prom_ex/dashboards_standard_test.exs` перезаписывает
-  golden-выгрузки в `test/support/fixtures/dashboards`.
+  Golden-выгрузок нет: исходник — шаблон, а рендер проверяется структурными тестами и нормой формы.
   """
 
+  # assert_form!/3 объявляет метрики плагинов PromEx: Phoenix, Ecto и Oban заодно ставят
+  # telemetry-прокси (глобальное состояние узла). Модуль синхронный, поставленные обработчики
+  # снимаются в on_exit.
   use ExUnit.Case,
-    async: true
+    async: false
 
   alias Core.PromEx.Dashboards
   alias Core.PromExFixture
+  alias PromEx.DashboardRenderer
 
-  @golden Path.expand("../../support/fixtures/dashboards", __DIR__)
+  setup_all do
+    handlers = PromExFixture.telemetry_handler_ids()
+    on_exit(fn -> PromExFixture.detach_new_handlers(handlers) end)
+    :ok
+  end
 
-  test "каждый штатный дашборд совпадает с golden-выгрузкой" do
-    for name <- Dashboards.standard() do
-      rendered = Dashboards.render(PromExFixture.Standard, name) |> Jason.decode!()
-      golden = Path.join(@golden, "#{name}.json")
+  @panels %{
+    application: [
+      "Application Uptime",
+      "Dependency Information",
+      "Application Name",
+      "Application Git SHA",
+      "Application Git Author",
+      "Application Version",
+      "Application Modules Loaded"
+    ],
+    beam: [
+      "Overview",
+      "Uptime",
+      "OTP Compiler Options",
+      "OTP Major Version",
+      "Process Count",
+      "System Information",
+      "Port Count",
+      "ETS Table Count",
+      "System Limits",
+      "Total Memory Usage",
+      "Atom Count",
+      "Details",
+      "Allocated Memory",
+      "Garbage Collection",
+      "Normal Scheduler Status",
+      "Dirty Scheduler Status",
+      "VM Load",
+      "Active BEAM Processes",
+      "Atom Table Size",
+      "Port IO",
+      "ETS Tables",
+      "Active Ports"
+    ],
+    phoenix: [
+      "Overview",
+      "Server Endpoint",
+      "Server Port",
+      "Server URL",
+      "Apdex Score (Last 24h)",
+      "Error Percentage (Last 24h)",
+      "Data Transferred (Last 24h)",
+      "Total Requests Received (Last 24h)",
+      "Apdex Score (Last 1h)",
+      "Error Percentage (Last 1h)",
+      "Data Transferred (Last 1h)",
+      "Total Requests Received (Last 1h)",
+      "HTTP Details",
+      "Request Time",
+      "Response Payload Size",
+      "Average HTTP Request Time",
+      "Average HTTP Response Size",
+      "Path Requests",
+      "Response Status Codes",
+      "Channel Details",
+      "Channel Join Events",
+      "Channel Message Handle Time",
+      "Average Channel Response Time",
+      "Socket Details",
+      "Socket Connection Events",
+      "Socket Connection Time",
+      "Average Socket Connection Time"
+    ],
+    ecto: [
+      "Overview",
+      "Connection Idle Time (Average)",
+      "Connection Queue Time (Average)",
+      "Connection Decode Time (Average)",
+      "Connection Execution Time (Average)",
+      "Ecto Repo",
+      "Database Host",
+      "Database Name",
+      "Pool Size",
+      "Timeout Duration",
+      "Query Details",
+      "Average Total Execution Time",
+      "Total Execution Time",
+      "Average Query Execution Time",
+      "Query Execution Time",
+      "Operations Per Source",
+      "Results Returned"
+    ],
+    oban: [
+      "Overview",
+      "Oban Time Limit Settings",
+      "Available Jobs in Queue",
+      "Oban Configuration",
+      "Queue Concurrency Limits",
+      "Processed Jobs (by $interval interval)",
+      "Job Errors (by $interval interval)",
+      "Jobs Enqueued (by $interval interval)",
+      "Successful Job Processing Details",
+      "Job Execution Time",
+      "Job Queue Time",
+      "Average Job Execution Time",
+      "Average Job Queue Time",
+      "Average Job Attempts",
+      "Job Error Details",
+      "Job Execution Time",
+      "Job Queue Time",
+      "Average Job Execution Time",
+      "Average Job Queue Time",
+      "Average Job Failure Attempts",
+      "Queue Details",
+      "Available Jobs per Queue",
+      "Completed Jobs per Queue",
+      "Executing Jobs per Queue",
+      "Retryable Jobs per Queue",
+      "Producer Details",
+      "Producer Dispatch Time",
+      "Producer Dispatch Count",
+      "Average Dispatch Time",
+      "Average Dispatch Count",
+      "Average Exception Duration",
+      "Circuit Breaker Details",
+      "Circuit Trip Events (last 1 hour)",
+      "Total Circuit Trip Events",
+      "Circuit Open Events (last 1 hour)",
+      "Total Circuit Open Events",
+      "Circuit Breaker Trip Events",
+      "Circuit Breaker Open Events"
+    ]
+  }
 
-      if System.get_env("UPDATE_DASHBOARDS") == "1" do
-        File.write!(golden, Jason.encode!(rendered, pretty: true) <> "\n")
-      else
-        golden =
-          golden
-          |> File.read!()
-          |> Jason.decode!()
+  test "каждый шаблон рендерится с тестовыми подстановками в валидный JSON" do
+    for {name, titles} <- @panels do
+      dashboard = Dashboards.render(PromExFixture.Standard, name) |> Jason.decode!()
 
-        assert rendered == golden, "#{name}: выгрузка разошлась с golden"
-      end
+      assert dashboard["title"] == "MyApp - #{label(name)}"
+      assert Enum.map(dashboard["panels"], & &1["title"]) == titles
+      assert dashboard["uid"] == Base.encode16(:crypto.hash(:md5, "my_app/#{name}"))
     end
+  end
+
+  test "uid стабилен и не зависит от модуля PromEx и набора плагинов" do
+    for name <- Dashboards.standard() do
+      assert uid(PromExFixture.Standard, name) == uid(PromExFixture.BeamPrefix, name)
+    end
+  end
+
+  test "форма панелей штатных дашбордов соблюдена" do
+    for name <- Dashboards.standard() do
+      dashboard = Dashboards.render(PromExFixture.Standard, name) |> Jason.decode!()
+
+      assert Dashboards.assert_form!(PromExFixture.Standard, {"#{name}.json", dashboard}) == :ok
+    end
+  end
+
+  test "необъявленная метрика в штатном дашборде валит проверку" do
+    panel = %{
+      "type" => "stat",
+      "title" => "Processes",
+      "options" => %{},
+      "targets" => [%{"expr" => ~s(my_app_prom_ex_beam_stats_typo{type="normal"}), "legendFormat" => "processes"}]
+    }
+
+    broken = %{"panels" => [panel], "templating" => %{"list" => []}}
+
+    error =
+      assert_raise Dashboards.FormError, fn ->
+        Dashboards.assert_form!(PromExFixture.Standard, {"beam.json", broken})
+      end
+
+    assert error.violations == [
+             %{
+               dashboard: "beam.json",
+               panel: "Processes",
+               rule: :undeclared_metric,
+               metric: "my_app_prom_ex_beam_stats_typo"
+             }
+           ]
+
+    assert Exception.message(error) =~ "my_app_prom_ex_beam_stats_typo"
+  end
+
+  @tag :tmp_dir
+  test "нарушение формы в штатном дашборде называет дашборд и панель", %{tmp_dir: dir} do
+    broken = %{"panels" => [violating_panel()], "templating" => %{"list" => []}}
+    File.write!(Path.join(dir, "beam.json"), Jason.encode!(broken))
+
+    error = assert_raise Dashboards.FormError, fn -> Dashboards.assert_form!(PromExFixture.Standard, dir) end
+
+    assert error.violations == [%{dashboard: "beam.json", panel: "Up", rule: :state_timeline, labels: ["component"]}]
+    assert Exception.message(error) =~ "beam.json: Up — state_timeline (component)"
   end
 
   test "в штатных дашбордах не остаётся панелей graph, мигрированы все 36" do
@@ -65,22 +240,22 @@ defmodule Core.PromEx.DashboardsStandardTest do
     refute Map.has_key?(panel, "transformations")
   end
 
-  test "beam: Garbage Collection — вторая ось bytes с лог-шкалой и подписями" do
+  test "beam: Garbage Collection — вторая ось Bps с лог-шкалой и подписями" do
     panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam)), "Garbage Collection")
     defaults = panel["fieldConfig"]["defaults"]
 
-    assert defaults["unit"] == "locale"
+    assert defaults["unit"] == "ops"
     assert defaults["custom"]["axisLabel"] == "Garbage Collections"
 
     assert properties(panel, "Garbage Collections") == [
              %{"id" => "custom.axisPlacement", "value" => "left"},
-             %{"id" => "unit", "value" => "locale"},
+             %{"id" => "unit", "value" => "ops"},
              %{"id" => "custom.axisLabel", "value" => "Garbage Collections"}
            ]
 
     assert properties(panel, "Bytes Reclaimed") == [
              %{"id" => "custom.axisPlacement", "value" => "right"},
-             %{"id" => "unit", "value" => "bytes"},
+             %{"id" => "unit", "value" => "Bps"},
              %{"id" => "custom.axisLabel", "value" => "Reclaimed Bytes"},
              %{"id" => "custom.scaleDistribution", "value" => %{"type" => "log", "log" => 2}}
            ]
@@ -91,9 +266,122 @@ defmodule Core.PromEx.DashboardsStandardTest do
 
     assert properties(panel, "Context Switches") == [
              %{"id" => "custom.axisPlacement", "value" => "right"},
-             %{"id" => "unit", "value" => "locale"},
+             %{"id" => "unit", "value" => "ops"},
              %{"id" => "custom.axisLabel", "value" => "Context Switch Count"}
            ]
+  end
+
+  test "скорости получают Bps и ops, счётчики и таблицы остаются locale" do
+    beam = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
+
+    gc = panel(beam, "Garbage Collection")
+    assert unit(gc) == "ops"
+    assert unit_property(gc, "Garbage Collections") == "ops"
+    assert unit_property(gc, "Bytes Reclaimed") == "Bps"
+
+    vm = panel(beam, "VM Load")
+    assert unit(vm) == "ops"
+    assert unit_property(vm, "Reductions") == "ops"
+    assert unit_property(vm, "Context Switches") == "ops"
+
+    assert unit(panel(beam, "Port IO")) == "Bps"
+
+    phoenix = Jason.decode!(Dashboards.render(PromExFixture.Standard, :phoenix))
+
+    for title <- ["Path Requests", "Response Status Codes", "Channel Join Events", "Socket Connection Events"] do
+      assert unit(panel(phoenix, title)) == "ops"
+    end
+
+    ecto = Jason.decode!(Dashboards.render(PromExFixture.Standard, :ecto))
+    oban = Jason.decode!(Dashboards.render(PromExFixture.Standard, :oban))
+
+    # не скорости: increase за интервал, сводка-счётчик и таблица сохраняют locale
+    assert unit(panel(ecto, "Operations Per Source")) == "locale"
+    assert unit(panel(phoenix, "Total Requests Received (Last 1h)")) == "locale"
+    assert unit(panel(oban, "Queue Concurrency Limits")) == "locale"
+  end
+
+  # Upstream PromEx рисовал эти панели с `nullPointMode: "null as zero"`. В `timeseries` Grafana 11
+  # такого механизма нет: `noValue` показывает значение только для поля без данных целиком, а
+  # разрывы Prometheus — отсутствующие точки, которые не заполняет ни одна трансформация.
+  # Ближайшее рабочее поведение — `custom.spanNulls: true`: линия без разрыва. Нули вместо разрыва
+  # Grafana 11 не рисует — это ограничение проверяет стендовый дымовой тест и ручная приёмка.
+  test "нули вместо пропусков: spanNulls убирает разрыв, но не рисует ноль (Grafana 11)" do
+    expected = %{
+      beam: [
+        "Allocated Memory",
+        "Garbage Collection",
+        "Normal Scheduler Status",
+        "Dirty Scheduler Status",
+        "VM Load",
+        "Atom Table Size",
+        "Port IO",
+        "ETS Tables",
+        "Active Ports"
+      ],
+      phoenix: [
+        "Average HTTP Request Time",
+        "Average HTTP Response Size",
+        "Path Requests",
+        "Response Status Codes",
+        "Channel Join Events",
+        "Average Channel Response Time",
+        "Socket Connection Events",
+        "Average Socket Connection Time"
+      ],
+      ecto: ["Average Total Execution Time", "Average Query Execution Time", "Operations Per Source"],
+      oban: [
+        "Average Job Execution Time",
+        "Average Job Queue Time",
+        "Average Job Attempts",
+        "Average Job Execution Time",
+        "Average Job Queue Time",
+        "Average Job Failure Attempts",
+        "Available Jobs per Queue",
+        "Completed Jobs per Queue",
+        "Executing Jobs per Queue",
+        "Retryable Jobs per Queue"
+      ]
+    }
+
+    connected =
+      for {name, _titles} <- expected,
+          panel <- panels(Jason.decode!(Dashboards.render(PromExFixture.Standard, name))),
+          get_in(panel, ["fieldConfig", "defaults", "custom", "spanNulls"]) == true,
+          do: {name, panel["title"]}
+
+    expected_pairs =
+      expected
+      |> Enum.flat_map(fn {name, titles} -> Enum.map(titles, &{name, &1}) end)
+      |> Enum.sort()
+
+    assert Enum.sort(connected) == expected_pairs
+
+    assert length(connected) == 30
+
+    beam = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
+    oban = Jason.decode!(Dashboards.render(PromExFixture.Standard, :oban))
+
+    for {dashboard, title} <- [{beam, "Active BEAM Processes"}, {oban, "Average Dispatch Time"}] do
+      refute get_in(panel(dashboard, title), ["fieldConfig", "defaults", "custom", "spanNulls"])
+    end
+  end
+
+  test "application: Dependency Information показывает Status — Started/Loaded" do
+    panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :application)), "Dependency Information")
+    [organize] = panel["transformations"]
+    options = organize["options"]
+
+    refute Map.has_key?(options["excludeByName"], "Value")
+    assert options["renameByName"]["Value"] == "Status"
+    assert Map.has_key?(options["indexByName"], "Value")
+
+    assert panel
+           |> properties("Status")
+           |> Enum.find_value(fn
+             %{"id" => "mappings", "value" => mappings} -> Enum.map(mappings, & &1["text"])
+             _ -> nil
+           end) == ["Started", "Loaded"]
   end
 
   test "мигрированные панели сохраняют подпись и min левой оси" do
@@ -182,6 +470,21 @@ defmodule Core.PromEx.DashboardsStandardTest do
   end
 
   describe "migrate_graph_panels/1" do
+    test "legacy-дашборд приложения: все graph-панели шаблонов PromEx мигрируют, остальные не меняются" do
+      for name <- Dashboards.standard() do
+        legacy = legacy_dashboard(name)
+        migrated = Dashboards.migrate_graph_panels(legacy)
+
+        assert Enum.map(panels(migrated), & &1["type"]) ==
+                 Enum.map(panels(legacy), fn
+                   %{"type" => "graph"} -> "timeseries"
+                   panel -> panel["type"]
+                 end)
+
+        assert migrated |> Dashboards.migrate_graph_panels() == migrated
+      end
+    end
+
     test "graph-панель: единица оси, линия, заливка, легенда и подсказка" do
       graph = %{
         "type" => "graph",
@@ -352,14 +655,63 @@ defmodule Core.PromEx.DashboardsStandardTest do
     end
   end
 
+  defp uid(prom_ex, name) do
+    prom_ex
+    |> Dashboards.render(name)
+    |> Jason.decode!()
+    |> Map.fetch!("uid")
+  end
+
+  defp label(:application), do: "PromEx Application Dashboard"
+  defp label(:beam), do: "PromEx Beam Dashboard"
+  defp label(:phoenix), do: "PromEx Phoenix Dashboard"
+  defp label(:ecto), do: "PromEx Ecto Dashboard"
+  defp label(:oban), do: "PromEx Oban Dashboard"
+
+  defp violating_panel do
+    %{
+      "type" => "state-timeline",
+      "title" => "Up",
+      "options" => %{},
+      "targets" => [
+        %{"expr" => ~s(my_app_prom_ex_beam_stats_process_count{type="normal"}), "legendFormat" => "{{component}}"}
+      ]
+    }
+  end
+
   defp panel(dashboard, title), do: Enum.find(panels(dashboard), &(&1["title"] == title))
 
   defp panels(dashboard), do: Enum.flat_map(dashboard["panels"], &[&1 | Map.get(&1, "panels", [])])
+
+  defp legacy_dashboard(name) do
+    :prom_ex
+    |> DashboardRenderer.build("#{name}.json", :my_app)
+    |> DashboardRenderer.merge_assigns(
+      otp_app: :my_app,
+      title: "MyApp - PromEx Legacy Dashboard",
+      datasource_id: "prometheus",
+      default_selected_interval: "30s"
+    )
+    |> DashboardRenderer.render_dashboard(PromExFixture.Standard)
+    |> DashboardRenderer.decode_dashboard()
+    |> Map.fetch!(:decoded_dashboard)
+  end
 
   defp properties(panel, name) do
     panel["fieldConfig"]["overrides"]
     |> Enum.find(&(&1["matcher"]["options"] == name))
     |> Map.fetch!("properties")
+  end
+
+  defp unit(panel), do: get_in(panel, ["fieldConfig", "defaults", "unit"])
+
+  defp unit_property(panel, series) do
+    panel
+    |> properties(series)
+    |> Enum.find_value(fn
+      %{"id" => "unit", "value" => unit} -> unit
+      _ -> nil
+    end)
   end
 
   defp system_limit_mapping(panel, text) do

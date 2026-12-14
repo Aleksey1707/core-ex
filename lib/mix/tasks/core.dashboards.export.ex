@@ -13,7 +13,7 @@ defmodule Mix.Tasks.Core.Dashboards.Export do
   - `--out` — каталог выгрузки, по умолчанию `deploy/monitoring/grafana/dashboards`.
 
   Файл выгрузки — `<имя дашборда>.json`, существующий перезаписывается. Штатные дашборды PromEx
-  рендерятся из шаблонов `:prom_ex` с миграцией legacy-панелей (`graph` → `timeseries`). Выгрузку
+  рендерятся из шаблонов core (`priv/dashboards/standard`). Выгрузку
   руками не правят: пороги и datasource задаёт `dashboard_assigns/0` модуля PromEx, после обновления
   core дашборды выгружаются заново. Задача загружает конфигурацию приложения (`app.config`) и
   запускается из его корня; приложение не стартует.
