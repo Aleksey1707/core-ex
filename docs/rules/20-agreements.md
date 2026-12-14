@@ -1175,6 +1175,12 @@ Bracket-функция принимает колбэк последним арг
 
 - Шаг, которому подходит имя, SHOULD выносить в приватную функцию, а не в строку `bind`:
   имя объясняет шаг, `bind` — нет.
+- Транзакция всего тела функции — `@transact` (`Core.Transact`, `13-repos.md`): охват и
+  повтор те же, тело MAY остаться `with`. `bind do [] <- Transact.run(DAO, _) … end` как
+  обёртка всего тела — MUST NOT: каждый шаг с результатом тогда несёт `Result.and_then`.
+- Транзакция части тела — эту часть SHOULD выносить в `defp` с `@transact`. Вложенный
+  `Transact.run` внутри `bind` MAY остаться, когда шагу нужны локальные всего тела: вынос
+  превратил бы их в список аргументов.
 - Шаг с результатом — `pattern <- Result.and_then(call)` (`Core.Result.and_then/2`, `result.try`
   из Gleam): `x <-` принимает `{:ok, x}`, `[] <-` — `:ok`, ошибка становится итогом блока,
   не-результат справа — `FunctionClauseError`.
@@ -1207,13 +1213,22 @@ bind do
   IO.read(io, :line)
 end
 
-# смешанная цепочка одним блоком — равноправно с `with` внутри `Transact.run(DAO, fn -> … end)`
+# плохо — bind ради обёртки в транзакцию: каждый шаг уходит в Result.and_then
 bind do
   [] <- Transact.run(DAO, _)
   settings <- Result.and_then(@repo.get_by_owner_id(owner_id, version, context))
   settings <- Result.and_then(apply_attrs(settings, owner_id, attrs))
   _saved <- Result.and_then(@repo.save(settings, context))
   :ok
+end
+
+# хорошо — транзакция аннотацией (`use Core.Transact`), тело остаётся with
+@transact []
+def update_settings(owner_id, version, attrs, %Context{} = context) do
+  with {:ok, settings} <- @repo.get_by_owner_id(owner_id, version, context),
+       {:ok, settings} <- apply_attrs(settings, owner_id, attrs),
+       {:ok, _saved} <- @repo.save(settings, context),
+       do: :ok
 end
 ```
 

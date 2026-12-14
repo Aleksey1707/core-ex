@@ -749,10 +749,11 @@
   отказа хранилища (`source: :storage`). `@transact []` — дефолт, `retries:` и `dao:` — опции
   runtime; значение проверяется на сборке той же схемой. Работает для event-sourced и state-stored
   агрегатов; порядок слоёв — `Core.Options` → `Core.Otel.Span` → `Core.Transact`. Правка
-  потребителя не требуется: ручной `run/2` остаётся равноправным. Нормы —
-  `docs/rules/13-repos.md`, «Аннотация `@transact` (`Core.Transact`)», и
-  `docs/rules/app/13-repos.md`, «Повтор после отказа записи»: `@transact` — MAY-альтернатива
-  ручному вызову.
+  потребителя не требуется: ручной `run/2` остаётся допустимым (`MAY`), а `@transact`
+  предпочтителен (`SHOULD`); обёртка всего тела через `bind` MUST NOT — место занимает
+  аннотация. Нормы — `docs/rules/13-repos.md`, «Аннотация `@transact` (`Core.Transact`)»,
+  `docs/rules/20-agreements.md`, «Вложенные колбэки: `bind`», и
+  `docs/rules/app/13-repos.md`, «Повтор после отказа записи».
 
 - **`Core.Otel.Span` — аннотация `@span` над `def` и `defp`.** `use Core.Otel.Span` ставит
   атрибут; `@span "name"` задаёт имя, `@span [name:, kind:, attributes:]` — опции, `@span []` —

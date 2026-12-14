@@ -41,14 +41,14 @@ defmodule Core.Bind do
   Промах паттерна слева — `FunctionClauseError` из сгенерированной `fn`.
 
   Шаг с результатом — `Core.Result.and_then/2` справа (`result.try` из Gleam): успех
-  разворачивается в параметр колбэка, ошибка становится итогом блока, сквозь bracket-шаги —
-  как есть (`Transact.run` откатывает по `{:error, _}`).
+  разворачивается в параметр колбэка, ошибка становится итогом блока — внешний bracket видит
+  её как `{:error, _}` (транзакция откатывает, `File.open` закрывает файл).
 
       bind do
-        [] <- Transact.run(DAO, _)
-        settings <- Result.and_then(@repo.get_by_owner_id(owner_id, version, context))
-        [] <- Result.and_then(check(settings))
-        @repo.save(settings, context)
+        io <- File.open(path, [:read])
+        header <- Result.and_then(parse_header(io))
+        rows <- Result.and_then(read_rows(io, header))
+        aggregate(rows)
       end
 
   `x <-` принимает `{:ok, x}`, `[] <-` — `:ok`; не-результат справа — `FunctionClauseError`,
@@ -58,8 +58,9 @@ defmodule Core.Bind do
   ошибка блока — `bind do … end |> Result.map_error(…)` или `|> case do … end` с клаузой
   пропуска успеха (ADR-0026).
 
-  Когда `bind` не нужен: ветвление по ошибке — это `with` с `else`, а шаг, которому подходит
-  имя, — приватная функция: имя объясняет шаг, `bind` — нет.
+  Когда `bind` не нужен: ветвление по ошибке — это `with` с `else`, транзакция тела функции —
+  `@transact` (`Core.Transact`; `docs/rules/20-agreements.md`, «Вложенные колбэки: `bind`»),
+  а шаг, которому подходит имя, — приватная функция: имя объясняет шаг, `bind` — нет.
   Плата за макрос — стектрейсы указывают внутрь сгенерированных `fn`, а вызов, который колбэка
   не принимает, макрос пропускает: арность разойдётся сообщением компилятора или
   `UndefinedFunctionError` в рантайме.

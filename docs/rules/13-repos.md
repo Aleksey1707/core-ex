@@ -1038,10 +1038,12 @@ end)
 
 ### Аннотация `@transact` (`Core.Transact`)
 
-Функция usecase MAY нести аннотацию `@transact` вместо ручного `Core.Es.Transact.run/2`: тело
-`def`/`defp` исполняется в транзакции команды с тем же повтором. `use Core.Transact` ставит
-движок `Core.DefAnnotation` (ADR-0102); runtime один — `run/2` («Транзакция команды» выше),
-`Core.Transact` — только владелец аннотации (ADR-0105). Ручной вызов остаётся равноправным.
+Функция usecase SHOULD нести аннотацию `@transact` вместо ручного `Core.Es.Transact.run/2`:
+это тот же `run/2` с теми же опциями и повтором, а тело MAY остаться `with`. Ручной `run/2`
+MAY, в том числе телом функции: перевод потребителя не обязателен; если транзакция сейчас
+завёрнута в `bind` — `20-agreements.md`, «Вложенные колбэки: `bind`». `use Core.Transact`
+ставит движок `Core.DefAnnotation` (ADR-0102); runtime один — `run/2` («Транзакция команды»
+выше), `Core.Transact` — только владелец аннотации (ADR-0105).
 
 ```elixir
 defmodule Project.Domain.<BC>.<Aggregate>.Take do
