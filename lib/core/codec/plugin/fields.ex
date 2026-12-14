@@ -48,6 +48,57 @@ defmodule Core.Codec.Plugin.Fields do
   alias Core.Codec.Plugin.Fields.Kind
   alias Core.Error
 
+  # ===== проверка wire =====
+
+  # `typespec:` — поле без wire: значение такого поля нечем дампить и грузить. Проверка при `use`
+  # называет поле (у `entity:` — и тип с полем), а не оставляет безымянный отказ адаптера вида.
+  @doc false
+  @spec check_wire!(module(), [Core.Field.t()]) :: [Core.Field.t()]
+
+  def check_wire!(type, fields) when is_atom(type) and is_list(fields) do
+    Enum.each(fields, &check_field!(type, &1))
+    fields
+  end
+
+  # ---
+
+  defp check_field!(type, %Core.Field{name: name, spec: spec}),
+    do: check_spec!(type, name, Core.Field.wire_spec(spec))
+
+  defp check_spec!(type, name, {:typespec, _ast}) do
+    raise CompileError,
+      description:
+        "#{inspect(type)}: поле #{name} — поле без wire: значение невыводимо; " <>
+          "тип с typespec: не регистрируется в Codec-плагине по полям"
+  end
+
+  # Ссылка `entity:` на тип с `typespec:` нечем закодировать: этот тип не регистрируется ни в одном
+  # плагине, и фасад не сумеет его ни дампить, ни грузить.
+  defp check_spec!(type, name, {:entity, mod}) do
+    case entity_typespec_field(mod) do
+      nil ->
+        :ok
+
+      inner ->
+        raise CompileError,
+          description:
+            "#{inspect(type)}: поле #{name} — entity: #{inspect(mod)}: поле #{inner} — " <>
+              "поле без wire: значение невыводимо"
+    end
+  end
+
+  defp check_spec!(type, name, spec),
+    do: Enum.each(Core.Field.values(spec), &check_spec!(type, name, &1))
+
+  defp entity_typespec_field(mod) do
+    fields = Core.Field.introspect(mod) || []
+
+    Enum.find_value(fields, fn %Core.Field{name: name, spec: spec} ->
+      if Core.Field.typespec?(Core.Field.wire_spec(spec)),
+        do: name
+    end)
+  end
+
   # ===== dump =====
 
   @doc false
@@ -156,7 +207,7 @@ defmodule Core.Codec.Plugin.Fields do
     steps = Enum.map(fields, &ir_load_step(type, &1, entries))
     pairs = Enum.map(fields, fn field -> {field.name, var(field.name)} end)
 
-    ok = quote(generated: true, do: {:ok, %unquote(type){unquote_splicing(pairs)}})
+    ok = load_ok_ir(type, pairs, entries)
     error = quote(generated: true, do: ({:error, _} = error -> error))
     with_ast = {:with, [generated: true], steps ++ [[do: ok, else: error]]}
 
@@ -167,6 +218,20 @@ defmodule Core.Codec.Plugin.Fields do
   end
 
   # ---
+
+  # Межполевая проверка собранного struct (`validate:` типа) — после всех полей: ошибка поля
+  # до неё не доходит. Тип без проверки получает прежнее тело без вызова.
+  defp load_ok_ir(type, pairs, entries) do
+    struct = quote(generated: true, do: %unquote(type){unquote_splicing(pairs)})
+
+    if Core.Helper.Module.exports?(type, :__core_validate__, 1) do
+      quote generated: true do
+        Core.Es.Event.Payload.redacted_result(Core.Struct.validate(unquote(struct)), unquote(entries) != [])
+      end
+    else
+      quote generated: true, do: {:ok, unquote(struct)}
+    end
+  end
 
   defp ir_load_step(type, %{name: name, wire: wire, default: :none} = field, entries) do
     raw = quote(generated: true, do: Core.Helper.Map.field(unquote(wire_var()), unquote(wire_key(wire))))

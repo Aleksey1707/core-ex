@@ -28,6 +28,20 @@ defmodule Core.Es.EventTest do
       payload: nil
   end
 
+  defmodule StructPayload do
+    @moduledoc false
+
+    use Core.Struct,
+      fields: [value: [type: :integer]]
+  end
+
+  defmodule EntityPayload do
+    @moduledoc false
+
+    use Core.Es.Event.Payload,
+      fields: [interval: [entity: Core.StructFixture.Interval]]
+  end
+
   test "new создаёт событие с нагрузкой" do
     version = Version.new()
     agg_id = AggID.new()
@@ -180,6 +194,42 @@ defmodule Core.Es.EventTest do
       assert_raise CompileError, ~r/^Es.Event: payload: ожидается модуль или nil, получено "ValuePayload"$/, fn ->
         compile_event(:StringPayload, family: Core.EventFixture.Event, payload: "ValuePayload")
       end
+    end
+
+    test "payload: с __core_validate__/1 — CompileError: событие — факт" do
+      error =
+        assert_raise CompileError,
+                     ~r/^Es\.Event: payload: Core\.StructFixture\.Interval: событие — факт/,
+                     fn ->
+                       compile_event(:ValidatedPayload,
+                         family: Core.EventFixture.Event,
+                         payload: Core.StructFixture.Interval
+                       )
+                     end
+
+      assert Exception.message(error) =~ "апкастом тега или миграцией строк, а не флагом «не проверять»"
+    end
+
+    test "payload: без проверки собирается как раньше" do
+      defmodule PlainStructPayloadEvent do
+        @moduledoc false
+        use Core.Es.Event,
+          family: Core.EventFixture.Event,
+          payload: StructPayload
+      end
+
+      assert PlainStructPayloadEvent.__es_payload__() == StructPayload
+    end
+
+    test "payload: с вложенной entity: у которой есть validate:, собирается" do
+      defmodule NestedValidatedEvent do
+        @moduledoc false
+        use Core.Es.Event,
+          family: Core.EventFixture.Event,
+          payload: EntityPayload
+      end
+
+      assert NestedValidatedEvent.__es_payload__() == EntityPayload
     end
 
     test "payload: вложен ниже use — модуль недоступен, а не тихий пропуск проверок" do

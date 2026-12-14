@@ -109,8 +109,9 @@ defmodule Core.Helper.Opts do
   как есть.
 
   Элемент `{key, inner_keys}` — опция `key` из записей `[name: [...]]`: в каждой записи ключи
-  `inner_keys` возвращаются AST, остальные значения вычисляются как литерал с путём
-  `<метка>: <key>: <name>` в отказе. Опция другой формы целиком требует литерал.
+  `inner_keys` возвращаются AST на любой глубине keyword-вложенности (`list:`, `set:`, `map:`),
+  остальные значения вычисляются как литерал с путём `<метка>: <key>: <name>` в отказе. Опция
+  другой формы целиком требует литерал.
   """
   @spec literal!(keyword(), [atom() | {atom(), [atom()]}], String.t()) :: keyword()
 
@@ -284,12 +285,20 @@ defmodule Core.Helper.Opts do
         {key,
          if(key in inner_keys,
            do: value,
-           else: literal_value!(value, where)
+           else: entry_literal!(value, inner_keys, where)
          )}
       end)
     else
       literal_value!(entry, where)
     end
+  end
+
+  # Запись спеки вкладывается keyword-списками (`list:`, `set:`, `map:`): ключ-выражение остаётся
+  # AST на любой глубине, остальные значения вычисляются как литерал.
+  defp entry_literal!(value, inner_keys, where) do
+    if Keyword.keyword?(value),
+      do: entry_value!(value, inner_keys, where),
+      else: literal_value!(value, where)
   end
 
   defp literal_value!(value, where) do

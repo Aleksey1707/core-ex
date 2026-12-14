@@ -4,6 +4,55 @@ defmodule Core.StructFixture do
   # Структуры живут здесь, а не в тест-файле: `@type t` проверяется по байткоду
   # (`Code.Typespec.fetch_types/1`), а он есть только у модулей, скомпилированных в ebin.
 
+  defmodule Errors do
+    @moduledoc false
+
+    alias Core.Error
+
+    require Error
+
+    @ns :struct_fixture
+
+    @doc "Пространство ошибок фикстуры."
+    @spec ns() :: atom()
+
+    def ns, do: @ns
+
+    @doc "Доменная ошибка проверки фикстуры по коду."
+    @spec domain(module(), atom(), term()) :: Error.t()
+
+    def domain(module, code, detail)
+
+    def domain(module, :inverted = code, detail),
+      do: domain_error(module, code, detail, "Начало позже конца")
+
+    def domain(module, :from = code, detail),
+      do: domain_error(module, code, detail, "Начало позже конца")
+
+    def domain(module, :to = code, detail),
+      do: domain_error(module, code, detail, "Конец раньше начала")
+
+    def domain(module, :invalid = code, detail),
+      do: domain_error(module, code, detail, "Границы не сходятся")
+
+    def domain(module, :alive = code, detail),
+      do: domain_error(module, code, detail, "Значение не уничтожено")
+
+    def domain(module, :open = code, detail),
+      do: domain_error(module, code, detail, "ПДн открыто")
+
+    @doc "Несколько независимых нарушений проверки диапазона."
+    @spec many(module(), [Error.t()]) :: Error.t()
+
+    def many(module, errors),
+      do: Error.many(module, code: :invalid, ns: @ns, message: "Границы не сходятся", errors: errors)
+
+    # ---
+
+    defp domain_error(module, code, detail, message),
+      do: Error.domain(module, code: code, ns: @ns, message: message, detail: detail)
+  end
+
   defmodule Name do
     @moduledoc false
 
@@ -126,6 +175,32 @@ defmodule Core.StructFixture do
       ]
   end
 
+  defmodule TypedCommand do
+    @moduledoc false
+
+    use Core.Es.Cmd
+
+    use Core.Struct,
+      fields: [
+        value: [typespec: atom(), default: :ok],
+        by: [prim: Core.EsFixture.UserID],
+        at: [prim: Core.Es.Event.At]
+      ]
+  end
+
+  defmodule PlainCommand do
+    @moduledoc false
+
+    use Core.Es.Cmd
+
+    use Core.Struct,
+      fields: [
+        name: [type: :string],
+        by: [prim: Core.EsFixture.UserID],
+        at: [prim: Core.Es.Event.At]
+      ]
+  end
+
   defmodule Events do
     @moduledoc false
 
@@ -144,6 +219,34 @@ defmodule Core.StructFixture do
       ]
   end
 
+  defmodule Typed do
+    @moduledoc false
+
+    alias Core.StructFixture.Name
+
+    @type state :: :online | :offline
+
+    @state :online
+
+    use Core.Struct,
+      fields: [
+        state: [typespec: state(), default: @state],
+        name: [typespec: Name.t(), default: Name.new!("склад")],
+        pair: [typespec: {atom(), integer()}, default: {:ok, 1}],
+        note: [typespec: term(), optional: true, default: nil]
+      ]
+  end
+
+  defmodule TypedPersonal do
+    @moduledoc false
+
+    use Core.Struct,
+      fields: [
+        holder: [prim: Core.PrimFixture.Personal, personal: true],
+        state: [typespec: atom(), optional: true, default: nil]
+      ]
+  end
+
   defmodule Nested do
     @moduledoc false
 
@@ -158,5 +261,81 @@ defmodule Core.StructFixture do
 
     use Core.Struct,
       fields: [title: [prim: Title]]
+  end
+
+  defmodule Interval do
+    @moduledoc false
+
+    alias Core.StructFixture.Errors
+
+    use Core.Struct,
+      fields: [from: [type: :integer], to: [type: :integer]],
+      validate: true
+
+    def validate(%__MODULE__{from: from, to: to}) when from <= to, do: :ok
+
+    def validate(%__MODULE__{from: from, to: to}),
+      do: {:error, Errors.domain(__MODULE__, :inverted, %{from: from, to: to})}
+  end
+
+  defmodule Window do
+    @moduledoc false
+
+    alias Core.StructFixture.Errors
+
+    use Core.Struct,
+      fields: [from: [type: :integer], to: [type: :integer]],
+      validate: :check_order
+
+    defp check_order(%__MODULE__{from: from, to: to}) when from <= to, do: :ok
+
+    defp check_order(%__MODULE__{from: from, to: to}) do
+      errors = [
+        Errors.domain(__MODULE__, :from, %{from: from}),
+        Errors.domain(__MODULE__, :to, %{to: to})
+      ]
+
+      {:error, Errors.many(__MODULE__, errors)}
+    end
+  end
+
+  defmodule BadReturn do
+    @moduledoc false
+
+    use Core.Struct,
+      fields: [value: [type: :integer]],
+      validate: true
+
+    def validate(_value), do: :bad
+  end
+
+  defmodule PersonalValidated do
+    @moduledoc false
+
+    alias Core.StructFixture.Errors
+
+    use Core.Struct,
+      fields: [email: [prim: Core.PrimFixture.Personal, personal: true]],
+      validate: true
+
+    def validate(%__MODULE__{email: %Core.Es.Personal.Destroyed{}}), do: :ok
+
+    def validate(%__MODULE__{}),
+      do: {:error, Errors.domain(__MODULE__, :alive, nil)}
+  end
+
+  defmodule Guarded do
+    @moduledoc false
+
+    alias Core.StructFixture.Errors
+
+    use Core.Struct,
+      fields: [phone: [prim: Name, personal: true]],
+      validate: true
+
+    def validate(%__MODULE__{phone: %Core.Es.Personal.Destroyed{}}), do: :ok
+
+    def validate(%__MODULE__{phone: phone}),
+      do: {:error, Errors.domain(__MODULE__, :open, %{phone: Core.Prim.unwrap(phone)})}
   end
 end

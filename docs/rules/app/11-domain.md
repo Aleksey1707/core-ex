@@ -76,6 +76,41 @@ def plugins, do: @plugins
 `deps/core/docs/adr/0058-union-field-open-head.md`,
 `deps/core/docs/adr/0059-derived-redump-spec.md`, `deps/core/docs/adr/0097-field-constructor.md`.
 
+- Доменный struct — команда, состояние агрегата, вложенная сущность, вариант семейства — MUST
+  объявляться `Core.Struct`; ручной `defstruct` остаётся у Ecto-схем, `Core.View` и ресурсов
+  (дескриптор, рабочий каталог). Поле, которого язык спеки не выражает (открытый атом, `term()`,
+  `struct()` любого модуля, тегированный union, `Path.t()`), — `typespec:`, а не ручной struct:
+  тип с таким полем MUST NOT регистрироваться в `types:` / `union:` Codec-плагина и MUST NOT
+  быть целью `entity:` — `CompileError` при сборке (`deps/core/docs/rules/11-domain.md`,
+  «Структура по полям»).
+- Межполевой инвариант, который должен выполняться и при загрузке, MUST объявляться `validate:`
+  у типа, а не ручным плагином: проверку исполняет `Core.Struct.validate/1`, её зовут фабрика
+  типа и декларативная загрузка (`deps/core/docs/rules/11-domain.md`, «Структура по полям»,
+  «Плагин по полям»).
+
+```elixir
+# плохо — ручной struct, а инвариант продублирован в фабрике и в ручном плагине ради загрузки
+defmodule Order.Period do
+  defstruct [:from, :to]
+end
+
+# хорошо — тип по полям, поле вне языка спеки — typespec:, инвариант — validate: у типа
+defmodule Order.Period do
+  use Core.Struct,
+    fields: [
+      from: [type: :integer],
+      to: [type: :integer],
+      label: [typespec: term(), optional: true]
+    ],
+    validate: true
+
+  def validate(%__MODULE__{from: from, to: to}) when from <= to, do: :ok
+
+  def validate(%__MODULE__{from: from, to: to}),
+    do: {:error, Order.Errors.domain(__MODULE__, :inverted, %{from: from, to: to})}
+end
+```
+
 - Тип, чья wire-форма совпадает с полями один к одному (с точностью до переименования ключа
   `wire:`), SHOULD объявляться по полям: поля — в декларации типа (`use Core.Struct`,
   `use Core.Es.Event.Payload`), плагин регистрирует тип в `types:` и выводит `dump` / `load` из
@@ -96,7 +131,7 @@ def plugins, do: @plugins
   загрузка так и устроена; ручной плагин с асимметричным `load(Variant, поля)` переводится на
   `Core.Union`.
 - Ручной плагин — для расхождения сильнее переименования ключа: словарь, вычисляемое или сжатое
-  поле, межполевой инвариант, который должен выполняться при загрузке.
+  поле.
 - Нагрузка события — структура доменного типа со своим плагином — SHOULD объявляться самим типом
   (`payload: Address`), а не повтором его полей спекой `Core.Es.Event.Payload`: кодек события
   передаёт её фасаду без клауз. Нестандартная wire-форма нагрузки — ручной плагин её типа в
@@ -229,7 +264,8 @@ Round-trip и golden-фикстуры обязательны и для типо�
 
 Собирает команду usecase: `by` — из `CurrentUser.get(context)`, `at` — из текущего времени
 (`Es.Event.At.now/0` либо момента внешнего источника). Брать автора внутри `decide` из контекста
-MUST NOT: домен контекста не знает.
+MUST NOT: домен контекста не знает. Если у команды `validate:`, сборщик зовёт
+`Core.Struct.validate/1`: автоматической проверки при исполнении команды нет.
 
 ## Prim и Enum
 

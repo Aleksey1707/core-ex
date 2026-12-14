@@ -175,9 +175,9 @@ defmodule Core.Field.SpecTest do
   end
 
   describe "вид × хост" do
-    @kinds ~w(prim enum entity union list set map type view form jsonb)a
+    @kinds ~w(prim enum entity union list set map type typespec view form jsonb)a
     @hosts [
-      struct: {"структура по полям", ~w(prim enum entity union list set map type)a},
+      struct: {"структура по полям", ~w(prim enum entity union list set map type typespec)a},
       payload: {"нагрузка события", ~w(prim enum entity union list set map type)a},
       labels: {"подписи", ~w(prim enum entity union list set map type)a},
       view: {"View", ~w(prim enum type view form list set map jsonb)a}
@@ -248,6 +248,7 @@ defmodule Core.Field.SpecTest do
     defp spec_opts(:set), do: [set: [prim: Name]]
     defp spec_opts(:map), do: [map: [key: [type: :string], value: [prim: Name]]]
     defp spec_opts(:type), do: [type: :string]
+    defp spec_opts(:typespec), do: [typespec: {:term, [], []}]
     defp spec_opts(:view), do: [view: Core.ViewFixture.Nested]
     defp spec_opts(:form), do: [form: :form]
     defp spec_opts(:jsonb), do: [jsonb: {Core.ViewFixture.Specs, :payload_spec}]

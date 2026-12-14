@@ -306,6 +306,11 @@ Fallback-контроллер состав сам не собирает: он о
   `detail: %{field:, index:}`, ключа или значения словаря — с `detail: %{field:, key:}`, причина —
   в `parent`; два wire-ключа, давшие после загрузки один ключ, — с `detail: %{field:, key:}` без
   `parent`. Ошибки Prim и `cast` enum прямого поля — как есть (`11-domain.md`, «Плагин по полям»).
+- Межполевая проверка типа (`validate:`, `Core.Struct.validate/1`): `{:error, %Error{}}` уходит
+  как есть, включая `Error.many`; ошибку строит каталог автора типа, своего `ns` библиотека не
+  вводит. Декларативная загрузка плагина по полям зовёт проверку после всех полей, поэтому ошибка
+  поля побеждает; на ПДн-местах `detail` цепочки редактируется, состав `Error.many` — нет
+  (`23-personal-data.md`). Неверный возврат проверки — `ArgumentError`: ошибка программиста.
 - Нагрузка события по полям: `{"$pd": …}` на месте значения поля — `ns: :codec`, исходы —
   `23-personal-data.md`, «Уничтоженное ПДн-значение».
 - Варианты семейства (`use Core.Codec.Plugin, variants:`): повреждённая форма →
@@ -387,6 +392,10 @@ Fallback-контроллер состав сам не собирает: он о
 | `Core.Es.Personal.KeyStore` (порт; своя реализация отказывает тем же кодом) | `:key_store` | `:domain` | `:subject_destroyed` |
 | `Core.Es.Personal.KeyStore.Pg` | `:key_store` | `:app` | `:kek_unknown`, `:key_unresolved`, `:unavailable` |
 | `Core.Es.Projection` (`Batch`, `Checkpoint`, `Await`) | `:es` | `:app` | `:projection_raised`, `:checkpoint_conflict`, `:projection_timeout`, `:projection_rebuilding` |
+
+`Core.Struct.validate/1` и загрузка типа с `validate:` в таблице нет: своего `ns` библиотека не
+вводит — ошибку строит каталог автора типа, и библиотека возвращает её как есть, включая
+`Error.many`.
 
 У `:deadline_exceeded` detail — `%{aggregate_id, phase}`: `aggregate_id` — дамп идентификатора,
 `phase` — `:queue | :read | :commit` (`docs/adr/0096-command-outcomes-deadline-as-error.md`);

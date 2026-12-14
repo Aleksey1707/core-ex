@@ -14,7 +14,9 @@ defmodule Core.Es.Event.Payload do
 
   Спека полей — та же, что у Codec-плагина (`Core.Field`), без `default:`:
   событие развивается новым тегом и апкастом (ADR-0010, ADR-0020), а не дефолтом —
-  `default:` даёт `CompileError`. `fields:` — литерал (`docs/rules/20-agreements.md`, «Опции `use`»):
+  `default:` даёт `CompileError`. `validate:` — тоже `CompileError`: событие — факт, правило
+  проверяет `decide` до записи, а история чинится апкастом тега или миграцией строк.
+  `fields:` — литерал (`docs/rules/20-agreements.md`, «Опции `use`»):
   атрибут или вызов функции — `CompileError` «ожидается литерал». Модули спеки проверяются в теле
   нагрузки (`fields!/1`), поэтому MAY быть вложены в неё — выше `use`.
 
@@ -70,19 +72,26 @@ defmodule Core.Es.Event.Payload do
   @label "Es.Event.Payload"
   @required_keys ~w(fields)a
   @optional_keys ~w()a
-  @expression_keys ~w()a
+  @expression_keys [fields: ~w(typespec)a]
 
   # ===== спека =====
 
   @doc "Объявить нагрузку события по полям (`fields:`)."
   defmacro __using__(opts) do
     opts = Helper.Opts.expand!(opts, __CALLER__, @label)
+
+    if Keyword.has_key?(opts, :validate),
+      do: reject_validate!("#{@label}: validate")
+
     Helper.Opts.validate!(opts, @required_keys, @optional_keys, @label)
     opts = Helper.Opts.literal!(opts, @expression_keys, @label)
 
     [
       quote do
-        @core_fields Core.Es.Event.Payload.fields!(unquote(Macro.escape(Keyword.fetch!(opts, :fields))))
+        @core_fields Core.Es.Event.Payload.fields!(
+                       unquote(Macro.escape(Keyword.fetch!(opts, :fields))),
+                       __MODULE__
+                     )
         @core_payload_role :fields
         @es_payload_inspect_places Core.Field.inspect_places(@core_fields)
       end,
@@ -116,15 +125,30 @@ defmodule Core.Es.Event.Payload do
     ]
   end
 
-  # Грамматику проверяет `Core.Field`, смысл ПДн-плана — `Core.Es.Personal.Plan`: ПДн без
-  # разметки ушло бы в неизменяемую историю открытым (ADR-0073).
   @doc false
-  @spec fields!(term()) :: [Core.Field.t()]
+  @spec reject_validate!(String.t()) :: no_return()
 
-  def fields!(spec) do
+  # Один текст на оба отказа: `validate:` в `use` нагрузки и нагрузку-структуру с проверкой
+  # (`Core.Es.Event`). Событие — факт: правило проверяет `decide` до записи, а не загрузка истории.
+  def reject_validate!(where) when is_binary(where) do
+    Helper.Opts.reject!(
+      where,
+      "событие — факт: правило проверяет decide до записи, а история чинится апкастом тега " <>
+        "или миграцией строк, а не флагом «не проверять»"
+    )
+  end
+
+  # Грамматику проверяет `Core.Field`, смысл ПДн-плана — `Core.Es.Personal.Plan`: ПДн без
+  # разметки ушло бы в неизменяемую историю открытым (ADR-0073). `entity:` на тип с `typespec:`
+  # отсекает та же проверка wire, что и у плагина: у такого типа нет ни одной клаузы нагрузки.
+  @doc false
+  @spec fields!(term(), module()) :: [Core.Field.t()]
+
+  def fields!(spec, type) when is_atom(type) do
     where = "#{@label}: fields"
     fields = Core.Field.declare!(spec, :payload, where)
 
+    Fields.check_wire!(type, fields)
     Plan.entries!(fields, where, uuid_prim: &uuid_prim?/1)
 
     fields

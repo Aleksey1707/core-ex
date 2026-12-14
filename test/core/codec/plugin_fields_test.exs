@@ -115,9 +115,43 @@ defmodule Core.Codec.PluginFieldsTest do
       fields: [marks: [set: [entity: Mark]]]
   end
 
+  defmodule Slot do
+    alias Core.StructFixture.Errors
+
+    use Core.Struct,
+      fields: [name: [prim: Name], from: [type: :integer], to: [type: :integer]],
+      validate: true
+
+    def validate(%__MODULE__{from: from, to: to}) when from <= to, do: :ok
+
+    def validate(%__MODULE__{from: from, to: to}),
+      do: {:error, Errors.domain(__MODULE__, :inverted, %{from: from, to: to})}
+  end
+
+  defmodule Ranged do
+    use Core.Struct,
+      fields: [interval: [entity: Core.StructFixture.Interval]]
+  end
+
   defmodule Plugin do
     use Core.Codec.Plugin,
-      types: [Item, Tag, Badge, Card, Team, Stock, Mark, Pack]
+      types: [
+        Item,
+        Tag,
+        Badge,
+        Card,
+        Team,
+        Stock,
+        Mark,
+        Pack,
+        Slot,
+        Core.StructFixture.Guarded,
+        Ranged,
+        Core.StructFixture.Interval,
+        Core.StructFixture.Window,
+        Core.StructFixture.BadReturn,
+        Core.StructFixture.PersonalValidated
+      ]
 
     @impl true
     def dump(%Mark{name: name}, codec), do: %{"name" => codec.dump(name)}
@@ -161,6 +195,12 @@ defmodule Core.Codec.PluginFieldsTest do
   defmodule DumpOnlyPlugin do
     use Core.Codec.Plugin,
       types: [Label],
+      loadable: false
+  end
+
+  defmodule DumpOnlyValidatedPlugin do
+    use Core.Codec.Plugin,
+      types: [Slot],
       loadable: false
   end
 
@@ -579,6 +619,66 @@ defmodule Core.Codec.PluginFieldsTest do
       assert_raise FunctionClauseError, fn -> Facade.dump(%{stock | counts: nil}) end
       assert_raise FunctionClauseError, fn -> Facade.dump(%{stock | counts: MapSet.new()}) end
       assert_raise FunctionClauseError, fn -> Facade.dump(%{stock | titles: MapSet.new()}) end
+    end
+  end
+
+  describe "validate: при загрузке" do
+    test "dump не зовёт проверку: невалидное значение уходит в wire" do
+      assert Facade.dump(%Ranged{interval: %Core.StructFixture.Interval{from: 2, to: 1}}) ==
+               %{"interval" => %{"from" => 2, "to" => 1}}
+    end
+
+    test "успешная проверка — {:ok, struct}" do
+      assert Facade.load(Slot, %{"name" => "слот", "from" => 1, "to" => 2}) ==
+               {:ok, %Slot{name: Name.new!("слот"), from: 1, to: 2}}
+    end
+
+    test "доменная ошибка — как есть, не в ns: :codec" do
+      assert {:error, %Error{module: Slot, ns: :struct_fixture, code: :inverted, parent: nil}} =
+               Facade.load(Slot, %{"name" => "слот", "from" => 2, "to" => 1})
+    end
+
+    test "Error.many — как есть" do
+      assert {:error, %Error{module: Core.StructFixture.Window, ns: :struct_fixture, code: :invalid} = error} =
+               Facade.load(Core.StructFixture.Window, %{"from" => 2, "to" => 1})
+
+      assert [%Error{code: :from}, %Error{code: :to}] = error.errors
+    end
+
+    test "неверный возврат проверки — ArgumentError" do
+      assert_raise ArgumentError, ~r/вернула :bad/, fn ->
+        Facade.load(Core.StructFixture.BadReturn, %{"value" => 1})
+      end
+    end
+
+    test "ошибка поля побеждает: проверка не вызывается" do
+      assert {:error, %Error{module: Name}} = Facade.load(Slot, %{"name" => "", "from" => 2, "to" => 1})
+    end
+
+    test "вложенная entity: — проверка своего типа" do
+      assert Facade.load(Ranged, %{"interval" => %{"from" => 1, "to" => 2}}) ==
+               {:ok, %Ranged{interval: %Core.StructFixture.Interval{from: 1, to: 2}}}
+
+      assert {:error, %Error{module: Core.StructFixture.Interval, ns: :struct_fixture, code: :inverted}} =
+               Facade.load(Ranged, %{"interval" => %{"from" => 2, "to" => 1}})
+    end
+
+    test "%Destroyed{} на ПДн-месте проходит на вход проверки" do
+      assert Facade.load(Core.StructFixture.PersonalValidated, %{"email" => %{"$pd" => nil}}) ==
+               {:ok, %Core.StructFixture.PersonalValidated{email: %Core.Es.Personal.Destroyed{}}}
+    end
+
+    test "ошибка проверки у типа с ПДн-местом редактируется" do
+      assert {:error, %Error{module: Core.StructFixture.Guarded, ns: :struct_fixture, code: :open} = error} =
+               Facade.load(Core.StructFixture.Guarded, %{"phone" => "+7 900"})
+
+      assert error.detail == :redacted
+      assert error.parent == nil
+    end
+
+    test "loadable: false — load/3 и проверка не порождаются" do
+      assert Core.Helper.Module.exports?(DumpOnlyValidatedPlugin, :dump, 2)
+      refute Core.Helper.Module.exports?(DumpOnlyValidatedPlugin, :load, 3)
     end
   end
 

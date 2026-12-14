@@ -89,7 +89,7 @@ defmodule Core.View do
   @label "View"
   @required_keys ~w(fields)a
   @optional_keys ~w(forms)a
-  @expression_keys ~w()a
+  @expression_keys [fields: ~w(typespec)a]
 
   @doc "Объявить представление read-пути (`fields:` + опционально `forms:`)."
   defmacro __using__(opts) do

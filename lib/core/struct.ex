@@ -1,7 +1,8 @@
 defmodule Core.Struct do
   @moduledoc """
   Структура по полям: `defstruct`, обязательные ключи и `@type t` из одной декларации на языке
-  спеки полей (`Core.Field`, ADR-0090).
+  спеки полей (`Core.Field`, ADR-0090). `validate:` добавляет межполевую проверку собранного
+  struct, `typespec:` — поле, которого язык спеки не выражает (ADR-0117, ADR-0118).
 
       defmodule Rename do
         defmodule Note do
@@ -40,10 +41,31 @@ defmodule Core.Struct do
   | `map: [key: [<вид>], value: [<вид>]]` | спеки ключа и значения; значение — map | `%{optional(<ключ>) => <значение>}` |
   | `type: :string` | строка | `String.t()` |
   | `type: :boolean` / `:integer` / `:pos_integer` / `:non_neg_integer` / `:map` | примитив | `boolean()` / … |
+  | `typespec: ast` | AST типа; значение поля сборка не проверяет | `ast` как есть |
 
   `map:` — словарь: вид у ключа и у значения свой; `type: :map` — map без спеки ключа и значения
   (`map()`). Ключ словаря — вид с wire-строкой, как у Codec-плагина по полям: Prim со строковой базой,
   `enum:` или `type: :string`, и не Prim `personal: true` / `sensitive:` (ADR-0091).
+
+  `typespec: ast` — поле без wire: значение опции — AST типа, он попадает в `@type t` и `write_t`
+  как есть, алиасы и локальные `@type` (`@type state :: :online | :offline` выше `use`, поле
+  `typespec: state()`) разрешает компилятор в модуле структуры. `optional: true` добавляет `| nil`,
+  `default:` — общие правила. Соответствие значения AST проверяет Dialyzer, а не сборка: сверка вида
+  приняла бы любое значение. Вид есть только у структуры по полям (команда — тоже структура по
+  полям): остальные хосты и Codec-плагин по полям его отвергают, подписи допускают только
+  `:hidden`; `personal:` над ним — `CompileError`.
+
+      defmodule Presence do
+        @type state :: :online | :offline
+
+        use Core.Struct,
+          fields: [
+            state: [typespec: state(), default: :offline],
+            limits: [typespec: {non_neg_integer(), non_neg_integer()}]
+          ]
+      end
+
+      %Presence{state: :online, limits: {0, 10}}
 
   `optional: true` допускает `nil` в значении поля: к типу добавляется `| nil`. Обязательность ключа
   задаёт только `default:` — значение поля по умолчанию: пока его нет, каждая сборка `%Rename{}`
@@ -113,7 +135,8 @@ defmodule Core.Struct do
   значение Enum, `type:` — значение типа, `entity:` — struct модуля, `union:` — struct, но не Prim
   (принадлежность семейству не проверяется: варианты объявляет кодек), `list:` — список,
   поэлементно, `set:` — `MapSet` (`MapSet.new()`, `MapSet.new([@admin])`), поэлементно, `map:` — map
-  (`%{}`), по ключу и значению; `nil` — только при `optional: true`.
+  (`%{}`), по ключу и значению; `typespec:` — любое значение (соответствие AST проверяет Dialyzer);
+  `nil` — только при `optional: true`.
 
   > #### Значение вычисляется один раз {: .warning}
   >
@@ -121,26 +144,91 @@ defmodule Core.Struct do
   > `default: CreatedAt.now!()` или `default: ID.generate()` собираются, но дают момент и
   > идентификатор сборки, а не создания struct, — это ошибка; сборка её не ловит.
 
+  `validate: true | :name` — межполевая проверка собранного struct: `true` — функция
+  `validate/1` модуля, атом (кроме `false` и `nil`) — функция `name/1`. Проверка MAY быть
+  `defp`; её наличие проверяется при сборке по локальным определениям модуля. Проверка получает
+  тип чтения `t()`: `default:` подставлен, `optional:` может дать `nil`, на ПДн-месте может
+  стоять `Core.Es.Personal.Destroyed.t()`. Она чистая и значение не нормализует.
+
+  Контракт `Core.Struct.validate/1`:
+
+  | Возврат проверки | Исход |
+  |---|---|
+  | у типа нет `validate:` | `{:ok, struct}` |
+  | `:ok` | `{:ok, struct}` |
+  | `{:error, %Core.Error{}}`, включая `Error.many` | как есть |
+  | любой другой | `ArgumentError`: ошибка программиста |
+
+  Проверку зовут фабрика типа и загрузка Codec-плагина по полям — после всех полей, чтобы ошибка
+  поля побеждала. У типа с ПДн-местами ошибка проверки проходит редакцию `detail` цепочки, как
+  ошибка Prim прямого поля; состав `Error.many` редакция не обходит — значений ПДн в `detail` его
+  элементов быть не должно. `dump`, литерал `%S{}` и read-путь проверку не зовут; у типа без
+  `validate:` поведение прежнее. Нагрузка события `validate:` — `CompileError`: событие — факт,
+  правило проверяет `decide` до записи, а история чинится апкастом тега или миграцией строк.
+  Команду проверяет тот, кто её собирает: автоматической проверки при исполнении команды нет.
+
+      defmodule Interval do
+        defmodule Errors do
+          @moduledoc false
+
+          require Core.Error
+
+          @ns :interval
+
+          def ns, do: @ns
+
+          def domain(module, :inverted = code, detail) do
+            Core.Error.domain(module,
+              code: code,
+              ns: @ns,
+              message: "Начало позже конца",
+              detail: detail
+            )
+          end
+        end
+
+        use Core.Struct,
+          fields: [from: [type: :integer], to: [type: :integer]],
+          validate: true
+
+        def validate(%__MODULE__{from: from, to: to}) when from <= to, do: :ok
+
+        def validate(%__MODULE__{from: from, to: to}) do
+          {:error, Errors.domain(__MODULE__, :inverted, %{from: from, to: to})}
+        end
+      end
+
+      Core.Struct.validate(%Interval{from: 1, to: 2})
+      # => {:ok, %Interval{from: 1, to: 2}}
+
+  `CompileError` с префиксом `Struct: validate:`:
+
+  - значение опции не `true` и не имя функции (атом, кроме `false` и `nil`);
+  - названной функции `name/1` нет среди `def` / `defp` модуля (`defmacro` и `defmacrop` не в счёт).
+
   Порождаются в месте `use`:
 
   - `@enforce_keys` — поля без `default:`;
   - `defstruct` — значения по умолчанию, у поля без `default:` — `nil`;
-  - `@type t` — тип чтения по видам полей, `@type write_t` — тип записи, с `events:` — и поле
-    `events`;
+  - `@type t` — тип чтения по видам полей (у команды с ПДн-местами или `typespec:` — проекция
+    записи), `@type write_t` — тип записи, с `events:` — и поле `events`;
   - `Inspect` — только если у структуры есть ПДн-места: скрывает их, остальное печатает как обычно;
   - `__core_fields__/0` — внутренняя: состав полей единым IR (`Core.Field`), форма — не контракт; у
     собранного модуля её читает `Core.Field.introspect/1`;
   - `__struct_events__/0` — только с `events:`, внутренняя: семейство событий; у собранного модуля
     её читает `Core.Struct.events_family/1` — роли `Core.Repo.Pg.StateStored`, `Core.Es.Aggregate`
-    и `Core.Es.Cmd`.
+    и `Core.Es.Cmd`;
+  - `__core_validate__/1` — только с `validate:`, внутренняя: зовёт названную проверку; публичный
+    контракт исполнения — `Core.Struct.validate/1`.
 
   Макрос занимает в модуле имя `@core_struct_events`: поля структуры, которая ещё собирается,
   читает `Core.Field.introspect/1` по её `@core_fields`, поэтому подписям (`use Core.Labels.Fields`
   ниже) хватает `labels:`.
 
-  `fields:`, кроме значений `default:`, — литерал (`docs/rules/20-agreements.md`, «Опции `use`»):
-  атрибут или вызов функции — `CompileError` «ожидается литерал». Модули спеки проверяются в теле
-  модуля, поэтому MAY быть вложены в него выше `use`.
+  `fields:`, кроме значений `default:` и `typespec:`, — литерал (`docs/rules/20-agreements.md`,
+  «Опции `use`»): атрибут или вызов функции — `CompileError` «ожидается литерал». `typespec:` —
+  AST типа: не вычисляется и сборкой не проверяется, алиасы разрешает компилятор в модуле
+  структуры. Модули спеки проверяются в теле модуля, поэтому MAY быть вложены в него выше `use`.
 
   `CompileError` с префиксом `Struct: fields: <поле>: …`:
 
@@ -151,6 +239,8 @@ defmodule Core.Struct do
   - `prim:` не Prim, `enum:` не `Core.Enum`, `entity:` не struct, `union:` — struct или `Core.Enum`;
   - ключ `map:` без wire-строки или Prim `personal: true` / `sensitive:` ключом, `map:` без `key:` /
     `value:` или с лишним ключом;
+  - `personal: true` у поля `typespec:` — в том числе над поддеревом, где он встречается: у поля
+    без wire ПДн-мест нет;
   - `personal:` не boolean;
   - несобранный модуль, неизвестное значение `type:`, неизвестный ключ, не ровно один вид;
   - повтор поля;
@@ -158,6 +248,11 @@ defmodule Core.Struct do
 
   `wire:` структуры расходится с wire-ключом Codec-плагина — `CompileError` плагина: ключ объявляет
   структура.
+
+  `typespec:` — только вид структуры по полям: `use Core.Es.Event.Payload` и `Core.View` отвергают
+  его как вид вне allowlist хоста; регистрация типа с таким полем в `types:` / `union:` Codec-плагина
+  и ссылка `entity: T` на него — `CompileError` с именами типа и поля; `use Core.Labels.Fields`
+  принимает поле только как `:hidden`, видимое — `CompileError` с подсказкой.
 
   `events:` не модуль семейства событий или не литерал — `CompileError` с префиксом
   `Struct: events: …`.
@@ -169,8 +264,8 @@ defmodule Core.Struct do
 
   @label "Struct"
   @required_keys ~w(fields)a
-  @optional_keys ~w(events)a
-  @expression_keys [fields: ~w(default)a]
+  @optional_keys ~w(events validate)a
+  @expression_keys [fields: ~w(default typespec)a]
 
   # ===== декларация =====
 
@@ -180,6 +275,7 @@ defmodule Core.Struct do
     Helper.Opts.validate!(opts, @required_keys, @optional_keys, @label)
     opts = Helper.Opts.literal!(opts, @expression_keys, @label)
     family = events!(opts)
+    validator = validate_option!(opts)
     {fields, defaults} = split_defaults(Keyword.fetch!(opts, :fields))
     reject_events_field!(fields, family)
 
@@ -190,9 +286,11 @@ defmodule Core.Struct do
 
         @core_fields Core.Field.apply_personal!(
                        Core.Field.normalize!(fields, :struct, "Struct: fields"),
-                       personal
+                       personal,
+                       "Struct: fields"
                      )
         @core_struct_events unquote(family)
+        @core_validate unquote(validator)
         @core_inspect_places Core.Field.inspect_places(@core_fields)
       end,
       events_ast(family),
@@ -222,7 +320,7 @@ defmodule Core.Struct do
   defp types_ast do
     quote unquote: false do
       if Module.get_attribute(__MODULE__, :core_command) == true do
-        @type t :: unquote(Core.Struct.write_type(@core_fields, @core_struct_events))
+        @type t :: unquote(Core.Struct.command_type(@core_fields, @core_struct_events))
         @type write_t :: t()
       else
         @type t :: unquote(Core.Struct.read_type(@core_fields, @core_struct_events))
@@ -246,6 +344,25 @@ defmodule Core.Struct do
         "#{@label}: events",
         "ожидается семейство событий (use Core.Es.Event.Family), получено #{inspect(module)}"
       )
+    end
+  end
+
+  defp validate_option!(opts) do
+    case Keyword.fetch(opts, :validate) do
+      :error ->
+        nil
+
+      {:ok, true} ->
+        :validate
+
+      {:ok, name} when is_atom(name) and name not in [false, nil] ->
+        name
+
+      {:ok, other} ->
+        Helper.Opts.reject!(
+          "#{@label}: validate",
+          "ожидается true или имя функции (атом), получено #{inspect(other)}"
+        )
     end
   end
 
@@ -293,10 +410,47 @@ defmodule Core.Struct do
       else: :error
   end
 
-  # ===== Inspect =====
+  # ===== before_compile =====
 
   @doc false
   defmacro __before_compile__(env) do
+    [validate_ast(env), inspect_ast(env)]
+  end
+
+  # ---
+
+  defp validate_ast(env) do
+    case Module.get_attribute(env.module, :core_validate) do
+      nil ->
+        nil
+
+      name ->
+        ensure_validate_defined!(env, name)
+
+        quote do
+          @doc false
+          @spec __core_validate__(t()) :: Core.Result.unit()
+
+          def __core_validate__(struct), do: unquote(name)(struct)
+        end
+    end
+  end
+
+  defp ensure_validate_defined!(env, name) do
+    defined? =
+      Module.defines?(env.module, {name, 1}, :def) or Module.defines?(env.module, {name, 1}, :defp)
+
+    unless defined? do
+      raise CompileError,
+        description:
+          "#{@label}: validate: #{inspect(env.module)} не объявляет #{name}/1 — " <>
+            "функцию назвала опция validate:",
+        file: env.file,
+        line: env.line
+    end
+  end
+
+  defp inspect_ast(env) do
     case Module.get_attribute(env.module, :core_inspect_places) do
       places when is_map(places) and map_size(places) > 0 ->
         places = Macro.escape(places)
@@ -312,7 +466,7 @@ defmodule Core.Struct do
     end
   end
 
-  # ---
+  # ===== Inspect =====
 
   @doc false
   @spec inspect_struct(struct(), map(), Inspect.Opts.t()) :: term()
@@ -325,6 +479,36 @@ defmodule Core.Struct do
 
     infos = for %{field: field} = info <- module.__info__(:struct) || [], field != :__exception__, do: info
     Inspect.Map.inspect_as_struct(values, Macro.inspect_atom(:literal, module), infos, opts)
+  end
+
+  # ===== validate: =====
+
+  @doc """
+  Прогнать межполевую проверку структуры (`validate:`).
+
+  Тип без `validate:` — `{:ok, struct}`. Проверка вернула `:ok` — `{:ok, struct}`;
+  `{:error, %Core.Error{}}`, включая `Error.many`, — как есть. Любой другой возврат —
+  `ArgumentError`: это ошибка программиста, а не доменный отказ.
+
+  Проверка получает тип чтения `t()` и значение не нормализует: успех — только `:ok`.
+  """
+  @spec validate(struct()) :: Core.Result.t(struct())
+
+  def validate(%module{} = struct) do
+    if Helper.Module.exports?(module, :__core_validate__, 1),
+      do: result!(module.__core_validate__(struct), module, struct),
+      else: {:ok, struct}
+  end
+
+  # ---
+
+  defp result!(:ok, _module, struct), do: {:ok, struct}
+  defp result!({:error, %Core.Error{}} = error, _module, _struct), do: error
+
+  defp result!(other, module, _struct) do
+    raise ArgumentError,
+          "#{@label}: validate: #{inspect(module)} вернула #{inspect(other)}, " <>
+            "ожидается :ok или {:error, %Core.Error{}}"
   end
 
   # ===== типы =====
@@ -344,16 +528,38 @@ defmodule Core.Struct do
   @spec write_type([Core.Field.t()], module() | nil) :: Macro.t()
 
   def write_type(fields, events) do
-    if Core.Field.personal_places?(fields) do
-      entries = Core.Field.write_typespec(fields) ++ events_typespec(events)
+    if Core.Field.personal_places?(fields) or typespec?(fields),
+      do: write_struct_type(fields, events),
+      else: quote(do: t())
+  end
 
-      quote do
-        %__MODULE__{unquote_splicing(entries)}
-      end
-    else
-      quote(do: t())
+  @doc false
+  @spec command_type([Core.Field.t()], module() | nil) :: Macro.t()
+
+  # Команда — вход записи: структурный `t` нужен только полю `typespec:` — иначе его AST не
+  # попало бы в тип. Команды без него и без ПДн-мест сохраняют прежний `t() :: t()`.
+  def command_type(fields, events) do
+    if typespec?(fields),
+      do: write_struct_type(fields, events),
+      else: write_type(fields, events)
+  end
+
+  @doc false
+  @spec write_struct_type([Core.Field.t()], module() | nil) :: Macro.t()
+
+  # Проекция записи как есть: `write_type/2` зовёт её при ПДн-местах или `typespec:`, команда —
+  # при `typespec:`; без них тип остаётся ссылкой `t()`.
+  def write_struct_type(fields, events) do
+    entries = Core.Field.write_typespec(fields) ++ events_typespec(events)
+
+    quote do
+      %__MODULE__{unquote_splicing(entries)}
     end
   end
+
+  # ---
+
+  defp typespec?(fields), do: Enum.any?(fields, &Core.Field.typespec?(&1.spec))
 
   # ===== events: =====
 
@@ -478,6 +684,9 @@ defmodule Core.Struct do
 
   defp check_value!({:type, type}, value, where),
     do: expect!(FieldCheck.type_value?(type, value), where, "#{type}", value)
+
+  # Соответствие значения AST проверяет Dialyzer, а не сборка: сверка вида приняла бы любое значение.
+  defp check_value!({:typespec, _ast}, _value, _where), do: :ok
 
   defp variant?(%mod{}), do: not Prim.prim?(mod)
   defp variant?(_value), do: false

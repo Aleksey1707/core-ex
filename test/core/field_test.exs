@@ -258,6 +258,14 @@ defmodule Core.FieldTest do
       assert type(Field.read_typespec(fields), :by_key) ==
                "%{optional(String.t()) => Core.FieldTest.Name.t()} | Core.Es.Personal.Destroyed.t()"
     end
+
+    test "typespec: — AST в типе, ПДн-мест нет" do
+      fields = Field.declare!(quote(do: [value: [typespec: atom()]]), :struct, "S")
+
+      assert type(Field.read_typespec(fields), :value) == "atom()"
+      assert type(Field.write_typespec(fields), :value) == "atom()"
+      assert Field.personal_places(fields, []) == []
+    end
   end
 
   describe "personal_places/2" do

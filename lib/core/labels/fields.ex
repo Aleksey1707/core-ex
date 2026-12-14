@@ -489,19 +489,29 @@ defmodule Core.Labels.Fields do
     end
   end
 
-  # Вид поля, который сведения не интерпретируют (`view:`, `form:`, `jsonb:`), — отказ при сборке:
-  # объявление подписей на таком хосте собиралось бы, а страница событий падала `FunctionClauseError`
-  # на первом значении. Allowlist — грамматика подписей плюс `text:`; отказ поднимает `kind_key!`,
-  # чтобы текст совпал с ручным `fields:`. Скрытое поле в обход не попадает — скрытие остаётся
-  # законным обходным путём.
+  # Вид поля, который сведения не интерпретируют (`view:`, `form:`, `jsonb:`, `typespec:`), — отказ
+  # при сборке: объявление подписей на таком хосте собиралось бы, а страница событий падала
+  # `FunctionClauseError` на первом значении. Allowlist — грамматика подписей плюс `text:`; отказ
+  # поднимает `kind_key!`, чтобы текст совпал с ручным `fields:`. У `typespec:` подсказка своя:
+  # поле без wire не подписывается, и `:hidden` остаётся законным обходным путём.
   defp ensure_kinds!(module) do
     allowed = Core.Field.kinds(:labels) ++ [:text]
 
     for {name, spec} <- specs(module), foreign = foreign_kind(spec, allowed), not is_nil(foreign) do
-      Core.Field.kind_key!([foreign], :labels, "#{@label} #{inspect(module)}: поле #{name}")
+      case foreign do
+        {:typespec, _ast} -> reject_visible_typespec!(module, name)
+        _foreign -> Core.Field.kind_key!([foreign], :labels, "#{@label} #{inspect(module)}: поле #{name}")
+      end
     end
 
     :ok
+  end
+
+  defp reject_visible_typespec!(module, name) do
+    raise CompileError,
+      description:
+        "#{@label} #{inspect(module)}: поле #{name}: вид typespec: — поле без wire: значение невыводимо; " <>
+          "видимое поле не подписывается — объявите :hidden"
   end
 
   defp ensure_specs!(env, specs, labels, fields) do

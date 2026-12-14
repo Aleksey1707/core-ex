@@ -12,6 +12,7 @@ defmodule Core.Codec.Plugin.Opts do
   """
 
   alias Core.Codec.Plugin.Clauses
+  alias Core.Codec.Plugin.Fields
   alias Core.Helper
 
   @label "Codec.Plugin"
@@ -30,7 +31,7 @@ defmodule Core.Codec.Plugin.Opts do
   @spec declared!([module()]) :: [{module(), [map()]}]
 
   def declared!(types) when is_list(types) do
-    for type <- types, fields = Core.Field.introspect(type), do: {type, fields}
+    for type <- types, fields = Core.Field.introspect(type), do: {type, Fields.check_wire!(type, fields)}
   end
 
   @doc false

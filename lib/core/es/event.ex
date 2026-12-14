@@ -15,6 +15,8 @@ defmodule Core.Es.Event do
   - `payload:` — модуль нагрузки или `nil` (событие без нагрузки). Модуль MAY быть вложен в событие:
     проверки по нему (`subject: :aggregate_id` у поля нагрузки) идут в теле события. Вложенный модуль
     MUST быть объявлен выше `use` — ниже он ещё не собран, и сборка падает `CompileError` «недоступен».
+    Нагрузка с межполевой проверкой — `CompileError`: событие — факт, правило проверяет `decide` до
+    записи, а история чинится апкастом тега или миграцией строк, а не флагом «не проверять».
 
   Обе опции — литералы (`docs/rules/20-agreements.md`, «Опции `use`»): атрибут или вызов функции —
   `CompileError` «ожидается литерал».
@@ -335,11 +337,19 @@ defmodule Core.Es.Event do
 
   def payload!(payload, aggregate_id) when is_atom(payload) and is_atom(aggregate_id) do
     FieldCheck.module!(payload, @payload_where)
+    check_validate!(payload)
     check_subject!(payload, aggregate_id)
     payload
   end
 
   # ---
+
+  defp check_validate!(payload) do
+    if Helper.Module.exports?(payload, :__core_validate__, 1),
+      do: Payload.reject_validate!("#{@payload_where}: #{inspect(payload)}")
+
+    :ok
+  end
 
   defp check_subject!(payload, aggregate_id) do
     with fields when is_list(fields) <- Core.Field.introspect(payload),

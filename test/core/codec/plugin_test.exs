@@ -49,6 +49,26 @@ defmodule Core.Codec.PluginTest do
       types: [Declared]
   end
 
+  defmodule FieldlessDirect do
+    use Core.Struct,
+      fields: [point: [typespec: {integer(), integer()}]]
+  end
+
+  defmodule FieldlessList do
+    use Core.Struct,
+      fields: [points: [list: [typespec: {integer(), integer()}]]]
+  end
+
+  defmodule FieldlessMap do
+    use Core.Struct,
+      fields: [points: [map: [key: [type: :string], value: [typespec: {integer(), integer()}]]]]
+  end
+
+  defmodule RefersFieldless do
+    use Core.Struct,
+      fields: [child: [entity: FieldlessDirect]]
+  end
+
   defmodule PersonalPlugin do
     use Core.Codec.Plugin,
       types: [Core.StructFixture.Recipient]
@@ -128,6 +148,53 @@ defmodule Core.Codec.PluginTest do
           end
         )
       end
+    end
+  end
+
+  describe "typespec: в декларации типа" do
+    test "types: — CompileError с именем поля на любой глубине спеки" do
+      cases = [
+        {FieldlessDirect, :point},
+        {FieldlessList, :points},
+        {FieldlessMap, :points}
+      ]
+
+      for {{type, field}, index} <- Enum.with_index(cases) do
+        plugin = Module.concat(__MODULE__, :"TypespecTypes#{index}")
+
+        error =
+          assert_raise CompileError, fn ->
+            Code.eval_quoted(
+              quote do
+                defmodule unquote(plugin) do
+                  use Core.Codec.Plugin,
+                    types: [unquote(type)]
+                end
+              end
+            )
+          end
+
+        assert error.description =~
+                 "#{inspect(type)}: поле #{field} — поле без wire: значение невыводимо"
+      end
+    end
+
+    test "entity: на тип с typespec: — CompileError с именем типа" do
+      error =
+        assert_raise CompileError, fn ->
+          Code.eval_quoted(
+            quote do
+              defmodule Core.Codec.PluginTest.EntityTypespec do
+                use Core.Codec.Plugin,
+                  types: [Core.Codec.PluginTest.RefersFieldless]
+              end
+            end
+          )
+        end
+
+      assert error.description =~ "Core.Codec.PluginTest.RefersFieldless: поле child"
+      assert error.description =~ "entity: Core.Codec.PluginTest.FieldlessDirect"
+      assert error.description =~ "поле без wire: значение невыводимо"
     end
   end
 

@@ -47,7 +47,7 @@ defmodule Core.Field do
   @declarable ~w(struct payload labels)a
   @nested_kinds ~w(list set)a
   @personalable ~w(struct payload labels)a
-  @typespec_kinds ~w(prim enum entity union list set map type)a
+  @typespec_kinds ~w(prim enum entity union list set map type typespec)a
 
   # ===== декларация =====
 
@@ -61,7 +61,7 @@ defmodule Core.Field do
 
   def declare!(spec, role, where, _context) when role in @declarable and is_binary(where) do
     {fields, personal} = split!(spec, role, where)
-    apply_personal!(normalize!(fields, role, where), personal)
+    apply_personal!(normalize!(fields, role, where), personal, where)
   end
 
   @doc false
@@ -92,10 +92,11 @@ defmodule Core.Field do
   end
 
   @doc false
-  @spec apply_personal!([t()], %{{atom(), [atom()]} => boolean()}) :: [t()]
+  @spec apply_personal!([t()], %{{atom(), [atom()]} => boolean()}, String.t()) :: [t()]
 
-  def apply_personal!(fields, personal) when is_list(fields) and is_map(personal),
-    do: wrap_personal!(fields, personal)
+  def apply_personal!(fields, personal, where)
+      when is_list(fields) and is_map(personal) and is_binary(where),
+      do: check_personal_typespec!(wrap_personal!(fields, personal), where)
 
   # ---
 
@@ -256,6 +257,44 @@ defmodule Core.Field do
   defp wrap({:map, key, value}, [:map, :value | rest], nested), do: {:map, key, wrap(value, rest, nested)}
   defp wrap(spec, _path, _value), do: spec
 
+  # `typespec:` — поле без wire: ПДн-места у него нет, и `personal:` над ним объявило бы место,
+  # которого нечем шифровать.
+  defp check_personal_typespec!(fields, where) do
+    Enum.each(fields, fn %__MODULE__{name: name, personal: personal, spec: spec} ->
+      if personal == true and typespec?(spec),
+        do: reject_personal_typespec!("#{where}: #{name}")
+
+      scan_personal_typespec!(spec, name, where, [])
+    end)
+
+    fields
+  end
+
+  defp scan_personal_typespec!({:personal, inner}, name, where, path) do
+    if typespec?(inner),
+      do: reject_personal_typespec!("#{where}: #{name}: #{Enum.join(path, ": ")}")
+
+    scan_personal_typespec!(inner, name, where, path)
+  end
+
+  defp scan_personal_typespec!({:personal_false, inner}, name, where, path),
+    do: scan_personal_typespec!(inner, name, where, path)
+
+  defp scan_personal_typespec!({kind, inner}, name, where, path) when kind in @nested_kinds,
+    do: scan_personal_typespec!(inner, name, where, path ++ [kind])
+
+  defp scan_personal_typespec!({:map, key, value}, name, where, path) do
+    scan_personal_typespec!(key, name, where, path ++ [:map, :key])
+    scan_personal_typespec!(value, name, where, path ++ [:map, :value])
+  end
+
+  defp scan_personal_typespec!(_spec, _name, _where, _path), do: :ok
+
+  @spec reject_personal_typespec!(String.t()) :: no_return()
+
+  defp reject_personal_typespec!(where),
+    do: Opts.reject!(where, "personal: у поля вида typespec: нет ПДн-мест — поле без wire")
+
   # ===== грамматика =====
 
   @doc false
@@ -381,6 +420,18 @@ defmodule Core.Field do
 
   def personal_places?(fields) when is_list(fields), do: personal_places(fields) != []
 
+  @doc false
+  @spec typespec?(spec()) :: boolean()
+
+  # Поле без wire в любой глубине спеки: единственная рекурсивная проверка вида — у хостов
+  # (`Core.Struct`, `Core.Codec.Plugin.Fields`) своя копия разошлась бы с обходом.
+  def typespec?({:typespec, _ast}), do: true
+  def typespec?({:personal, inner}), do: typespec?(inner)
+  def typespec?({:personal_false, inner}), do: typespec?(inner)
+  def typespec?({kind, inner}) when kind in @nested_kinds, do: typespec?(inner)
+  def typespec?({:map, key, value}), do: typespec?(key) or typespec?(value)
+  def typespec?(_spec), do: false
+
   # ---
 
   # Тип чтения — тот же вид, а на каждом ПДн-месте ещё `Destroyed.t()`; тип записи — проекция вида:
@@ -445,6 +496,9 @@ defmodule Core.Field do
 
   defp spec_type({:type, :string}, _places, _path, _mode), do: quote(do: String.t())
   defp spec_type({:type, scalar}, _places, _path, _mode), do: quote(do: unquote(scalar)())
+
+  # AST типа — как есть: алиасы разрешает компилятор в модуле структуры.
+  defp spec_type({:typespec, ast}, _places, _path, _mode), do: ast
 
   defp entity_write_type(mod), do: write_type(mod)
 
@@ -661,6 +715,7 @@ defmodule Core.Field do
 
   defp walk_places({kind, _mod}, _path, _place, _ctx) when kind in ~w(enum view form jsonb)a, do: {[], []}
   defp walk_places({:type, _type}, _path, _place, _ctx), do: {[], []}
+  defp walk_places({:typespec, _ast}, _path, _place, _ctx), do: {[], []}
 
   defp entity_places(fields, path, subject, scope) do
     scope = %{scope | by_name: Map.new(fields, &{&1.name, &1})}

@@ -801,6 +801,34 @@ defmodule Core.Labels.FieldsTest do
     assert Fields.paths(module) == [{[:city], "Лимиты"}, {[:zip], "Запасные лимиты"}]
   end
 
+  describe "typespec: в подписях" do
+    test "видимое поле — CompileError с подсказкой :hidden" do
+      assert_raise CompileError,
+                   ~r/Labels\.Fields Core\.Labels\.FieldsTest\.ShownTypespec: поле value: .*:hidden/,
+                   fn ->
+                     compile_typespec_struct(
+                       :ShownTypespec,
+                       [value: [typespec: quote(do: atom())]],
+                       labels: [value: "Значение"]
+                     )
+                   end
+    end
+
+    test "скрытое поле собирается и в specs/1 не попадает" do
+      {{:module, module, _bytecode, _result}, _binding} =
+        compile_typespec_struct(
+          :HiddenTypespec,
+          [value: [typespec: quote(do: atom())], name: [type: :string]],
+          labels: [value: :hidden, name: "Имя"]
+        )
+
+      assert Fields.labels(module) == [value: :hidden, name: "Имя"]
+      assert Fields.specs(module) == [name: {:type, :string}]
+      assert Fields.visible(module) == [name: {:type, :string}]
+      assert Fields.paths(module) == [{[:name], "Имя"}]
+    end
+  end
+
   describe "структура по полям" do
     test "labels: без fields: — вид полей из спеки структуры, без скрытых" do
       {{:module, module, _bytecode, _result}, _binding} =
@@ -1009,6 +1037,22 @@ defmodule Core.Labels.FieldsTest do
       quote do
         defmodule unquote(module) do
           defstruct unquote(fields)
+
+          use Core.Labels.Fields,
+              unquote(opts)
+        end
+      end
+    )
+  end
+
+  defp compile_typespec_struct(name, fields, opts) do
+    module = Module.concat(__MODULE__, name)
+
+    Code.eval_quoted(
+      quote do
+        defmodule unquote(module) do
+          use Core.Struct,
+            fields: unquote(fields)
 
           use Core.Labels.Fields,
               unquote(opts)

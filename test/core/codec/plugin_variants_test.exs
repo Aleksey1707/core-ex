@@ -159,10 +159,43 @@ defmodule Core.Codec.PluginVariantsTest do
       union: Mood
   end
 
+  defmodule Span do
+    defmodule Within do
+      alias Core.StructFixture.Errors
+
+      use Core.Struct,
+        fields: [from: [type: :integer], to: [type: :integer]],
+        validate: true
+
+      def validate(%__MODULE__{from: from, to: to}) when from <= to, do: :ok
+
+      def validate(%__MODULE__{from: from, to: to}),
+        do: {:error, Errors.domain(__MODULE__, :inverted, %{from: from, to: to})}
+    end
+
+    use Core.Union,
+      variants: [{Core.Codec.PluginVariantsTest.Span.Within, "within"}]
+  end
+
+  defmodule SpanPlugin do
+    use Core.Codec.Plugin,
+      union: Span
+  end
+
+  defmodule Fieldless do
+    use Core.Struct,
+      fields: [point: [typespec: {integer(), integer()}]]
+  end
+
+  defmodule FieldlessFamily do
+    use Core.Union,
+      variants: [{Core.Codec.PluginVariantsTest.Fieldless, "fieldless"}]
+  end
+
   defmodule Facade do
     use Core.Codec.Facade,
       prim: Core.CodecFixture.Prim.Internal,
-      plugins: [ShapePlugin, PetPlugin, DrawingPlugin, MoodPlugin]
+      plugins: [ShapePlugin, PetPlugin, DrawingPlugin, MoodPlugin, SpanPlugin]
   end
 
   describe "dump" do
@@ -276,6 +309,17 @@ defmodule Core.Codec.PluginVariantsTest do
       assert {:error, %Error{code: :unknown_tag}} = Facade.load(Pet.Cat, %{"kind" => "dog", "name" => "Шарик"})
     end
 
+    test "вариант с validate: — проверка после полей" do
+      assert Facade.load(Span, %{"type" => "within", "content" => %{"from" => 1, "to" => 2}}) ==
+               {:ok, %Span.Within{from: 1, to: 2}}
+
+      assert {:error, %Error{module: Span.Within, ns: :struct_fixture, code: :inverted, parent: nil}} =
+               Facade.load(Span, %{"type" => "within", "content" => %{"from" => 2, "to" => 1}})
+
+      assert {:error, %Error{module: Span.Within, ns: :struct_fixture, code: :inverted}} =
+               Facade.load(Span.Within, %{"type" => "within", "content" => %{"from" => 2, "to" => 1}})
+    end
+
     test "ошибка поля и ручного варианта — итог" do
       assert {:error, %Error{ns: :prim}} = Facade.load(Pet, %{"kind" => "cat", "name" => ""})
 
@@ -379,6 +423,25 @@ defmodule Core.Codec.PluginVariantsTest do
       wire = Facade.dump(%Shape.Circle{radius: 5})
 
       assert Redump.run(wire, {:tagged, %{"circle" => {:map, %{}}}}, Facade) == wire
+    end
+  end
+
+  describe "typespec: в варианте" do
+    test "union: — CompileError с именем поля варианта" do
+      error =
+        assert_raise CompileError, fn ->
+          Code.eval_quoted(
+            quote do
+              defmodule Core.Codec.PluginVariantsTest.FieldlessPlugin do
+                use Core.Codec.Plugin,
+                  union: Core.Codec.PluginVariantsTest.FieldlessFamily
+              end
+            end
+          )
+        end
+
+      assert error.description =~
+               "Core.Codec.PluginVariantsTest.Fieldless: поле point — поле без wire: значение невыводимо"
     end
   end
 

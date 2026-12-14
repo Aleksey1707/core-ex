@@ -6,6 +6,28 @@ defmodule Core.ViewTest do
   alias Core.ViewFixture.InCodec
   alias Core.ViewFixture.OutCodec
 
+  defmodule IntervalPlugin do
+    @moduledoc false
+
+    use Core.Codec.Plugin,
+      types: [Core.StructFixture.Interval]
+  end
+
+  defmodule IntervalView do
+    @moduledoc false
+
+    use Core.View,
+      fields: [interval: [jsonb: Core.StructFixture.Interval]]
+  end
+
+  defmodule IntervalFacade do
+    @moduledoc false
+
+    use Core.Codec.Facade,
+      prim: Core.CodecFixture.Prim.Internal,
+      plugins: [IntervalPlugin, IntervalView.Codec]
+  end
+
   @uuid "550e8400-e29b-41d4-a716-446655440000"
   @hex "550e8400e29b41d4a716446655440000"
   @at ~U[2024-06-01 12:00:00Z]
@@ -190,6 +212,12 @@ defmodule Core.ViewTest do
 
       assert measured == OutCodec.dump(ViewFixture.MeasuredAt.new!(@measured_at))
       assert same == measured
+    end
+
+    test "read-путь: jsonb типа с validate: проверку не зовёт" do
+      view = %IntervalView{interval: %{"from" => 2, "to" => 1}}
+
+      assert IntervalView.Codec.dump(view, IntervalFacade) == %{interval: %{"from" => 2, "to" => 1}}
     end
 
     test "jsonb: Type и list: [jsonb: Type] переводятся по выведенной спеке типа" do
@@ -496,6 +524,12 @@ defmodule Core.ViewTest do
 
       assert_raise CompileError, ~r/ровно один из/, fn ->
         define(fields: [id: [optional: true]])
+      end
+    end
+
+    test "typespec: — вид вне allowlist View" do
+      assert_raise CompileError, ~r/^View: fields: value: вид typespec: недопустим в хосте «View»/, fn ->
+        define(quote(do: [fields: [value: [typespec: term()]]]))
       end
     end
 

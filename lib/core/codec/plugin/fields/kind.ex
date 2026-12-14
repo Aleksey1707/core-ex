@@ -314,6 +314,11 @@ defmodule Core.Codec.Plugin.Fields.Kind do
     end
   end
 
+  # Вид без wire до генерации не доходит: `use Core.Codec.Plugin` отвергает его с именем поля
+  # (`Core.Codec.Plugin.Fields`). Клауза — предохранитель на случай нового пути генерации.
+  defp tag({:typespec, _ast}, _operation),
+    do: raise(CompileError, description: "#{@label}: вид typespec: — поле без wire: значение невыводимо")
+
   # Операция берётся из строки таблицы один раз: второй разбор вида — только через `tag/2`.
   defp tag(spec, operation) do
     kind = elem(spec, 0)

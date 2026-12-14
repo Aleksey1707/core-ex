@@ -26,6 +26,28 @@ defmodule Core.Es.Event.PayloadTest do
       ]
   end
 
+  defmodule IntervalCodec do
+    @moduledoc false
+
+    use Core.Codec.Plugin,
+      types: [Core.StructFixture.Interval]
+  end
+
+  defmodule EntityFacade do
+    @moduledoc false
+
+    use Core.Codec.Facade,
+      prim: Core.CodecFixture.Prim.Internal,
+      plugins: [IntervalCodec]
+  end
+
+  defmodule EntityPayload do
+    @moduledoc false
+
+    use Core.Es.Event.Payload,
+      fields: [interval: [entity: Core.StructFixture.Interval]]
+  end
+
   @at ~U[2026-09-14 01:25:49Z]
 
   describe "use Core.Es.Event.Payload" do
@@ -67,6 +89,49 @@ defmodule Core.Es.Event.PayloadTest do
                    end
     end
 
+    test "validate: — CompileError: событие — факт, история чинится апкастом тега или миграцией строк" do
+      error =
+        assert_raise CompileError, ~r/^Es\.Event\.Payload: validate: событие — факт: правило/, fn ->
+          Code.eval_quoted(
+            quote do
+              defmodule Core.Es.Event.PayloadTest.Validated do
+                use Core.Es.Event.Payload,
+                  fields: [name: [prim: Core.EsFixture.Account.Name]],
+                  validate: true
+              end
+            end
+          )
+        end
+
+      assert Exception.message(error) =~ "апкастом тега или миграцией строк, а не флагом «не проверять»"
+    end
+
+    test "вложенная entity: с validate: не отвергается — её грузит свой плагин" do
+      interval = %Core.StructFixture.Interval{from: 1, to: 2}
+
+      assert EntityPayload.new(interval) == %EntityPayload{interval: interval}
+
+      assert IntervalCodec.load(Core.StructFixture.Interval, %{"from" => 1, "to" => 2}, InCodec) ==
+               {:ok, interval}
+    end
+
+    test "entity: на тип с typespec: — CompileError с именами типа и поля" do
+      error =
+        assert_raise CompileError, fn ->
+          Code.eval_quoted(
+            quote do
+              defmodule Core.Es.Event.PayloadTest.TypespecEntity do
+                use Core.Es.Event.Payload,
+                  fields: [value: [entity: Core.StructFixture.Typed]]
+              end
+            end
+          )
+        end
+
+      assert error.description =~
+               "entity: Core.StructFixture.Typed: поле state — поле без wire: значение невыводимо"
+    end
+
     test "destroyable: — CompileError" do
       assert_raise CompileError, ~r/^Es.Event.Payload: fields: name: destroyable: удалён/, fn ->
         Code.eval_quoted(
@@ -102,6 +167,21 @@ defmodule Core.Es.Event.PayloadTest do
                          defmodule Core.Es.Event.PayloadTest.ViewField do
                            use Core.Es.Event.Payload,
                              fields: [name: [view: Core.ViewFixture.Nested]]
+                         end
+                       end
+                     )
+                   end
+    end
+
+    test "typespec: в нагрузке — CompileError с именем хоста" do
+      assert_raise CompileError,
+                   ~r/^Es.Event.Payload: fields: name: вид typespec: недопустим в хосте «нагрузка события»/,
+                   fn ->
+                     Code.eval_quoted(
+                       quote do
+                         defmodule Core.Es.Event.PayloadTest.TypespecField do
+                           use Core.Es.Event.Payload,
+                             fields: [name: [typespec: term()]]
                          end
                        end
                      )
@@ -148,6 +228,47 @@ defmodule Core.Es.Event.PayloadTest do
       wire = Jason.decode!(Jason.encode!(InCodec.dump(renamed)))
 
       assert InCodec.load(Account.Event, wire) == {:ok, renamed}
+    end
+
+    test "вложенная entity: с validate: — загрузка через кодек события зовёт проверку" do
+      codec = Core.Es.Event.PayloadTest.NestedEntityCodec
+      event_mod = Module.concat(codec, Changed)
+      payload_mod = EntityPayload
+
+      {{:module, ^codec, _, _}, _binding} =
+        Code.eval_quoted(
+          quote do
+            unquote(Core.EventFixture.family_ast(codec, Changed: payload_mod))
+
+            defmodule unquote(codec) do
+              use Core.Es.Event.Codec,
+                family: unquote(Module.concat(codec, Family)),
+                type: "nested_entity",
+                tags: %{unquote(event_mod) => "nested_entity.changed"}
+            end
+          end
+        )
+
+      interval = %Core.StructFixture.Interval{from: 1, to: 2}
+
+      event =
+        event_mod.new(
+          payload_mod.new(interval),
+          Core.EventFixture.AggID.new(),
+          Version.new!(3),
+          Core.EventFixture.ActorID.new(),
+          Core.Es.Event.At.new!(@at)
+        )
+
+      wire = codec.dump(event, EntityFacade)
+      assert wire["payload"] == %{"interval" => %{"from" => 1, "to" => 2}}
+      assert codec.load(event_mod, wire, EntityFacade) == {:ok, event}
+
+      invalid = %{event | payload: payload_mod.new(%Core.StructFixture.Interval{from: 2, to: 1})}
+      wire = codec.dump(invalid, EntityFacade)
+
+      assert {:error, %Error{module: Core.StructFixture.Interval, ns: :struct_fixture, code: :inverted}} =
+               codec.load(event_mod, wire, EntityFacade)
     end
 
     test "ошибка поля нагрузки — ошибка load" do

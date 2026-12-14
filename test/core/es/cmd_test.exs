@@ -121,6 +121,39 @@ defmodule Core.Es.CmdTest do
                Enum.find(types, &match?({:type, {:write_t, _, []}}, &1))
     end
 
+    test "typespec: в поле команды — AST в t и write_t, by и at обязательны" do
+      {:ok, types} = Code.Typespec.fetch_types(Core.StructFixture.TypedCommand)
+
+      assert {:type, {:t, {:type, _, :map, entries}, []}} = Enum.find(types, &match?({:type, {:t, _, []}}, &1))
+
+      assert Enum.any?(
+               entries,
+               &match?({:type, _, :map_field_exact, [{:atom, _, :value}, {:type, _, :atom, []}]}, &1)
+             )
+
+      assert {:type, {:write_t, {:user_type, _meta, :t, []}, []}} =
+               Enum.find(types, &match?({:type, {:write_t, _, []}}, &1))
+
+      assert_raise ArgumentError, ~r/:by, :at/, fn -> struct!(Core.StructFixture.TypedCommand, []) end
+    end
+
+    test "без typespec: и ПДн-мест — прежний t() :: t()" do
+      {:ok, types} = Code.Typespec.fetch_types(Core.StructFixture.PlainCommand)
+
+      assert {:type, {:t, {:user_type, _meta, :t, []}, []}} = Enum.find(types, &match?({:type, {:t, _, []}}, &1))
+
+      assert {:type, {:write_t, {:user_type, _write_meta, :t, []}, []}} =
+               Enum.find(types, &match?({:type, {:write_t, _, []}}, &1))
+
+      assert_raise ArgumentError, ~r/:by, :at/, fn -> struct!(Core.StructFixture.PlainCommand, []) end
+    end
+
+    test "personal: true над typespec: — CompileError" do
+      error = compile_error(PersonalTyped, stamped(value: [typespec: {:term, [], []}, personal: true]))
+
+      assert error =~ "personal: у поля вида typespec: нет ПДн-мест"
+    end
+
     test "без defstruct — CompileError" do
       assert_raise CompileError, ~r/команда — struct: нет defstruct/, fn ->
         compile(NoStruct, nil, nil)

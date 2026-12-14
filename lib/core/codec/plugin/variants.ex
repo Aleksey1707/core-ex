@@ -194,9 +194,15 @@ defmodule Core.Codec.Plugin.Variants do
 
     source =
       case kind do
-        :prim -> :prim
-        :manual -> :manual
-        :domain -> {:domain, domain_fields!(mod, place, where)}
+        :prim ->
+          :prim
+
+        :manual ->
+          :manual
+
+        :domain ->
+          fields = domain_fields!(mod, place, where)
+          {:domain, Fields.check_wire!(mod, fields)}
       end
 
     {mod, address, place, source}

@@ -15,7 +15,7 @@ defmodule Core.Field.Spec do
   # `plugin` — набор видов, которые кодирует Codec-плагин по декларациям типов; полей он больше не
   # объявляет, поэтому разбора в этой роли нет.
   @host_kinds [
-    struct: @base_kinds,
+    struct: @base_kinds ++ [:typespec],
     plugin: @base_kinds,
     payload: @base_kinds,
     labels: @base_kinds,
@@ -52,6 +52,7 @@ defmodule Core.Field.Spec do
           | {:set, spec()}
           | {:map, spec(), spec()}
           | {:type, atom()}
+          | {:typespec, Macro.t()}
           | {:view, module()}
           | {:form, atom()}
           | {:jsonb, module() | {module(), atom()}}
@@ -341,6 +342,10 @@ defmodule Core.Field.Spec do
   defp kind_spec!(:type, type, _mode, where) do
     Helper.Opts.reject!(where, "неизвестный type: #{inspect(type)}, ожидается один из #{inspect(@type_values)}")
   end
+
+  # AST типа — значение опции: не вычисляется и не проверяется, в `@type t` и `write_t` уходит как
+  # есть, алиасы разрешает компилятор в модуле структуры.
+  defp kind_spec!(:typespec, ast, :struct, _where), do: {:typespec, ast}
 
   defp element_spec!(label, role, inner, mode, where) do
     if not Keyword.keyword?(inner),

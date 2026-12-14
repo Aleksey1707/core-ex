@@ -342,12 +342,193 @@ defmodule Core.StructTest do
     end
   end
 
+  describe "typespec:" do
+    test "AST попадает в @type t и write_t как есть, локальный @type и алиас разрешаются в модуле" do
+      {:ok, types} = Code.Typespec.fetch_types(StructFixture.Typed)
+
+      assert struct_type_fields(types) == %{
+               state: "state()",
+               name: "Core.StructFixture.Name.t()",
+               pair: "{atom(), integer()}",
+               note: "term() | nil"
+             }
+
+      assert struct_type_fields(types, :write_t) == %{
+               state: "state()",
+               name: "Core.StructFixture.Name.t()",
+               pair: "{atom(), integer()}",
+               note: "term() | nil"
+             }
+
+      {:ok, types} = Code.Typespec.fetch_types(StructFixture.TypedPersonal)
+
+      assert struct_type_fields(types) == %{
+               holder: "Core.PrimFixture.Personal.t() | Core.Es.Personal.Destroyed.t()",
+               state: "atom() | nil"
+             }
+
+      assert struct_type_fields(types, :write_t) == %{
+               holder: "Core.PrimFixture.Personal.t()",
+               state: "atom() | nil"
+             }
+    end
+
+    test "default: — литерал, выражение Prim, кортеж и атрибут модуля" do
+      assert struct!(StructFixture.Typed, []) == %{
+               __struct__: StructFixture.Typed,
+               state: :online,
+               name: Name.new!("склад"),
+               pair: {:ok, 1},
+               note: nil
+             }
+    end
+
+    test "default: вычисляется один раз при сборке модуля" do
+      {{:module, mod, _binary, _result}, _binding} =
+        Code.eval_string("""
+        defmodule Core.StructTest.TypedOnce do
+          use Core.Struct, fields: [value: [typespec: integer(), default: :erlang.unique_integer()]]
+        end
+        """)
+
+      assert struct!(mod, []).value == struct!(mod, []).value
+    end
+
+    test "default: nil без optional: true — CompileError" do
+      assert_raise CompileError,
+                   ~r/^Struct: fields: value: default: nil без optional: true/,
+                   fn -> define(quote(do: [fields: [value: [typespec: atom(), default: nil]]])) end
+    end
+
+    test "секретный Prim в default: — CompileError" do
+      assert_raise CompileError,
+                   ~r/^Struct: fields: value: default: значение Prim .*Email с personal: true или sensitive: /,
+                   fn ->
+                     Code.eval_string("""
+                     defmodule Core.StructTest.TypedSecret do
+                       defmodule Email do
+                         use Core.Prim.String, name: "Почта", max_len: 50, personal: true
+                       end
+
+                       use Core.Struct, fields: [value: [typespec: Email.t(), default: Email.new!("a@b.c")]]
+                     end
+                     """)
+                   end
+    end
+
+    test "personal: над полем вида — CompileError" do
+      assert_raise CompileError,
+                   ~r/^Struct: fields: value: personal: у поля вида typespec: нет ПДн-мест/,
+                   fn -> define(quote(do: [fields: [value: [typespec: term(), personal: true]]])) end
+    end
+
+    test "personal: над поддеревом с видом — CompileError" do
+      assert_raise CompileError,
+                   ~r/^Struct: fields: values: list: personal: у поля вида typespec: нет ПДн-мест/,
+                   fn -> define(quote(do: [fields: [values: [list: [typespec: term(), personal: true]]]])) end
+
+      assert_raise CompileError,
+                   ~r/^Struct: fields: values: personal: у поля вида typespec: нет ПДн-мест/,
+                   fn -> define(quote(do: [fields: [values: [list: [typespec: term()], personal: true]]])) end
+    end
+  end
+
   describe "events:" do
     test "ключ events можно не указывать: пустая коллекция событий" do
       name = Name.new!("Склад")
 
       assert %StructFixture.Events{name: ^name, events: []} = %StructFixture.Events{name: name}
       assert Core.Es.Events.empty?(%StructFixture.Events{name: name}.events)
+    end
+  end
+
+  describe "validate:" do
+    test "validate: true — проверка validate/1: успех и доменная ошибка" do
+      interval = struct!(StructFixture.Interval, from: 1, to: 2)
+
+      assert Core.Struct.validate(interval) == {:ok, interval}
+
+      invalid = struct!(StructFixture.Interval, from: 3, to: 2)
+
+      assert {:error, %Core.Error{code: :inverted, ns: :struct_fixture, module: StructFixture.Interval}} =
+               Core.Struct.validate(invalid)
+    end
+
+    test "validate: :name — проверка defp, Error.many как есть" do
+      window = struct!(StructFixture.Window, from: 1, to: 2)
+
+      assert Core.Struct.validate(window) == {:ok, window}
+
+      invalid = struct!(StructFixture.Window, from: 3, to: 2)
+
+      assert {:error,
+              %Core.Error{
+                code: :invalid,
+                errors: [%Core.Error{code: :from}, %Core.Error{code: :to}]
+              }} = Core.Struct.validate(invalid)
+    end
+
+    test "тип без validate: — {:ok, struct}" do
+      point = %StructFixture.Point{x: 1}
+
+      assert Core.Struct.validate(point) == {:ok, point}
+    end
+
+    test "проверка получает тип чтения: %Destroyed{} на ПДн-месте" do
+      value = struct!(StructFixture.PersonalValidated, email: %Core.Es.Personal.Destroyed{})
+
+      assert Core.Struct.validate(value) == {:ok, value}
+    end
+
+    test "неверный возврат проверки — ArgumentError с модулем и значением" do
+      value = struct!(StructFixture.BadReturn, value: 1)
+
+      assert_raise ArgumentError,
+                   ~r/^Struct: validate: Core\.StructFixture\.BadReturn вернула :bad, ожидается :ok или/,
+                   fn -> Core.Struct.validate(value) end
+    end
+
+    test "литерал %S{} и struct! проверку не зовут" do
+      assert %StructFixture.Interval{from: 2, to: 1} = %StructFixture.Interval{from: 2, to: 1}
+      assert %StructFixture.Interval{from: 2, to: 1} = struct!(StructFixture.Interval, from: 2, to: 1)
+    end
+  end
+
+  describe "отказы validate:" do
+    test "validate: true без функции validate/1 — CompileError" do
+      assert_raise CompileError, ~r/Struct: validate: .* не объявляет validate\/1/, fn ->
+        define(fields: [name: [prim: Name]], validate: true)
+      end
+    end
+
+    test "validate: на defmacrop validate — CompileError: макрос не проверка" do
+      assert_raise CompileError, ~r/Struct: validate: .* не объявляет validate\/1/, fn ->
+        Code.eval_quoted(
+          quote do
+            defmodule Core.StructTest.MacroValidate do
+              use Core.Struct,
+                fields: [name: [prim: Core.StructFixture.Name]],
+                validate: true
+
+              defmacrop validate(_struct), do: :ok
+            end
+          end
+        )
+      end
+    end
+
+    test "validate: :name без функции name/1 — CompileError" do
+      assert_raise CompileError, ~r/Struct: validate: .* не объявляет check\/1/, fn ->
+        define(fields: [name: [prim: Name]], validate: :check)
+      end
+    end
+
+    test "validate: не true и не имя — CompileError" do
+      for value <- [false, nil, "validate", 1] do
+        assert_raise CompileError,
+                     ~r/^Struct: validate: ожидается true или имя функции \(атом\), получено /,
+                     fn -> define(fields: [name: [prim: Name]], validate: value) end
+      end
     end
   end
 
