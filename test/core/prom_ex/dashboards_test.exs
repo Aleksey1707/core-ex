@@ -1,7 +1,5 @@
 defmodule Core.PromEx.DashboardsTest do
-  # assert_form!/3 объявляет метрики плагинов PromEx: Phoenix, Ecto и Oban заодно ставят
-  # telemetry-прокси (глобальное состояние узла). Модуль синхронный, поставленные обработчики
-  # снимаются в on_exit.
+  # Модуль синхронный: поставленные обработчики снимаются в on_exit.
   use ExUnit.Case,
     async: false
 
@@ -65,10 +63,10 @@ defmodule Core.PromEx.DashboardsTest do
       assert dashboard["uid"] == default["uid"]
     end
 
-    test "refresh — умолчание 15s, переопределяется dashboard_assigns/0" do
+    test "refresh: подсистемы — 15s и dashboard_assigns/0, штатный beam — 5s upstream" do
       assert Jason.decode!(Dashboards.render(PromExFixture.Outbox, :outbox))["refresh"] == "15s"
       assert Jason.decode!(Dashboards.render(PromExFixture.Tuned, :outbox))["refresh"] == "30s"
-      assert Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))["refresh"] == "15s"
+      assert Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))["refresh"] == "5s"
     end
 
     test "префикс и единица длительности — из опций плагина в plugins/0" do
@@ -543,7 +541,7 @@ defmodule Core.PromEx.DashboardsTest do
     end
 
     @tag :tmp_dir
-    test "каталог: нарушения с именем файла, штатные выгрузки проверяются", %{tmp_dir: dir} do
+    test "каталог: нарушения с именем файла, штатные выгрузки исключены", %{tmp_dir: dir} do
       growing =
         panel("state-timeline", "Up", [target(~s(my_app_prom_ex_beam_stats_process_count{type="normal"}), "{{type}}")])
 
@@ -552,7 +550,6 @@ defmodule Core.PromEx.DashboardsTest do
       File.write!(Path.join(dir, "outbox.json"), Dashboards.render(PromExFixture.Outbox, :outbox))
 
       assert Dashboards.form_violations(PromExFixture.Outbox, dir) == [
-               %{dashboard: "beam.json", panel: "Up", rule: :state_timeline, labels: ["type"]},
                %{dashboard: "domain.json", panel: "Up", rule: :state_timeline, labels: ["type"]}
              ]
     end

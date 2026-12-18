@@ -1,7 +1,7 @@
 defmodule Core.PromEx.Dashboards do
   @moduledoc """
   Дашборды подсистем библиотеки и штатные дашборды PromEx: рендер шаблонов `priv/dashboards/*.json.eex`
-  и `priv/dashboards/standard/*.json.eex` для модуля PromEx приложения (ADR-0089, ADR-0116).
+  и шаблонов `:prom_ex` для модуля PromEx приложения (ADR-0089, ADR-0121).
 
   Рендер идёт через `PromEx.DashboardRenderer`. Параметры шаблона собираются по возрастанию приоритета:
 
@@ -30,7 +30,7 @@ defmodule Core.PromEx.Dashboards do
 
   | Дашборд | Плагин | Параметр | Умолчание |
   |---|---|---|---|
-  | все | — | `dashboard_refresh` | `"15s"` — интервал обновления дашборда в Grafana |
+  | дашборды подсистем | — | `dashboard_refresh` | `"15s"` — интервал обновления дашборда в Grafana |
   | `outbox` | `Core.Outbox.PromEx` | `outbox_metric_prefix` | `metric_prefix:` плагина, `"<otp_app>_prom_ex_outbox"` |
   | | | `outbox_duration_unit` | `duration_unit:` плагина (мн. ч.) или `"milliseconds"` |
   | | | `outbox_duration_axis_unit` | единица оси Grafana по `duration_unit:` плагина, `"ms"` |
@@ -66,15 +66,16 @@ defmodule Core.PromEx.Dashboards do
   регулярки. Система внешнего вызова у дашборда `external` — переменная `system`.
 
   Штатные дашборды PromEx (`standard/0`) — `application`, `beam`, `phoenix`, `ecto`, `oban` — core
-  рендерит из своих шаблонов рядом с дашбордами подсистем; подстановки те же: `otp_app`, `title`,
-  `uid`, datasource, `refresh` и префиксы метрик штатных плагинов. Миграции legacy-панелей и
-  исправлений по заголовкам в пути штатных дашбордов нет: их форма задана шаблоном. Штатный дашборд
+  рендерит из шаблонов `:prom_ex` как есть (ADR-0121); подстановки те же: `otp_app`, `title`, `uid`,
+  datasource и префиксы метрик штатных плагинов. Миграции legacy-панелей и исправлений по заголовкам
+  в пути штатных дашбордов нет: форма, единицы и `refresh` заданы upstream-шаблоном. Штатный дашборд
   входит в `defaults/1` по наличию его плагина в `plugins/0`. `uid` штатного дашборда — как у
   подсистемного: от `otp_app` и имени, а не от `title` и имени модуля PromEx.
 
   Выгрузку в каталог дашбордов приложения делает `mix core.dashboards.export`; совпадение выгрузок
   с текущим рендером проверяют `stale/2` и вариант для теста `assert_fresh!/2`, форму панелей и
-  имена серий всех дашбордов каталога — `form_violations/3` и `assert_form!/3`, выгрузку вне набора
+  имена серий дашбордов подсистем и доменных дашбордов каталога — `form_violations/3` и
+  `assert_form!/3` (выгрузки штатных дашбордов проверкой не охватываются), выгрузку вне набора
   `defaults/1` (файл остался после смены `plugins/0`) — `surplus/2` и `assert_no_surplus!/2`.
   """
 
@@ -221,8 +222,9 @@ defmodule Core.PromEx.Dashboards do
     oban: %{plugin: PromEx.Plugins.Oban, label: "PromEx Oban Dashboard"}
   ]
   @standard_names Keyword.keys(@standard)
+  @standard_files MapSet.new(@standard_names, &"#{&1}.json")
   @all_names @names ++ @standard_names
-  @dashboard_plugins Map.new(@dashboards ++ @standard, fn {name, %{plugin: plugin}} ->
+  @dashboard_plugins Map.new(@dashboards, fn {name, %{plugin: plugin}} ->
                        {"#{name}.json", plugin}
                      end)
   @assign_keys for {_name, %{prefix: prefix}} <- @dashboards,
@@ -284,10 +286,11 @@ defmodule Core.PromEx.Dashboards do
   Отрендерить дашборд `name` — подсистемы библиотеки или штатный PromEx — для модуля PromEx
   приложения; JSON выгрузки.
 
-  Штатный дашборд рендерится из шаблона core `priv/dashboards/standard/<имя>.json.eex`.
+  Штатный дашборд рендерится из шаблона `:prom_ex` `<имя>.json.eex` как есть: без миграции
+  legacy-панелей и без исправлений по заголовкам.
 
   `ArgumentError` — в `dashboard_assigns/0` нет `datasource_id`, `app_title` не непустая строка,
-  параметры дали невалидный JSON или шаблона core нет.
+  параметры дали невалидный JSON или шаблона `:prom_ex` нет.
   """
   @spec render(module(), dashboard_name()) :: String.t()
 
@@ -321,20 +324,15 @@ defmodule Core.PromEx.Dashboards do
     otp_app = prom_ex.__otp_app__()
     %{label: label} = Keyword.fetch!(@standard, name)
 
-    dashboard =
-      :core
-      |> DashboardRenderer.build("dashboards/standard/#{name}.json", otp_app)
-      |> template!(prom_ex, name)
-      |> DashboardRenderer.merge_assigns(dashboard_refresh())
-      |> DashboardRenderer.merge_assigns(prom_ex.dashboard_assigns())
-      |> merge_identity(prom_ex, name, label)
-      |> check_datasource!(prom_ex)
-      |> render_template()
-      |> DashboardRenderer.decode_dashboard()
-
-    dashboard
-    |> decoded!(prom_ex, name)
-    |> Jason.encode!()
+    :prom_ex
+    |> DashboardRenderer.build("#{name}.json", otp_app)
+    |> template!(prom_ex, name)
+    |> DashboardRenderer.merge_assigns(prom_ex.dashboard_assigns())
+    |> merge_identity(prom_ex, name, label)
+    |> check_datasource!(prom_ex)
+    |> render_template()
+    |> DashboardRenderer.decode_dashboard()
+    |> rendered!(prom_ex, name)
   end
 
   defp dashboard_refresh, do: [dashboard_refresh: "15s"]
@@ -442,11 +440,6 @@ defmodule Core.PromEx.Dashboards do
        do: json
 
   defp rendered!(%DashboardRenderer{error: error}, prom_ex, name), do: render_error!(error, prom_ex, name)
-
-  defp decoded!(%DashboardRenderer{valid_json?: true, decoded_dashboard: decoded}, _prom_ex, _name),
-    do: decoded
-
-  defp decoded!(%DashboardRenderer{error: error}, prom_ex, name), do: render_error!(error, prom_ex, name)
 
   defp render_error!(error, prom_ex, name) do
     raise ArgumentError,
@@ -848,10 +841,11 @@ defmodule Core.PromEx.Dashboards do
 
   `source` — каталог дашбордов (`*.json`, имя дашборда в нарушении — имя файла) либо один дашборд
   `{имя, декодированный JSON}`. Каталога нет — `ArgumentError`: проверка пустоты прошла бы
-  вхолостую. Проверяются все файлы каталога, включая выгрузки штатных дашбордов PromEx: их форма
-  задана шаблоном core и подчиняется той же норме.
+  вхолостую. Проверяются все файлы каталога, кроме выгрузок штатных дашбордов PromEx
+  (`standard/0`): их рендерит `:prom_ex` как есть, поэтому ни правила формы, ни сверка серий к ним
+  не применяются (ADR-0121).
 
-  У выгрузки известного имени (`names/0`, `standard/0`) каждый PromQL сверяется с метриками,
+  У выгрузки известного имени (`names/0`) каждый PromQL сверяется с метриками,
   объявленными её плагином и `PromEx.Plugins.PromEx`, с опциями из `plugins/0` (умолчание
   `otp_app:` перекрывается опциями плагина, как в `PromEx.init_plugins/3`). Понимаются селектор
   `metric{...}`, `__name__="...|..."` с якорной сверкой каждой альтернативы и `label_values(...)` в
@@ -860,8 +854,7 @@ defmodule Core.PromEx.Dashboards do
   `plugins/0`, и файл другого имени пропускаются.
 
   Объявления строятся вызовом `event_metrics/1`, `polling_metrics/1` и `manual_metrics/1` — как при
-  старте PromEx: `PromEx.Plugins.Phoenix`, `Ecto` и `Oban` заодно ставят telemetry-прокси.
-  Повторный вызов получает `{:error, :already_exists}`, поэтому обработчики не дублируются.
+  старте PromEx.
 
   Проверяются запросы панелей (и панелей свёрнутых рядов) с метриками плагинов модуля PromEx:
   префикс `<otp_app>_prom_ex_` (умолчание `PromEx.metric_prefix/2` у каждого плагина) и
@@ -900,7 +893,12 @@ defmodule Core.PromEx.Dashboards do
   def form_violations(prom_ex, source, opts \\ []) when is_atom(prom_ex) and is_list(opts) do
     prefixes = metric_prefixes(prom_ex)
     fixed = @fixed_labels ++ Keyword.fetch!(opts, :fixed_labels)
-    sources = form_sources(source)
+
+    sources =
+      for {name, dashboard} <- form_sources(source),
+          not MapSet.member?(@standard_files, Path.basename(name)),
+          do: {name, dashboard}
+
     declarations = metric_declarations(prom_ex, sources)
 
     violations =
@@ -926,11 +924,8 @@ defmodule Core.PromEx.Dashboards do
   с перечнем нарушений — дашборд, панель, правило, растущие метки или имена серий. `source` и опции
   (`fixed_labels:`) — как у `form_violations/3`.
 
-  Как и `form_violations/3`, извлечение объявлений вызывает `event_metrics/1`, `polling_metrics/1` и
-  `manual_metrics/1` плагинов: `Phoenix`, `Ecto` и `Oban` заодно ставят telemetry-прокси —
-  глобальное состояние узла. Повторный вызов получает `{:error, :already_exists}`, дубликатов нет;
-  тестовый модуль, зовущий проверку, SHOULD быть синхронным и снимать поставленные обработчики в
-  `on_exit`.
+  Выгрузки штатных дашбордов PromEx (`standard/0`) проверкой не охватываются: ни правила формы,
+  ни сверка серий к ним не применяются.
 
       test "форма панелей" do
         Core.PromEx.Dashboards.assert_form!(ProjectApp.PromEx, "deploy/monitoring/grafana/dashboards")

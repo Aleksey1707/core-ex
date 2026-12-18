@@ -637,58 +637,27 @@ PromEx — одной задачей `mix core.dashboards.export`.
 
 - Штатный набор — `standard/0`: `application`, `beam`, `phoenix`, `ecto`, `oban`.
   `defaults/1` включает дашборд по наличию его плагина в `plugins/0`; набор подсистем — по
-  плагинам `Core.*.PromEx` и их опциям (ADR-0089, ADR-0116).
-- Штатный дашборд рендерится из шаблона core `priv/dashboards/standard/<имя>.json.eex` тем же
-  `PromEx.DashboardRenderer`, что и дашборд подсистемы: `otp_app`, `title`, `uid`, datasource,
-  `dashboard_refresh` и префиксы метрик штатных плагинов — от модуля PromEx приложения. `uid` — от
-  `otp_app` и имени, не от `title` и имени модуля PromEx.
-- Шаблон штатного дашборда хранит панели в форме Grafana 11: `timeseries` вместо legacy `graph`,
-  без мёртвых аннотаций и демо-значений переменных. Форму задаёт шаблон; миграции legacy-панелей и
-  исправлений по заголовкам в пути штатных дашбордов нет.
-- Обновление `:prom_ex` MUST NOT менять штатные дашборды молча. SHA-256 upstream-шаблонов штатного
-  набора (`application`, `beam`, `phoenix`, `ecto`, `oban`) зафиксированы в тестовых данных по
-  имени файла (`test/support/prom_ex_template_sentinel.ex`, ADR-0116); расхождение роняет тест с
-  перечнем изменившихся шаблонов и командой сравнения версий. Порядок разбора: diff upstream,
-  перенос изменений в шаблоны core, затем отдельный осознанный коммит сумм
-  (`Core.PromExTemplateSentinel.snippet/0` печатает литерал). Обновление сумм по
-  `UPDATE_*`-переменной MUST NOT.
-
-```elixir
-# плохо — обновить суммы под текущий :prom_ex без разбора upstream
-# хорошо — diff upstream, перенос изменений в шаблон core, затем отдельный коммит сумм
-Core.PromExTemplateSentinel.snippet()
-```
-
-  Проверяется: `test/core/prom_ex/prom_ex_template_sentinel_test.exs` — подмена суммы или файла
-  шаблона роняет тест с перечнем изменившихся шаблонов и командой сравнения версий.
-- Форма панелей штатного дашборда — та же норма, что у дашбордов подсистем и доменных
-  (`deps/core/docs/rules/app/21-observability.md`, «Форма панелей»): `assert_form!/3` их не
-  исключает по имени файла. Сводка несёт легенду и не несёт растущую метку; график с растущей
-  меткой — таблица справа и фильтр переменной дашборда (`multi`, All, `allValue: ".*"`).
-  Переменные шаблона выбирают метки, по которым он строит серии: `method`, `path`, `transport`,
-  `command`, `source`, `state`, `worker`, `queue`, `circuit_breaker`.
-- `assert_form!/3` сверяет PromQL панелей и `label_values` переменных с метриками, которые
-  объявляет плагин дашборда и `PromEx.Plugins.PromEx`. Понимаются селектор `metric{...}`,
-  `__name__=~"…"` (каждая альтернатива — якорно, как в PromQL) и `label_values(...)`; голая
-  метрика без `{...}` (в том числе чужой или опечатанный префикс) — нарушение `:query_form`,
-  необъявленная метрика — `:undeclared_metric`, молчаливого пропуска нет. Опции плагина берутся
-  из `plugins/0` с умолчанием `otp_app:` — как в `PromEx.init_plugins/3`; дашборд плагина,
-  которого в `plugins/0` нет, пропускается. Объявления строятся вызовами `event_metrics/1`,
-  `polling_metrics/1`, `manual_metrics/1`: `Ecto`, `Phoenix` и `Oban` заодно ставят
-  telemetry-прокси, повторный вызов получает `{:error, :already_exists}`, и обработчики не
-  дублируются. Проверяется: `test/core/prom_ex/dashboards_test.exs`,
+  плагинам `Core.*.PromEx` и их опциям (ADR-0089, ADR-0121).
+- Штатный дашборд рендерится из шаблона `:prom_ex` `<имя>.json.eex` тем же
+  `PromEx.DashboardRenderer`, что и дашборд подсистемы, и отдаётся как есть: `otp_app`, `title`,
+  `uid`, datasource и префиксы метрик штатных плагинов — от модуля PromEx приложения, а форма
+  панелей, единицы и `refresh` — upstream. `uid` — от `otp_app` и имени, не от `title` и имени
+  модуля PromEx. Миграции legacy-панелей и исправлений по заголовкам в пути штатных дашбордов нет;
+  копий upstream-шаблонов core не хранит. Обновление `:prom_ex` меняет выгрузки молча; расхождение
+  выгрузки потребителя с новым рендером ловит его `assert_fresh!/2`.
+- Выгрузки штатных дашбордов `assert_form!/3` не проверяет: ни правила формы панелей
+  (`deps/core/docs/rules/app/21-observability.md`, «Форма панелей»), ни сверка серий к ним не
+  применяются — upstream отдаётся как есть, включая его дефекты.
+- `assert_form!/3` сверяет PromQL панелей и `label_values` переменных дашбордов подсистем с
+  метриками, которые объявляет плагин дашборда и `PromEx.Plugins.PromEx`. Понимаются селектор
+  `metric{...}`, `__name__=~"…"` (каждая альтернатива — якорно, как в PromQL) и
+  `label_values(...)`; голая метрика без `{...}` (в том числе чужой или опечатанный префикс) —
+  нарушение `:query_form`, необъявленная метрика — `:undeclared_metric`, молчаливого пропуска
+  нет. Опции плагина берутся из `plugins/0` с умолчанием `otp_app:` — как в
+  `PromEx.init_plugins/3`; дашборд плагина, которого в `plugins/0` нет, пропускается.
+  Объявления строятся вызовами `event_metrics/1`, `polling_metrics/1`, `manual_metrics/1`.
+  Проверяется: `test/core/prom_ex/dashboards_test.exs`,
   `test/core/prom_ex/dashboards_standard_test.exs`.
-- Серия-скорость MUST нести единицу скорости Grafana: байты в секунду — `Bps`, счётчики в
-  секунду — `ops`; ответ на интервал (`increase(...)`), сводка-счётчик и таблица оставляют
-  `locale`. Панель, которую upstream PromEx рисовал с `nullPointMode: "null as zero"`, MUST нести
-  `custom.spanNulls: true`: `timeseries` Grafana 11 не заполняет разрыв нулём — `noValue`
-  действует на пустое поле целиком, а пропуски Prometheus не заполняет и трансформация;
-  `spanNulls` соединяет линию через разрыв, нули в разрыве остаются зоной стенда.
-  Проверяется: `test/core/prom_ex/dashboards_standard_test.exs`.
-- Golden-выгрузок штатных дашбордов нет: исходник — шаблон, а тест проверяет рендер с тестовыми
-  подстановками — валидный JSON, стабильный `uid`, состав и заголовки панелей, прохождение
-  `assert_form!/3`. Расхождение выгрузки потребителя с рендером по-прежнему ловит
-  `assert_fresh!/2`.
 - Дымовой тест дашбордов — тег `:grafana` и цель `make test-grafana`; стенд —
   `deploy/infra/monitoring.yml` (`make monitoring-up` / `make monitoring-down`): Prometheus
   скрейпит себя, datasource Grafana создаёт тест через HTTP API. Тест рендерит штатный набор
@@ -698,18 +667,15 @@ Core.PromExTemplateSentinel.snippet()
   проверяется на живом приложении, не в библиотеке. Переменные шаблона подставляются перед
   запросом (`$interval` — `1m`, остальные — `.*`), неудача называет дашборд, панель и запрос.
   Скриншоты и визуальное сравнение MUST NOT. Обычный `mix test` стенд не требует: тег исключён.
-- Панели штатных дашбордов, выбирающие поле по метке, несут `labelsToFields` в шаблоне:
-  `Application Name`, `Application Version`, `Application Modules Loaded`, `Application Git SHA`,
-  `Application Git Author`, `Server URL`. `OTP Major Version` остаётся без него: метрика не несёт
-  метку `version`, версия — значение.
-- `dashboard_refresh` в `dashboard_assigns/0` — интервал обновления, умолчание `"15s"`.
+- `dashboard_refresh` в `dashboard_assigns/0` — интервал обновления дашбордов подсистем, умолчание
+  `"15s"`; штатные дашборды несут `refresh` upstream.
 - `stale/2` / `assert_fresh!/2` покрывают оба набора; `surplus/2` / `assert_no_surplus!/2` —
   выгрузки вне `defaults/1` (файл остался после смены `plugins/0`). Нормы потребителя —
   `deps/core/docs/rules/app/21-observability.md`.
 - `migrate_graph_panels/1` публичная: приложение MAY применить её к своему legacy-дашборду —
   единица и подпись оси, `min`/`max`, лог-шкала, вторая ось из `seriesOverrides`, форма линии и
   легенды переносятся в `timeseries`; на мигрированном дашборде повторный вызов ничего не меняет.
-  Штатные дашборды core через неё не рендерятся: их форма — в шаблоне.
+  Штатные дашборды core через неё не рендерятся: их отдаёт `:prom_ex` как есть.
 
 ## Связанные правила
 

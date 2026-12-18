@@ -1,13 +1,10 @@
 defmodule Core.PromEx.DashboardsStandardTest do
   @moduledoc """
-  Штатные дашборды PromEx: рендер из шаблонов core, форма панелей, миграция legacy-панелей.
-
-  Golden-выгрузок нет: исходник — шаблон, а рендер проверяется структурными тестами и нормой формы.
+  Штатные дашборды PromEx: рендер из шаблонов :prom_ex как есть, исключение из проверки формы,
+  миграция legacy-панелей.
   """
 
-  # assert_form!/3 объявляет метрики плагинов PromEx: Phoenix, Ecto и Oban заодно ставят
-  # telemetry-прокси (глобальное состояние узла). Модуль синхронный, поставленные обработчики
-  # снимаются в on_exit.
+  # Модуль синхронный: поставленные обработчики снимаются в on_exit.
   use ExUnit.Case,
     async: false
 
@@ -161,61 +158,28 @@ defmodule Core.PromEx.DashboardsStandardTest do
     end
   end
 
-  test "форма панелей штатных дашбордов соблюдена" do
-    for name <- Dashboards.standard() do
-      dashboard = Dashboards.render(PromExFixture.Standard, name) |> Jason.decode!()
-
-      assert Dashboards.assert_form!(PromExFixture.Standard, {"#{name}.json", dashboard}) == :ok
-    end
-  end
-
-  test "необъявленная метрика в штатном дашборде валит проверку" do
-    panel = %{
-      "type" => "stat",
-      "title" => "Processes",
-      "options" => %{},
-      "targets" => [%{"expr" => ~s(my_app_prom_ex_beam_stats_typo{type="normal"}), "legendFormat" => "processes"}]
-    }
-
-    broken = %{"panels" => [panel], "templating" => %{"list" => []}}
-
-    error =
-      assert_raise Dashboards.FormError, fn ->
-        Dashboards.assert_form!(PromExFixture.Standard, {"beam.json", broken})
-      end
-
-    assert error.violations == [
-             %{
-               dashboard: "beam.json",
-               panel: "Processes",
-               rule: :undeclared_metric,
-               metric: "my_app_prom_ex_beam_stats_typo"
-             }
-           ]
-
-    assert Exception.message(error) =~ "my_app_prom_ex_beam_stats_typo"
+  test "штатная выгрузка вне проверки формы: нарушение формы и необъявленная метрика не находятся" do
+    assert Dashboards.form_violations(PromExFixture.Standard, {"beam.json", standard_broken()}) == []
+    assert Dashboards.assert_form!(PromExFixture.Standard, {"beam.json", standard_broken()}) == :ok
   end
 
   @tag :tmp_dir
-  test "нарушение формы в штатном дашборде называет дашборд и панель", %{tmp_dir: dir} do
-    broken = %{"panels" => [violating_panel()], "templating" => %{"list" => []}}
-    File.write!(Path.join(dir, "beam.json"), Jason.encode!(broken))
+  test "каталог: нарушения только по доменному файлу, штатная выгрузка исключена", %{tmp_dir: dir} do
+    File.write!(Path.join(dir, "beam.json"), Jason.encode!(standard_broken()))
 
-    error = assert_raise Dashboards.FormError, fn -> Dashboards.assert_form!(PromExFixture.Standard, dir) end
+    domain = %{"panels" => [violating_panel()], "templating" => %{"list" => []}}
+    File.write!(Path.join(dir, "domain.json"), Jason.encode!(domain))
 
-    assert error.violations == [%{dashboard: "beam.json", panel: "Up", rule: :state_timeline, labels: ["component"]}]
-    assert Exception.message(error) =~ "beam.json: Up — state_timeline (component)"
-  end
+    expected = [%{dashboard: "domain.json", panel: "Up", rule: :state_timeline, labels: ["component"]}]
 
-  test "в штатных дашбордах не остаётся панелей graph, мигрированы все 36" do
-    panels =
-      for name <- Dashboards.standard(),
-          dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, name)),
-          panel <- panels(dashboard),
-          do: {name, panel}
+    assert Dashboards.form_violations(PromExFixture.Standard, dir) == expected
 
-    assert for({name, panel} <- panels, panel["type"] == "graph", do: {name, panel["title"]}) == []
-    assert Enum.count(panels, fn {_name, panel} -> panel["type"] == "timeseries" end) == 36
+    error =
+      assert_raise Dashboards.FormError, fn ->
+        Dashboards.assert_form!(PromExFixture.Standard, dir)
+      end
+
+    assert error.violations == expected
   end
 
   test "заголовок и uid — от otp_app и имени, а не от title и модуля PromEx" do
@@ -224,249 +188,6 @@ defmodule Core.PromEx.DashboardsStandardTest do
     assert dashboard["title"] == "MyApp - PromEx Beam Dashboard"
     assert dashboard["uid"] == Base.encode16(:crypto.hash(:md5, "my_app/beam"))
     assert dashboard["tags"] == ["PromEx", "BEAM", "my_app"]
-  end
-
-  test "мёртвые аннотации PromEx сняты, refresh — из assigns" do
-    dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
-
-    assert Enum.map(dashboard["annotations"]["list"], & &1["type"]) == ["dashboard"]
-    assert dashboard["refresh"] == "15s"
-    assert Jason.decode!(Dashboards.render(PromExFixture.Tuned, :beam))["refresh"] == "30s"
-  end
-
-  test "beam: OTP Major Version не фильтрует несуществующую метку version" do
-    panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam)), "OTP Major Version")
-
-    refute Map.has_key?(panel, "transformations")
-  end
-
-  test "beam: Garbage Collection — вторая ось Bps с лог-шкалой и подписями" do
-    panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam)), "Garbage Collection")
-    defaults = panel["fieldConfig"]["defaults"]
-
-    assert defaults["unit"] == "ops"
-    assert defaults["custom"]["axisLabel"] == "Garbage Collections"
-
-    assert properties(panel, "Garbage Collections") == [
-             %{"id" => "custom.axisPlacement", "value" => "left"},
-             %{"id" => "unit", "value" => "ops"},
-             %{"id" => "custom.axisLabel", "value" => "Garbage Collections"}
-           ]
-
-    assert properties(panel, "Bytes Reclaimed") == [
-             %{"id" => "custom.axisPlacement", "value" => "right"},
-             %{"id" => "unit", "value" => "Bps"},
-             %{"id" => "custom.axisLabel", "value" => "Reclaimed Bytes"},
-             %{"id" => "custom.scaleDistribution", "value" => %{"type" => "log", "log" => 2}}
-           ]
-  end
-
-  test "beam: VM Load — Context Switches на правой оси" do
-    panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam)), "VM Load")
-
-    assert properties(panel, "Context Switches") == [
-             %{"id" => "custom.axisPlacement", "value" => "right"},
-             %{"id" => "unit", "value" => "ops"},
-             %{"id" => "custom.axisLabel", "value" => "Context Switch Count"}
-           ]
-  end
-
-  test "скорости получают Bps и ops, счётчики и таблицы остаются locale" do
-    beam = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
-
-    gc = panel(beam, "Garbage Collection")
-    assert unit(gc) == "ops"
-    assert unit_property(gc, "Garbage Collections") == "ops"
-    assert unit_property(gc, "Bytes Reclaimed") == "Bps"
-
-    vm = panel(beam, "VM Load")
-    assert unit(vm) == "ops"
-    assert unit_property(vm, "Reductions") == "ops"
-    assert unit_property(vm, "Context Switches") == "ops"
-
-    assert unit(panel(beam, "Port IO")) == "Bps"
-
-    phoenix = Jason.decode!(Dashboards.render(PromExFixture.Standard, :phoenix))
-
-    for title <- ["Path Requests", "Response Status Codes", "Channel Join Events", "Socket Connection Events"] do
-      assert unit(panel(phoenix, title)) == "ops"
-    end
-
-    ecto = Jason.decode!(Dashboards.render(PromExFixture.Standard, :ecto))
-    oban = Jason.decode!(Dashboards.render(PromExFixture.Standard, :oban))
-
-    # не скорости: increase за интервал, сводка-счётчик и таблица сохраняют locale
-    assert unit(panel(ecto, "Operations Per Source")) == "locale"
-    assert unit(panel(phoenix, "Total Requests Received (Last 1h)")) == "locale"
-    assert unit(panel(oban, "Queue Concurrency Limits")) == "locale"
-  end
-
-  # Upstream PromEx рисовал эти панели с `nullPointMode: "null as zero"`. В `timeseries` Grafana 11
-  # такого механизма нет: `noValue` показывает значение только для поля без данных целиком, а
-  # разрывы Prometheus — отсутствующие точки, которые не заполняет ни одна трансформация.
-  # Ближайшее рабочее поведение — `custom.spanNulls: true`: линия без разрыва. Нули вместо разрыва
-  # Grafana 11 не рисует — это ограничение проверяет стендовый дымовой тест и ручная приёмка.
-  test "нули вместо пропусков: spanNulls убирает разрыв, но не рисует ноль (Grafana 11)" do
-    expected = %{
-      beam: [
-        "Allocated Memory",
-        "Garbage Collection",
-        "Normal Scheduler Status",
-        "Dirty Scheduler Status",
-        "VM Load",
-        "Atom Table Size",
-        "Port IO",
-        "ETS Tables",
-        "Active Ports"
-      ],
-      phoenix: [
-        "Average HTTP Request Time",
-        "Average HTTP Response Size",
-        "Path Requests",
-        "Response Status Codes",
-        "Channel Join Events",
-        "Average Channel Response Time",
-        "Socket Connection Events",
-        "Average Socket Connection Time"
-      ],
-      ecto: ["Average Total Execution Time", "Average Query Execution Time", "Operations Per Source"],
-      oban: [
-        "Average Job Execution Time",
-        "Average Job Queue Time",
-        "Average Job Attempts",
-        "Average Job Execution Time",
-        "Average Job Queue Time",
-        "Average Job Failure Attempts",
-        "Available Jobs per Queue",
-        "Completed Jobs per Queue",
-        "Executing Jobs per Queue",
-        "Retryable Jobs per Queue"
-      ]
-    }
-
-    connected =
-      for {name, _titles} <- expected,
-          panel <- panels(Jason.decode!(Dashboards.render(PromExFixture.Standard, name))),
-          get_in(panel, ["fieldConfig", "defaults", "custom", "spanNulls"]) == true,
-          do: {name, panel["title"]}
-
-    expected_pairs =
-      expected
-      |> Enum.flat_map(fn {name, titles} -> Enum.map(titles, &{name, &1}) end)
-      |> Enum.sort()
-
-    assert Enum.sort(connected) == expected_pairs
-
-    assert length(connected) == 30
-
-    beam = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
-    oban = Jason.decode!(Dashboards.render(PromExFixture.Standard, :oban))
-
-    for {dashboard, title} <- [{beam, "Active BEAM Processes"}, {oban, "Average Dispatch Time"}] do
-      refute get_in(panel(dashboard, title), ["fieldConfig", "defaults", "custom", "spanNulls"])
-    end
-  end
-
-  test "application: Dependency Information показывает Status — Started/Loaded" do
-    panel = panel(Jason.decode!(Dashboards.render(PromExFixture.Standard, :application)), "Dependency Information")
-    [organize] = panel["transformations"]
-    options = organize["options"]
-
-    refute Map.has_key?(options["excludeByName"], "Value")
-    assert options["renameByName"]["Value"] == "Status"
-    assert Map.has_key?(options["indexByName"], "Value")
-
-    assert panel
-           |> properties("Status")
-           |> Enum.find_value(fn
-             %{"id" => "mappings", "value" => mappings} -> Enum.map(mappings, & &1["text"])
-             _ -> nil
-           end) == ["Started", "Loaded"]
-  end
-
-  test "мигрированные панели сохраняют подпись и min левой оси" do
-    beam = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
-    allocated = panel(beam, "Allocated Memory")
-
-    assert allocated["fieldConfig"]["defaults"]["min"] == 0
-    refute Map.has_key?(allocated["fieldConfig"]["defaults"]["custom"], "axisLabel")
-
-    processes = panel(beam, "Active BEAM Processes")
-    assert processes["fieldConfig"]["defaults"]["min"] == 0
-    assert processes["fieldConfig"]["defaults"]["custom"]["axisLabel"] == "Processes"
-
-    phoenix = Jason.decode!(Dashboards.render(PromExFixture.Standard, :phoenix))
-    requests = panel(phoenix, "Path Requests")
-    assert requests["fieldConfig"]["defaults"]["min"] == 0
-    assert requests["fieldConfig"]["defaults"]["custom"]["axisLabel"] == "Requests"
-  end
-
-  test "beam: System Limits — Thread Pool Size в regex и mapping" do
-    dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :beam))
-    panel = panel(dashboard, "System Limits")
-    [target] = panel["targets"]
-
-    assert target["expr"] =~ "my_app_prom_ex_beam_system_thread_pool_size_info"
-    assert system_limit_mapping(panel, "Thread Pool Size") == "my_app_prom_ex_beam_system_thread_pool_size_info"
-  end
-
-  test "beam: префикс System Limits — из beam_metric_prefix, а не литерал" do
-    dashboard = Jason.decode!(Dashboards.render(PromExFixture.BeamPrefix, :beam))
-    panel = panel(dashboard, "System Limits")
-    [target] = panel["targets"]
-
-    assert target["expr"] =~ "custom_beam_system_thread_pool_size_info"
-    assert system_limit_mapping(panel, "Thread Pool Size") == "custom_beam_system_thread_pool_size_info"
-  end
-
-  test "application: панели меток получают labelsToFields" do
-    dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :application))
-
-    for title <- [
-          "Application Name",
-          "Application Version",
-          "Application Modules Loaded",
-          "Application Git SHA",
-          "Application Git Author"
-        ] do
-      assert panel(dashboard, title)["transformations"] ==
-               [%{"id" => "labelsToFields", "options" => %{}}]
-    end
-
-    refute Map.has_key?(panel(dashboard, "Application Uptime"), "transformations")
-  end
-
-  test "phoenix: Server URL получает labelsToFields" do
-    dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :phoenix))
-
-    assert panel(dashboard, "Server URL")["transformations"] ==
-             [%{"id" => "labelsToFields", "options" => %{}}]
-
-    assert panel(dashboard, "Server Endpoint")["transformations"] ==
-             [%{"id" => "labelsToFields", "options" => %{}}]
-
-    refute Map.has_key?(panel(dashboard, "Apdex Score (Last 1h)"), "transformations")
-  end
-
-  test "phoenix: method в агрегациях среднего времени и размера" do
-    dashboard = Jason.decode!(Dashboards.render(PromExFixture.Standard, :phoenix))
-
-    for title <- ["Average HTTP Request Time", "Average HTTP Response Size"] do
-      exprs = Enum.map(panel(dashboard, title)["targets"], & &1["expr"])
-
-      assert exprs != []
-      assert Enum.all?(exprs, &String.contains?(&1, "by(method, path, status)"))
-    end
-  end
-
-  test "oban: метрики poll interval нет, демо-значения переменных сняты" do
-    json = Dashboards.render(PromExFixture.Standard, :oban)
-    variables = Jason.decode!(json)["templating"]["list"]
-
-    refute json =~ "init_poll_interval_milliseconds"
-
-    assert for(%{"name" => name} = variable <- variables, name in ["job", "instance"], do: variable["current"]) ==
-             [%{}, %{}]
   end
 
   describe "migrate_graph_panels/1" do
@@ -679,7 +400,16 @@ defmodule Core.PromEx.DashboardsStandardTest do
     }
   end
 
-  defp panel(dashboard, title), do: Enum.find(panels(dashboard), &(&1["title"] == title))
+  defp standard_broken do
+    typo = %{
+      "type" => "stat",
+      "title" => "Processes",
+      "options" => %{},
+      "targets" => [%{"expr" => ~s(my_app_prom_ex_beam_stats_typo{type="normal"}), "legendFormat" => "processes"}]
+    }
+
+    %{"panels" => [violating_panel(), typo], "templating" => %{"list" => []}}
+  end
 
   defp panels(dashboard), do: Enum.flat_map(dashboard["panels"], &[&1 | Map.get(&1, "panels", [])])
 
@@ -695,37 +425,5 @@ defmodule Core.PromEx.DashboardsStandardTest do
     |> DashboardRenderer.render_dashboard(PromExFixture.Standard)
     |> DashboardRenderer.decode_dashboard()
     |> Map.fetch!(:decoded_dashboard)
-  end
-
-  defp properties(panel, name) do
-    panel["fieldConfig"]["overrides"]
-    |> Enum.find(&(&1["matcher"]["options"] == name))
-    |> Map.fetch!("properties")
-  end
-
-  defp unit(panel), do: get_in(panel, ["fieldConfig", "defaults", "unit"])
-
-  defp unit_property(panel, series) do
-    panel
-    |> properties(series)
-    |> Enum.find_value(fn
-      %{"id" => "unit", "value" => unit} -> unit
-      _ -> nil
-    end)
-  end
-
-  defp system_limit_mapping(panel, text) do
-    panel["fieldConfig"]["overrides"]
-    |> Enum.flat_map(& &1["properties"])
-    |> Enum.find_value(fn
-      %{"id" => "mappings", "value" => mappings} ->
-        Enum.find_value(mappings, fn
-          %{"text" => ^text, "value" => value} -> value
-          _ -> nil
-        end)
-
-      _ ->
-        nil
-    end)
   end
 end
