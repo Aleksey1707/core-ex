@@ -53,7 +53,7 @@
   @impl true
   def get_by_name(%Agg.Name{} = name, version, %Context{} = context, opts \\ [])
       when is_version(version) and is_list(opts) do
-    Repo.Pg.get_by(@pg, Specs.by_name(InCodec.dump(name)), name, version, context, opts)
+    Repo.Pg.get_by(@pg, Specs.by_name(name), name, version, context, opts)
   end
   ```
 
@@ -85,7 +85,7 @@ ReadRepo.
   # хорошо — выборка и total по одному фильтру
   @impl true
   def page_by_title(%Agg.Title{} = title, limit, offset, %Context{} = context, opts \\ []),
-    do: Repo.Pg.page_by(@pg, Specs.by_title(InCodec.dump(title)), limit, offset, context, opts)
+    do: Repo.Pg.page_by(@pg, Specs.by_title(title), limit, offset, context, opts)
   ```
 - Изменяющие usecases вызывают **Repo** (в т.ч. internal `get` перед мутацией — это часть
   изменяющего usecase, а не чтение через ReadRepo).
@@ -540,6 +540,20 @@ Changeset: `@required` / `@optional` через `~w(...)a` → `cast` → `valid
 
 Именованные `Ecto.Query.dynamic_expr()` + `base_query/0`.
 
+Value-фильтр MUST принимать доменное значение поля и дампить его сам: `Prim` (включая
+`Prim.Compose`) → `InCodec.dump/1`, `Enum` → `<Enum>.dump/1`, поле `type:` — значение как есть,
+коллекции вида `list` / `set` / `map` — поэлементно тем же способом (у `map` — ключи и значения).
+Wire-значение в `Specs` MUST NOT передаваться: вызывающий с wire-значением строит `Prim` на своей
+границе; тесты передают доменные значения. Общий helper дампа в `Core` MUST NOT заводиться;
+приватный helper в `Specs` MAY повторять вызов дампа поля. Дамп — в публичном фрагменте;
+композитные фрагменты передают доменное значение дочерним.
+
+Равенство по необязательному полю MUST принимать доменное значение или `nil`: `nil` MUST
+строить `is_nil/1`, не `== ^nil`, и MUST NOT значить «нет фильтра». У обязательного поля `nil`
+MUST давать `FunctionClauseError`. Предикаты кроме равенства MUST NOT принимать `nil`.
+«Нет фильтра» — фрагмент не добавляется; вызывающий MUST отличать его от `nil`-значения отдельным
+признаком.
+
 ```elixir
 def not_deleted(_context), do: dynamic([e], is_nil(e.deleted_at))
 
@@ -547,6 +561,11 @@ def only_own(%Context{} = context) do
   user_id = CurrentUser.get!(context) |> InCodec.dump()
   dynamic([e], e.created_by_id == ^user_id)
 end
+
+def by_name(%Name{} = name), do: dynamic([e], e.name == ^InCodec.dump(name))
+
+def by_closed_at(nil), do: dynamic([e], is_nil(e.closed_at))
+def by_closed_at(%ClosedAt{} = at), do: dynamic([e], e.closed_at == ^InCodec.dump(at))
 
 def base_query do
   from(e in Schema, preload: [:children], order_by: [asc: e.created_at])
