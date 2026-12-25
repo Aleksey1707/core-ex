@@ -891,6 +891,31 @@ with {:ok, version} <- Order.Process.execute(id, :current, command, context),
 %{id: id, label: String.upcase(label)}
 ```
 
+### Вложенный `with`
+
+`with` в теле `do` другого `with` — MUST NOT: шаги одного разбора читаются одной цепочкой.
+Промежуточный шаг MAY быть `=`-клозой того же `with`: привязка выполняется после совпадения
+предыдущих клауз, как и тело. Не удаётся свести к одной цепочке — сигнал к рефакторингу:
+вложенный разбор SHOULD выноситься в отдельную функцию.
+
+```elixir
+# плохо — вложенный with в теле
+with :ok <- check_access(:create, context),
+     {:ok, by} <- CurrentUser.get(context) do
+  command = Cmd.Create.new(by)
+
+  with {:ok, version} <- write(command, context),
+       do: created(command, version, context)
+end
+
+# хорошо — привязка и результат в одной цепочке
+with :ok <- check_access(:create, context),
+     {:ok, by} <- CurrentUser.get(context),
+     command = Cmd.Create.new(by),
+     {:ok, version} <- write(command, context),
+     do: created(command, version, context)
+```
+
 ### Карты-константы
 
 Область — литеральная карта, которая является непосредственным значением атрибута модуля. С более
