@@ -12,7 +12,7 @@ defmodule ProjectIngest.Dlq.Subscriber do
   (`docs/rules/app/14-events-outbox.md`, «DLQ в Postgres»).
   """
 
-  alias ProjectIngest.Source.Subscriber, as: Source
+  alias ProjectIngest.Source
 
   @poll_interval_ms 1_000
 
@@ -20,7 +20,7 @@ defmodule ProjectIngest.Dlq.Subscriber do
   @spec opts() :: keyword()
 
   def opts do
-    Source.opts()
+    Source.Subscriber.opts()
     |> Keyword.put(:name, __MODULE__)
     |> Keyword.put(:poll_interval_ms, @poll_interval_ms)
   end

@@ -10,15 +10,15 @@ defmodule ProjectIngest.Source.SupervisorTest do
   use ExUnit.Case,
     async: false
 
-  alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
-  alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
+  alias Core.PubSub.MqSubscriberReliable
+  alias ProjectIngest.Dlq
   alias ProjectIngest.Source.Subscriber
   alias ProjectIngest.Source.Supervisor
 
   test "включённое дерево: fake-читатель, подписчик и watch_list" do
     tree = Supervisor.tree_name()
 
-    assert [{^tree, pid, :supervisor, [SubscriberSupervisor]}] =
+    assert [{^tree, pid, :supervisor, [MqSubscriberReliable.Supervisor]}] =
              Elixir.Supervisor.which_children(Supervisor)
 
     assert is_pid(pid)
@@ -52,37 +52,37 @@ defmodule ProjectIngest.Source.SupervisorTest do
 
     assert Supervisor.dlq_readers() == []
 
-    dlq_watch = DlqSupervisor.watch_list()
+    dlq_watch = Dlq.Supervisor.watch_list()
 
-    assert [%{component: "mq_reader:ingest-dlq:" <> ^topic, name: dlq_reader}] = DlqSupervisor.dlq_readers()
-    assert dlq_reader == DlqSupervisor.reader_name()
+    assert [%{component: "mq_reader:ingest-dlq:" <> ^topic, name: dlq_reader}] = Dlq.Supervisor.dlq_readers()
+    assert dlq_reader == Dlq.Supervisor.reader_name()
     assert Enum.member?(dlq_watch, %{component: "mq_reader:ingest-dlq:#{topic}", name: dlq_reader})
 
     assert Enum.member?(dlq_watch, %{
              component: "mq_subscriber:ingest-dlq:#{topic}",
-             name: DlqSupervisor.subscriber_name()
+             name: Dlq.Supervisor.subscriber_name()
            })
   end
 
   test "enabled: false не даёт процессов и элементов наблюдения" do
     disabled = Keyword.put(Supervisor.opts(), :enabled, false)
 
-    assert SubscriberSupervisor.watch_list(disabled) == []
-    assert SubscriberSupervisor.stream_readers(disabled) == []
-    assert SubscriberSupervisor.kafka_readers(disabled) == []
-    assert SubscriberSupervisor.dlq_readers(disabled) == []
+    assert MqSubscriberReliable.Supervisor.watch_list(disabled) == []
+    assert MqSubscriberReliable.Supervisor.stream_readers(disabled) == []
+    assert MqSubscriberReliable.Supervisor.kafka_readers(disabled) == []
+    assert MqSubscriberReliable.Supervisor.dlq_readers(disabled) == []
   end
 
   test "выключенный компонент не входит в дерево приложения" do
     previous = Application.get_env(:project, Supervisor)
-    dlq_previous = Application.get_env(:project, DlqSupervisor)
+    dlq_previous = Application.get_env(:project, Dlq.Supervisor)
 
     Application.put_env(:project, Supervisor, Keyword.put(previous, :enabled, false))
-    Application.put_env(:project, DlqSupervisor, Keyword.put(dlq_previous, :enabled, false))
+    Application.put_env(:project, Dlq.Supervisor, Keyword.put(dlq_previous, :enabled, false))
 
     on_exit(fn ->
       Application.put_env(:project, Supervisor, previous)
-      Application.put_env(:project, DlqSupervisor, dlq_previous)
+      Application.put_env(:project, Dlq.Supervisor, dlq_previous)
     end)
 
     assert Supervisor.opts()[:enabled] == false

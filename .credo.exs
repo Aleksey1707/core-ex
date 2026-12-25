@@ -213,7 +213,6 @@
           #   LeakyEnvironment — утечка окружения в подпроцессы
           #   MixEnv — runtime-конфиг вместо `Mix.env/0`
           #   PassAsyncInTestCases — 19-testing.md
-          # AliasAs НЕ включаем: конфликтует с InCodec / OutCodec (docs/rules/app/20-agreements.md).
           {Credo.Check.Readability.Specs, [files: %{excluded: ["test/"]}]},
           {Credo.Check.Refactor.PassAsyncInTestCases, []},
           {Credo.Check.Warning.LeakyEnvironment, []},
@@ -259,6 +258,8 @@
           #
           {Credo.Check.Consistency.MultiAliasImportRequireUse, []},
           {Credo.Check.Design.DuplicatedCode, []},
+          # AliasAs остаётся выключенным: проверка принадлежит ярусу потребителя и включается там
+          # с `ignore:` профилей Codec (docs/rules/app/20-agreements.md, «Настройки Credo»).
           {Credo.Check.Readability.AliasAs, []},
           {Credo.Check.Readability.BlockPipe, []},
           {Credo.Check.Readability.ImplTrue, []},
@@ -284,41 +285,68 @@
     %{
       # Фикстура-потребитель (`fixtures/consumer`, ADR-0014) — вне `included:` основного конфига:
       # её код намеренно не держится под всеми проверками библиотеки. Здесь — только проверки
-      # сводов, которые потребитель получает вместе с `Core.*` (`mix credo --strict -C consumer`).
+      # сводов, которые потребитель получает вместе с `Core.*` (`mix credo --strict -C consumer`);
+      # сценарии добавлены, чтобы правило алиасов действовало и на них.
       name: "consumer",
-      files: %{included: ["fixtures/consumer/lib/"], excluded: [~r"/_build/", ~r"/deps/"]},
+      files: %{
+        included: ["fixtures/consumer/lib/", "fixtures/consumer/scenarios/"],
+        excluded: [~r"/_build/", ~r"/deps/"]
+      },
       requires: ["scripts/credo_checks.exs"],
       strict: true,
       color: true,
       checks: %{
         enabled: [
-          {CredoChecks.UseOptsPerLine, []},
-          {CredoChecks.ConstantMapPerLine, []},
-          {CredoChecks.EnumValuesTable, []},
-          # Три проверки keyword-опций и запрет их подавления: область задаёт `files` конфига,
-          # параметры — по умолчанию.
-          {CredoChecks.OptsSchema, []},
-          {CredoChecks.UseOpts, []},
-          {CredoChecks.StartLinkOpts, []},
-          {CredoChecks.OptsDisable, []}
+          # Проверки опций и раскладки действуют на `lib/`, как в конфиге библиотеки; сценарии —
+          # намеренно ошибочный код, поэтому для них включён только `AliasAs`.
+          {CredoChecks.UseOptsPerLine, [files: %{included: ["fixtures/consumer/lib/"]}]},
+          {CredoChecks.ConstantMapPerLine, [files: %{included: ["fixtures/consumer/lib/"]}]},
+          {CredoChecks.EnumValuesTable, [files: %{included: ["fixtures/consumer/lib/"]}]},
+          {CredoChecks.OptsSchema, [files: %{included: ["fixtures/consumer/lib/"]}]},
+          {CredoChecks.UseOpts, [files: %{included: ["fixtures/consumer/lib/"]}]},
+          {CredoChecks.StartLinkOpts, [files: %{included: ["fixtures/consumer/lib/"]}]},
+          {CredoChecks.OptsDisable, [files: %{included: ["fixtures/consumer/lib/"]}]},
+          {Credo.Check.Readability.AliasAs,
+           [
+             ignore: [
+               "Consumer.Codec.Internal",
+               "Consumer.Codec.External",
+               "Consumer.Codec.Prim.Internal",
+               "Consumer.Codec.Prim.External"
+             ]
+           ]}
         ]
       }
     },
     %{
       # Runnable reference (`reference/`) — пример приложения на `Core.*`: свои профили и домен,
-      # поэтому область — `reference/lib/`, а не `lib/` конфига `default`.
-      # Прогон из корня: `mix credo --strict -C reference` (шаг `reference-check`).
+      # поэтому область — `reference/lib/`, `reference/test/` и `check.exs`, а не `lib/` конфига
+      # `default`. Прогон из корня: `mix credo --strict -C reference` (шаг `reference-check`).
       name: "reference",
-      files: %{included: ["reference/lib/"], excluded: [~r"/_build/", ~r"/deps/"]},
+      files: %{
+        included: ["reference/lib/", "reference/test/", "reference/check.exs"],
+        excluded: [~r"/_build/", ~r"/deps/"]
+      },
       requires: ["scripts/credo_checks.exs"],
       strict: true,
       color: true,
       checks: %{
         enabled: [
-          {CredoChecks.OptsSchema, []},
-          {CredoChecks.UseOpts, []},
-          {CredoChecks.StartLinkOpts, []},
-          {CredoChecks.OptsDisable, []}
+          # Проверки опций действуют на `lib/`, как в конфиге библиотеки; `AliasAs` — на весь
+          # включённый код, включая тесты и `check.exs`.
+          {CredoChecks.OptsSchema, [files: %{included: ["reference/lib/"]}]},
+          {CredoChecks.UseOpts, [files: %{included: ["reference/lib/"]}]},
+          {CredoChecks.StartLinkOpts, [files: %{included: ["reference/lib/"]}]},
+          {CredoChecks.OptsDisable, [files: %{included: ["reference/lib/"]}]},
+          {Credo.Check.Readability.AliasAs,
+           [
+             ignore: [
+               "Project.Codec.Internal",
+               "Project.Codec.External",
+               "Project.Codec.Prim.Internal",
+               "Project.Codec.Prim.External"
+             ]
+           ]}
         ]
       }
     }

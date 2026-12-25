@@ -14,8 +14,8 @@ defmodule ProjectApp.Application do
 
   use Application
 
-  alias Core.Es.Projection.Supervisor, as: ProjectionSupervisor
-  alias Core.Outbox.Supervisor, as: OutboxSupervisor
+  alias Core.Es.Projection
+  alias Core.Outbox
 
   @impl true
   def start(_type, _args) do
@@ -26,8 +26,8 @@ defmodule ProjectApp.Application do
       [
         ProjectApp.PromEx,
         Project.Infra.DAO,
-        {OutboxSupervisor, outbox_opts()},
-        {ProjectionSupervisor, projection_opts()}
+        {Outbox.Supervisor, outbox_opts()},
+        {Projection.Supervisor, projection_opts()}
       ] ++
         Enum.map(processes(), &{&1, process_opts(&1)}) ++
         Enum.flat_map(contexts(), & &1.children()) ++
@@ -42,7 +42,7 @@ defmodule ProjectApp.Application do
 
   def outbox_opts do
     :project
-    |> Application.get_env(OutboxSupervisor, [])
+    |> Application.get_env(Outbox.Supervisor, [])
     |> Keyword.put(:context_factory, &Project.ContextFactory.system/0)
   end
 
@@ -51,7 +51,7 @@ defmodule ProjectApp.Application do
 
   def projection_opts do
     :project
-    |> Application.get_env(ProjectionSupervisor, [])
+    |> Application.get_env(Projection.Supervisor, [])
     |> Keyword.put(:projections, Enum.flat_map(contexts(), & &1.projections()))
   end
 
@@ -77,8 +77,8 @@ defmodule ProjectApp.Application do
 
   def watch_list do
     prom_ex() ++
-      OutboxSupervisor.watch_list(outbox_opts()) ++
-      ProjectionSupervisor.watch_list(projection_opts()) ++
+      Outbox.Supervisor.watch_list(outbox_opts()) ++
+      Projection.Supervisor.watch_list(projection_opts()) ++
       Enum.flat_map(contexts(), & &1.watch_list()) ++
       ProjectIngest.Source.Supervisor.watch_list() ++
       ProjectIngest.Dlq.Supervisor.watch_list()

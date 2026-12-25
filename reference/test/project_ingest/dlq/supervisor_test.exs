@@ -12,24 +12,23 @@ defmodule ProjectIngest.Dlq.SupervisorTest do
 
   alias Core.Error
   alias Core.Mq
-  alias Core.Mq.Dlq
   alias Core.PubSub.MqSubscriberReliable
   alias Project.Domain.Orders.Order
-  alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
+  alias ProjectIngest.Dlq
   alias ProjectIngest.Source.Parser
   alias ProjectIngest.Source.Subscriber
-  alias ProjectIngest.Source.Supervisor, as: IngestSupervisor
+  alias ProjectIngest.Source
   alias ProjectTest.SourceReader
 
   @dlq_pending_event [:prom_ex, :plugin, :mq, :dlq_reader, :pending]
 
   setup do
     :ok = clear_dlq()
-    :ok = SourceReader.clear(IngestSupervisor.reader_name())
+    :ok = SourceReader.clear(Source.Supervisor.reader_name())
 
     on_exit(fn ->
       clear_dlq()
-      SourceReader.clear(IngestSupervisor.reader_name())
+      SourceReader.clear(Source.Supervisor.reader_name())
     end)
 
     :ok
@@ -42,7 +41,7 @@ defmodule ProjectIngest.Dlq.SupervisorTest do
     assert {:reject, %Error{kind: :domain, ns: :ingest, code: :invalid_record} = error} =
              Parser.from_message(message)
 
-    :ok = SourceReader.push(IngestSupervisor.reader_name(), message)
+    :ok = SourceReader.push(Source.Supervisor.reader_name(), message)
     assert :dlq = source_once()
 
     assert [dead] = dlq_rows()
@@ -70,7 +69,7 @@ defmodule ProjectIngest.Dlq.SupervisorTest do
     id = Order.ID.new()
     message = message(record(id, "Виджет"), 1, 7, %{"x-dlq-reason" => "rejected"})
 
-    :ok = Dlq.Writer.put(IngestSupervisor.dlq_writer_name(), message)
+    :ok = Core.Mq.Dlq.Writer.put(Source.Supervisor.dlq_writer_name(), message)
 
     assert [%{status: "dead", reason: "rejected", id: row_id}] = dlq_rows()
 
@@ -86,10 +85,10 @@ defmodule ProjectIngest.Dlq.SupervisorTest do
     readers = ProjectApp.PromEx.Mq.dlq_readers()
 
     assert readers != []
-    assert readers == DlqSupervisor.dlq_readers()
+    assert readers == Dlq.Supervisor.dlq_readers()
 
     assert [%{component: "mq_reader:ingest-dlq:" <> _, name: reader}] = readers
-    assert reader == DlqSupervisor.reader_name()
+    assert reader == Dlq.Supervisor.reader_name()
 
     handler = "dlq-reader-gauge-#{System.unique_integer([:positive])}"
     test_pid = self()
@@ -115,7 +114,7 @@ defmodule ProjectIngest.Dlq.SupervisorTest do
 
   defp source_once, do: MqSubscriberReliable.run_once(Subscriber.opts()[:name])
 
-  defp dlq_once, do: MqSubscriberReliable.run_once(DlqSupervisor.subscriber_name())
+  defp dlq_once, do: MqSubscriberReliable.run_once(Dlq.Supervisor.subscriber_name())
 
   defp topic, do: Mq.Topic.new!(Subscriber.topic())
 

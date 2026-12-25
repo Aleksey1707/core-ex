@@ -7,23 +7,23 @@ defmodule ProjectApp.PromEx.Mq do
   `ProjectIngest.Dlq.Supervisor`; своей метки у читателя нет.
   """
 
-  alias ProjectIngest.Dlq.Supervisor, as: Dlq
-  alias ProjectIngest.Source.Supervisor, as: Ingest
+  alias ProjectIngest.Dlq
+  alias ProjectIngest.Source
 
   @doc "Читатели RabbitMQ Stream."
   @spec stream_readers() :: [map()]
 
-  def stream_readers, do: readers(& &1.stream_readers()) ++ Ingest.stream_readers()
+  def stream_readers, do: readers(& &1.stream_readers()) ++ Source.Supervisor.stream_readers()
 
   @doc "Читатели Kafka."
   @spec kafka_readers() :: [map()]
 
-  def kafka_readers, do: readers(& &1.kafka_readers()) ++ Ingest.kafka_readers()
+  def kafka_readers, do: readers(& &1.kafka_readers()) ++ Source.Supervisor.kafka_readers()
 
   @doc "Читатели DLQ."
   @spec dlq_readers() :: [map()]
 
-  def dlq_readers, do: readers(& &1.dlq_readers()) ++ Ingest.dlq_readers() ++ Dlq.dlq_readers()
+  def dlq_readers, do: readers(& &1.dlq_readers()) ++ Source.Supervisor.dlq_readers() ++ Dlq.Supervisor.dlq_readers()
 
   # ---
 

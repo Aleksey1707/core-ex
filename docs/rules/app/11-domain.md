@@ -269,15 +269,25 @@ MUST NOT: домен контекста не знает. Если у коман�
 
 ## Prim и Enum
 
-- Prim или Enum MUST быть вложен во владельца значения **по имени**: в агрегат (`<Aggregate>.ID`,
-  `<Aggregate>.Name`), а вне `Domain` — в модуль подсистемы, которому значение принадлежит.
-- По умолчанию Prim или Enum MUST объявляться `defmodule` в файле владельца, если значение не
-  нужно за его пределами: `Project.Domain.<BC>.<Aggregate>.Status` — в `<bc>/<aggregate>.ex`.
-  Вложенный `defmodule` своего файла не требует (`10-architecture.md`, «Раскладка»).
+- Prim, Enum и доменный struct значения MUST быть вложены во владельца значения **по имени**: в
+  агрегат (`<Aggregate>.ID`, `<Aggregate>.Name`), а вне `Domain` — в модуль подсистемы или
+  read-модели, которому значение принадлежит.
+- Примитивы владельца — Prim, Enum и доменные struct'ы значения, включая вложенные struct'ы вроде
+  `Details`, `Number`, `Path`, — MUST объявляться в `<owner>/__prims__.ex`. Файл начинается с
+  `alias <Owner>` (полное имя владельца), его модули — верхнеуровневые `defmodule <Owner>.<Prim>`;
+  имя модуля в иерархии владельца не меняется, а тип, вложенный в примитив, остаётся вложенным в
+  него и своего файла не требует (`10-architecture.md`, «Раскладка»).
+- Оборачивать примитивы в `defmodule <Owner>` MUST NOT: файл переопределил бы модуль владельца и
+  сломал иерархию. Правило действует для любого владельца примитивов, включая подсистемы и
+  read-модели; служебный контейнер строк без примитивов под него не попадает.
 - Отдельный файл `<owner>/<prim>.ex` MAY заводиться, только когда значение нужно за пределами
   владельца — другому агрегату, read-модели, web, оглавлению контекста или схеме репозитория
   (persist) — либо вложение даёт цикл компиляции. Имя модуля задаёт вложенность, и файл его не
   меняет.
+- Примитивы из `<owner>/__prims__.ex` адресуются через модуль владельца: в модуле владельца —
+  `alias __MODULE__` и `<Owner>.<Prim>`; в `__prims__.ex` и вне владельца — `<Owner>.<Prim>` через
+  alias владельца или пространства имён. Прямой alias на примитив MUST NOT: короткое имя скрывает
+  владельца. Значения без владельца (`<BC>.Values.*`) адресуются листом по общему правилу.
 - Значение без владельца — то, которое не вводит ни один агрегат (например, его делят несколько
   агрегатов контекста или оно принадлежит событию/команде), — MUST лежать в `values/` контекста —
   `Project.Domain.<BC>.Values.<Value>` в `<bc>/values/<value>.ex`. Значение, общее нескольким
@@ -287,14 +297,66 @@ MUST NOT: домен контекста не знает. Если у коман�
   оторванное от владельца, теряет инварианты.
 
 ```text
-# плохо — Status нужен только Order, но лежит отдельным файлом;
-# ActorID — значение без владельца — в корне контекста
-lib/project/domain/orders/order/status.ex
+# плохо — Status вложен в файл агрегата; ActorID — значение без владельца — в корне контекста
+lib/project/domain/orders/order.ex
 lib/project/domain/orders/actor_id.ex
 
-# хорошо — Status в файле агрегата; ActorID под values/ контекста
-lib/project/domain/orders/order.ex            # defmodule Status внутри Order
-lib/project/domain/orders/values/actor_id.ex  # Project.Domain.Orders.Values.ActorID
+# хорошо — примитивы Order в __prims__.ex; ActorID под values/ контекста
+lib/project/domain/orders/order/__prims__.ex    # Order.ID, Order.Status, Order.Details
+lib/project/domain/orders/values/actor_id.ex    # Project.Domain.Orders.Values.ActorID
+```
+
+```elixir
+# lib/project/domain/orders/order/__prims__.ex
+alias Project.Domain.Orders.Order
+
+defmodule Order.ID do
+  use Core.Prim.UUID,
+    name: "Идентификатор заказа",
+    version: 4
+end
+
+defmodule Order.Status do
+  use Core.Enum,
+    values: [:draft, :paid, :shipped]
+end
+
+defmodule Order.Details do
+  use Core.Struct,
+    fields: [
+      number: [prim: Order.Number],
+      path: [prim: Order.Path]
+    ]
+end
+```
+
+```elixir
+# lib/project/domain/orders/order.ex — модуль владельца
+defmodule Project.Domain.Orders.Order do
+  alias __MODULE__
+
+  defstruct [:id, :status, :details]
+
+  @type t :: %__MODULE__{
+          id: Order.ID.t(),
+          status: Order.Status.t(),
+          details: Order.Details.t()
+        }
+end
+
+# хорошо — вне владельца примитив адресуется через alias владельца
+defmodule Project.Domain.Orders.Order.Client.Usecases do
+  alias Project.Domain.Orders.Order
+
+  @spec status(Order.t()) :: Order.Status.t()
+  def status(%Order{status: status}), do: status
+end
+
+# плохо — прямой alias на примитив скрывает владельца
+alias Project.Domain.Orders.Order.Status
+
+# хорошо — значение без владельца адресуется листом
+alias Project.Domain.Orders.Values.ActorID
 ```
 
 - Чувствительное значение объявляется `sensitive: true` (`12-errors.md`).

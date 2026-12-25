@@ -59,6 +59,93 @@ defmodule BoundaryLintTest do
     assert {_out, 0} = lint(dir)
   end
 
+  test "dunder-файл держит несколько верхнеуровневых модулей владельца каталога", %{tmp_dir: dir} do
+    write_index(dir, "Orders")
+
+    write(dir, "lib/my_app/domain/orders/order/__prims__.ex", """
+    alias MyApp.Domain.Orders.Order
+
+    defmodule Order.ID do
+    end
+
+    defmodule Order.Status do
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "вложенный модуль внутри примитива в dunder-файле не считается верхнеуровневым", %{tmp_dir: dir} do
+    write_index(dir, "Orders")
+
+    write(dir, "lib/my_app/domain/orders/order/__prims__.ex", """
+    alias MyApp.Domain.Orders.Order
+
+    defmodule Order.Details do
+      defmodule Number do
+      end
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "dunder-файл с заглавной буквой в имени — тот же dunder-файл", %{tmp_dir: dir} do
+    write_index(dir, "Orders")
+
+    write(dir, "lib/my_app/domain/orders/order/__Prims__.ex", """
+    alias MyApp.Domain.Orders.Order
+
+    defmodule Order.ID do
+    end
+    """)
+
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "модуль dunder-файла вне каталога владельца — module-path с модулем и каталогом", %{tmp_dir: dir} do
+    write_index(dir, "Orders")
+
+    write(dir, "lib/my_app/domain/orders/order/__prims__.ex", """
+    defmodule MyApp.Domain.Orders.Order.Sub.ID do
+    end
+
+    defmodule MyApp.Domain.Other.Value do
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "order/__prims__.ex:1: "
+    assert out =~ "MyApp.Domain.Orders.Order.Sub.ID"
+    assert out =~ "lib/my_app/domain/orders/order"
+    assert out =~ "order/__prims__.ex:4: "
+    assert out =~ "MyApp.Domain.Other.Value"
+    assert out =~ "нарушений — 2"
+  end
+
+  test "модуль с dunder-именем в dunder-файле — module-path", %{tmp_dir: dir} do
+    write_index(dir, "Orders")
+
+    write(dir, "lib/my_app/domain/orders/order/__prims__.ex", """
+    defmodule :"Elixir.MyApp.Domain.Orders.Order.__prims__" do
+    end
+
+    defmodule :"Elixir.MyApp.Domain.Orders.Order.__other__.ID" do
+    end
+    """)
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "order/__prims__.ex:1: "
+    assert out =~ "MyApp.Domain.Orders.Order.__prims__"
+    assert out =~ "order/__prims__.ex:4: "
+    assert out =~ "MyApp.Domain.Orders.Order.__other__.ID"
+    assert out =~ "dunder"
+    assert out =~ "нарушений — 2"
+  end
+
   test "аббревиатура в корне — без нарушения", %{tmp_dir: dir} do
     write(dir, "lib/app_a/http_client.ex", "defmodule AppA.HTTPClient do\nend\n")
 

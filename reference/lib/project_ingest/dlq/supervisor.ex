@@ -19,9 +19,9 @@ defmodule ProjectIngest.Dlq.Supervisor do
 
   require Logger
 
-  alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
+  alias Core.PubSub.MqSubscriberReliable
   alias ProjectIngest.Dlq.Subscriber
-  alias ProjectIngest.Source.Subscriber, as: SourceSubscriber
+  alias ProjectIngest.Source
 
   @component "ingest-dlq"
 
@@ -76,12 +76,12 @@ defmodule ProjectIngest.Dlq.Supervisor do
   @doc "Процессы дерева под наблюдением; у выключенного дерева элементов нет."
   @spec watch_list() :: [%{component: String.t(), name: GenServer.name()}]
 
-  def watch_list, do: SubscriberSupervisor.watch_list(opts())
+  def watch_list, do: MqSubscriberReliable.Supervisor.watch_list(opts())
 
   @doc "DLQ-читатели дерева перечитывания."
   @spec dlq_readers() :: [%{component: String.t(), name: GenServer.name()}]
 
-  def dlq_readers, do: SubscriberSupervisor.dlq_readers(opts())
+  def dlq_readers, do: MqSubscriberReliable.Supervisor.dlq_readers(opts())
 
   @doc "Имя процесса дерева перечитывания под корнем."
   @spec tree_name() :: GenServer.name()
@@ -105,7 +105,7 @@ defmodule ProjectIngest.Dlq.Supervisor do
 
   @impl true
   def init(config) do
-    Supervisor.init([{SubscriberSupervisor, tree_opts(config)}], strategy: :one_for_one)
+    Supervisor.init([{MqSubscriberReliable.Supervisor, tree_opts(config)}], strategy: :one_for_one)
   end
 
   # ---
@@ -117,7 +117,9 @@ defmodule ProjectIngest.Dlq.Supervisor do
       name: tree_name(),
       dlq_writer:
         {Core.Mq.Dlq.Writer,
-         repo: Keyword.fetch!(config, :repo), subscriber_name: SourceSubscriber.subscriber_name(), name: rewriter_name()},
+         repo: Keyword.fetch!(config, :repo),
+         subscriber_name: Source.Subscriber.subscriber_name(),
+         name: rewriter_name()},
       topics: [[reader: reader(config), subscriber: subscriber(config)]]
     ]
   end
@@ -125,8 +127,8 @@ defmodule ProjectIngest.Dlq.Supervisor do
   defp reader(config) do
     {Core.Mq.Dlq.Reader,
      repo: Keyword.fetch!(config, :repo),
-     topic: Core.Mq.Topic.new!(SourceSubscriber.topic()),
-     subscriber_name: SourceSubscriber.subscriber_name(),
+     topic: Core.Mq.Topic.new!(Source.Subscriber.topic()),
+     subscriber_name: Source.Subscriber.subscriber_name(),
      name: reader_name()}
   end
 

@@ -153,12 +153,12 @@ Expected after deploy: fold events p99 <= 100.
 | `Warning.MixEnv` | runtime-конфиг вместо `Mix.env/0` |
 | `Refactor.PassAsyncInTestCases` | явный `async:` в тестах (`deps/core/docs/rules/19-testing.md`) |
 | `Refactor.IoPuts` | `Logger` вместо `IO.puts` (`deps/core/docs/rules/20-agreements.md`, «Логирование (`Logger`)»); исключены `test/` и пути задач релиза в корне — `lib/project_app/release.ex` и `lib/project_app/release/` — в релизе нет `Mix.shell()`, и ответ оператору задачи `ProjectApp.Release.*` печатает `IO.puts` |
+| `Readability.AliasAs` | `as:` только у профилей Codec; `ignore:` называет ровно модули профилей Codec приложения — `Project.Codec.Internal`, `Project.Codec.External`, `Project.Codec.Prim.Internal`, `Project.Codec.Prim.External` |
 
 Отключены осознанно:
 
 | Чек | Почему |
 |---|---|
-| `Readability.AliasAs` | конфликтует с профилями Codec: они алиасятся через `as:` |
 | `Readability.Specs` в контроллерах | контракт экшена описывает `operation/2` (`15-web-api.md`); `Params`, `Presenters`, `Plugs` и прочий web — со `@spec`, как везде |
 | `Readability.StrictModuleLayout` для `use`, атрибутов, вложенных модулей | их место диктует компилятор (`deps/core/docs/rules/20-agreements.md`, «Шапка модуля») |
 | `Design.AliasUsage` | противоречит адресации через родителя: чек требует алиасить лист |
@@ -195,15 +195,162 @@ Expected after deploy: fold events p99 <= 100.
 Проверяется: `mix credo --strict` — три проверки и устаревшие записи `ignore:`; запрет
 подавления — `CredoChecks.OptsDisable`. Решение — ADR-0119.
 
+## Имена
+
+Акронимы в PascalCase-именах модулей и типов MUST писаться заглавными целиком: `ID`, `GUID`,
+`UUID`. Форма `*Id` в имени модуля или типа MUST NOT.
+
+- `Id` допустим вне PascalCase: в camelCase-ключах wire — результат `Core.Web.Keys.camelize/1` от
+  snake_case (`order_id` → `orderId`) — и в именах источника внешнего контракта (поле
+  `externalId` или ключ `id` остаются как есть).
+- Чужие модули этим правилом MUST NOT переименовываться: имя зависимости, протокола или
+  внешнего словаря остаётся как есть.
+
+```elixir
+# плохо — форма *Id в имени модуля и типа
+defmodule Order.Id do
+  use Core.Prim.UUID,
+    name: "Идентификатор заказа",
+    version: 4
+end
+
+@type t :: %__MODULE__{id: Order.Id.t()}
+
+# хорошо — акронимы в PascalCase пишутся заглавными целиком
+defmodule Order.ID do
+  use Core.Prim.UUID,
+    name: "Идентификатор заказа",
+    version: 4
+end
+
+@type t :: %__MODULE__{id: Order.ID.t(), owner_id: User.ID.t()}
+
+# хорошо — camelCase-ключ wire и поле внешнего контракта остаются с Id
+%{"orderId" => order_id, "externalId" => external_id}
+```
+
+## Возврат значения
+
+Значение успеха `Core.Result`, записанное литералом структуры, карты или ключевого списка, либо
+многострочным вызовом или цепочкой, MUST возвращаться пайплайном `value |> Result.ok()`;
+обёртка `{:ok, value}` вокруг него MUST NOT.
+
+Простые значения — переменная, атом, `nil`, однострочный списочный литерал без ключей, вызов —
+остаются в `{:ok, value}`. Разбор (`with`, `case`), `@spec` и `@type` пишут `{:ok, ...}` без
+изменений.
+
+```elixir
+# плохо — литерал структуры обёрнут в {:ok, ...}
+def build(attrs) do
+  {:ok,
+   %Order{
+     id: Order.ID.new(),
+     status: :draft,
+     items: Enum.map(attrs.items, &to_item/1)
+   }}
+end
+
+# плохо — многострочная цепочка обёрнута в {:ok, ...}
+def build_attrs(attrs) do
+  {:ok,
+   attrs
+   |> Map.take([:status, :items])
+   |> Enum.into(%{})}
+end
+
+# хорошо — литерал структуры возвращается пайплайном Result.ok()
+def build(attrs) do
+  %Order{
+    id: Order.ID.new(),
+    status: :draft,
+    items: Enum.map(attrs.items, &to_item/1)
+  }
+  |> Result.ok()
+end
+
+# хорошо — карта и ключевой список возвращаются пайплайном
+def summary(%Order{} = order) do
+  %{id: order.id, status: order.status}
+  |> Result.ok()
+end
+
+def build_opts(opts) do
+  [status: opts.status, priority: opts.priority]
+  |> Result.ok()
+end
+
+# хорошо — многострочный вызов или цепочка возвращаются пайплайном
+def build_attrs(attrs) do
+  attrs
+  |> Map.take([:status, :items])
+  |> Enum.into(%{})
+  |> Result.ok()
+end
+
+# хорошо — простые значения остаются в {:ok, ...}
+def status(%Order{status: status}), do: {:ok, status}
+def mark_draft, do: {:ok, :draft}
+def reset, do: {:ok, nil}
+def find(id), do: {:ok, lookup(id)}
+
+# хорошо — разбор пишет {:ok, ...} без изменений
+def confirm(id, context) do
+  with {:ok, order} <- @repo.get(id, context),
+       {:ok, order} <- Order.confirm(order) do
+    {:ok, order}
+  end
+end
+```
+
+Собранный struct перед возвратом MUST валидироваться пайплайном `value |> Struct.validate()`
+(без алиаса — `Core.Struct.validate/1`): проверку `validate:` типа исполняет эта функция, и
+возврат собранного struct в обход неё пропускает доменный инвариант. Передача литерала
+аргументом `Struct.validate(%Struct{...})` MUST NOT.
+
+```elixir
+# плохо — литерал struct передан аргументом validate
+def build(attrs) do
+  Core.Struct.validate(%Order{id: Order.ID.new(), status: :draft})
+end
+
+# хорошо — собранный struct валидируется пайплайном
+def build(attrs) do
+  %Order{id: Order.ID.new(), status: :draft}
+  |> Struct.validate()
+end
+
+# хорошо — без алиаса полный путь
+%Order{id: Order.ID.new(), status: :draft}
+|> Core.Struct.validate()
+```
+
+Обёртка `with ... end |> Result.ok()` MUST NOT: провал `with` уже вернул `{:error, reason}`, и
+`Result.ok/1` завернёт его в `{:ok, {:error, reason}}`, превратив отказ в успех.
+
+```elixir
+# плохо — провал with превращается в {:ok, {:error, reason}}
+with {:ok, order} <- @repo.get(id, context),
+     {:ok, order} <- Order.confirm(order) do
+  {:ok, order}
+end
+|> Result.ok()
+
+# хорошо — with отдаёт свой результат как есть
+with {:ok, order} <- @repo.get(id, context),
+     {:ok, order} <- Order.confirm(order) do
+  {:ok, order}
+end
+```
+
 ## Алиасы приложения
 
 Общее правило — лист, родитель, `as:` последним средством при конфликте имён —
 `deps/core/docs/rules/20-agreements.md`, «Алиасы модулей». Здесь — конвенции приложения.
 
-- Профили Codec MUST алиаситься через `as:` всегда, а не только при конфликте: `InCodec` /
-  `OutCodec` — имена фасадов, общие для всего кода, а листы `Internal` / `External` у фасада и
-  у Prim-профиля совпадают. Прочие конфликты имён разводятся алиасом **родителя**, а не
-  переименованием.
+- Профили Codec — единственное место, где алиас берёт `as:`: `InCodec`, `OutCodec` и
+  `PrimInCodec` при наличии профиля. `InCodec` / `OutCodec` — имена фасадов, общие для всего
+  кода: листы `Internal` / `External` у фасада и у Prim-профиля совпадают, поэтому профиль
+  алиасится через `as:` всегда, а не только при конфликте.
 
   ```elixir
   alias Project.Codec.Internal, as: InCodec
@@ -212,6 +359,29 @@ Expected after deploy: fold events p99 <= 100.
   ```
 
   `InCodec` / `OutCodec` — entity-фасады (Prim + плагины); `PrimInCodec` — явный Prim-only.
+- Остальной код приложения и тесты MUST использовать прямой алиас листа, алиас
+  владельца/родителя или полный путь; `as:` вне Codec MUST NOT. Конфликт имён разводится
+  алиасом **родителя** или владельца, а не переименованием через `as:`:
+
+  ```elixir
+  # плохо — переименование через as: вне профиля Codec
+  alias Core.Outbox.Supervisor, as: OutboxSupervisor
+
+  # хорошо — алиас родителя
+  alias Core.Outbox
+
+  {Outbox.Supervisor, opts}
+
+  # хорошо — полный путь
+  {Core.Outbox.Supervisor, opts}
+  ```
+
+- Правило действует и на тесты. Проверяет его штатная `Readability.AliasAs` с `ignore:`
+  профилей Codec приложения; собственный линтер MUST NOT заводиться («Настройки Credo»).
+- Примитивы владельца из `<owner>/__prims__.ex` MUST адресуроваться через модуль владельца:
+  `alias Project.Domain.<BC>.<Aggregate>` → `<Aggregate>.<Prim>`, в модуле владельца —
+  `alias __MODULE__`; прямой alias на примитив MUST NOT, значение без владельца (`<BC>.Values.*`)
+  алиасится листом (`11-domain.md`, «Prim и Enum»).
 - Репозиторий агрегата (`<Aggregate>.Repo`) MUST адресоваться через алиас **агрегата**:
   `alias Project.Domain.<BC>.<Aggregate>` → `<Aggregate>.Repo.Pg.Schema`. Отдельный
   `alias …<Aggregate>.Repo` — MUST NOT: короткое имя `Repo` в том же файле почти всегда

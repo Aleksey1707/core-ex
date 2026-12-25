@@ -10,26 +10,25 @@ defmodule ProjectApp.ConsistencyTest do
   use ProjectTest.DataCase,
     async: false
 
-  alias Core.Es.Projection.Supervisor, as: ProjectionSupervisor
-  alias Core.Outbox.Supervisor, as: OutboxSupervisor
-  alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
+  alias Core.Es.Projection
+  alias Core.Outbox
+  alias Core.PubSub.MqSubscriberReliable
   alias Project.Domain.Orders.Index
   alias Project.Domain.Orders.Order
   alias Project.Domain.Orders.Order.Reaction
-  alias ProjectApp.Application, as: App
-  alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
-  alias ProjectIngest.Source.Supervisor, as: Ingest
+  alias ProjectIngest.Dlq
+  alias ProjectIngest.Source
 
   @key_children [
     ProjectApp.PromEx,
     Project.Infra.DAO,
-    OutboxSupervisor,
-    ProjectionSupervisor,
+    Outbox.Supervisor,
+    Projection.Supervisor,
     Order.Process,
     Index.Cache,
     Reaction.Supervisor,
-    Ingest,
-    DlqSupervisor
+    Source.Supervisor,
+    Dlq.Supervisor
   ]
 
   @outbox_enabled [
@@ -74,23 +73,23 @@ defmodule ProjectApp.ConsistencyTest do
   end
 
   test "overlay: await :inline, выключенные очередь и процесс заказа" do
-    projection = Application.fetch_env!(:project, ProjectionSupervisor)
-    outbox = Application.fetch_env!(:project, OutboxSupervisor)
+    projection = Application.fetch_env!(:project, Projection.Supervisor)
+    outbox = Application.fetch_env!(:project, Outbox.Supervisor)
 
     assert projection[:await] == :inline, "overlay проекций ожидает :poll, а сценарий — :inline"
-    assert App.projection_opts()[:await] == :inline
+    assert ProjectApp.Application.projection_opts()[:await] == :inline
     refute outbox[:enabled], "overlay очереди outbox включён"
-    refute App.outbox_opts()[:enabled]
-    refute App.process_opts(Order.Process)[:enabled], "overlay процесса Order.Process включён"
+    refute ProjectApp.Application.outbox_opts()[:enabled]
+    refute ProjectApp.Application.process_opts(Order.Process)[:enabled], "overlay процесса Order.Process включён"
   end
 
   test "watch_list overlay: только запущенные процессы и уникальные метки" do
-    watch = App.watch_list()
+    watch = ProjectApp.Application.watch_list()
 
     assert Enum.any?(watch, &(&1.name == ProjectApp.PromEx)) == ProjectApp.PromEx.enabled?(),
            "PromEx в watch_list расходится с тумблером старта"
 
-    ingest = Ingest.watch_list() ++ DlqSupervisor.watch_list()
+    ingest = Source.Supervisor.watch_list() ++ Dlq.Supervisor.watch_list()
     cache = Core.Cache.ReadRepo.Supervisor.watch_list(Project.Domain.Orders.Supervision.cache_opts())
 
     expected =
@@ -105,16 +104,16 @@ defmodule ProjectApp.ConsistencyTest do
   end
 
   test "выключенные деревья не дают элементов, включённые дают полный список" do
-    assert OutboxSupervisor.watch_list(App.outbox_opts()) == []
-    assert ProjectionSupervisor.watch_list(App.projection_opts()) == []
-    assert Order.Process.watch_list(App.process_opts(Order.Process)) == []
+    assert Outbox.Supervisor.watch_list(ProjectApp.Application.outbox_opts()) == []
+    assert Projection.Supervisor.watch_list(ProjectApp.Application.projection_opts()) == []
+    assert Order.Process.watch_list(ProjectApp.Application.process_opts(Order.Process)) == []
     assert Reaction.Supervisor.watch_list() == []
     assert Reaction.Supervisor.start_link([]) == :ignore
 
-    restore_config!(OutboxSupervisor)
-    Application.put_env(:project, OutboxSupervisor, @outbox_enabled)
+    restore_config!(Outbox.Supervisor)
+    Application.put_env(:project, Outbox.Supervisor, @outbox_enabled)
 
-    outbox = OutboxSupervisor.watch_list(App.outbox_opts())
+    outbox = Outbox.Supervisor.watch_list(ProjectApp.Application.outbox_opts())
 
     assert Enum.map(outbox, & &1.component) == [
              "outbox_connection",
@@ -125,10 +124,10 @@ defmodule ProjectApp.ConsistencyTest do
 
     assert_unique_components!(outbox)
 
-    restore_config!(ProjectionSupervisor)
-    Application.put_env(:project, ProjectionSupervisor, enabled: true, await: :poll)
+    restore_config!(Projection.Supervisor)
+    Application.put_env(:project, Projection.Supervisor, enabled: true, await: :poll)
 
-    assert ProjectionSupervisor.watch_list(App.projection_opts()) == [
+    assert Projection.Supervisor.watch_list(ProjectApp.Application.projection_opts()) == [
              %{component: "es_projection:order_list", name: Order.Projection},
              %{component: "es_projection:order_index", name: Index.Projection}
            ]
@@ -136,7 +135,7 @@ defmodule ProjectApp.ConsistencyTest do
     restore_config!(Order.Process)
     Application.put_env(:project, Order.Process, enabled: true)
 
-    assert Order.Process.watch_list(App.process_opts(Order.Process)) == [
+    assert Order.Process.watch_list(ProjectApp.Application.process_opts(Order.Process)) == [
              %{component: "es_aggregate_process:order", name: Order.Process}
            ]
 
@@ -160,63 +159,65 @@ defmodule ProjectApp.ConsistencyTest do
   end
 
   test "дерево источника: подписчики, читатели и перечитывание DLQ — списки дерева" do
-    assert Ingest.subscribers() == [ProjectIngest.Source.Subscriber.opts()]
+    assert Source.Supervisor.subscribers() == [ProjectIngest.Source.Subscriber.opts()]
 
-    assert [subscriber] = Ingest.subscribers()
-    assert [topic] = Ingest.opts()[:topics]
+    assert [subscriber] = Source.Supervisor.subscribers()
+    assert [topic] = Source.Supervisor.opts()[:topics]
     tree_subscriber = topic[:subscriber]
 
     assert Keyword.delete(tree_subscriber, :context_factory) == subscriber
 
-    assert {Core.Mq.Dlq.Writer, writer} = Ingest.opts()[:dlq_writer]
+    assert {Core.Mq.Dlq.Writer, writer} = Source.Supervisor.opts()[:dlq_writer]
     assert writer[:repo] == Project.Infra.DAO
     assert writer[:subscriber_name] == ProjectIngest.Source.Subscriber.subscriber_name()
-    assert writer[:name] == Ingest.dlq_writer_name()
+    assert writer[:name] == Source.Supervisor.dlq_writer_name()
 
-    assert Ingest.stream_readers() == SubscriberSupervisor.stream_readers(Ingest.opts())
-    assert Ingest.kafka_readers() == SubscriberSupervisor.kafka_readers(Ingest.opts())
+    assert Source.Supervisor.stream_readers() ==
+             MqSubscriberReliable.Supervisor.stream_readers(Source.Supervisor.opts())
 
-    assert Ingest.dlq_readers() == SubscriberSupervisor.dlq_readers(Ingest.opts())
+    assert Source.Supervisor.kafka_readers() == MqSubscriberReliable.Supervisor.kafka_readers(Source.Supervisor.opts())
 
-    assert [%{component: "mq_reader:ingest-dlq:ingest.orders", name: reader}] = DlqSupervisor.dlq_readers()
-    assert reader == DlqSupervisor.reader_name()
+    assert Source.Supervisor.dlq_readers() == MqSubscriberReliable.Supervisor.dlq_readers(Source.Supervisor.opts())
 
-    assert [dlq_topic] = DlqSupervisor.opts()[:topics]
+    assert [%{component: "mq_reader:ingest-dlq:ingest.orders", name: reader}] = Dlq.Supervisor.dlq_readers()
+    assert reader == Dlq.Supervisor.reader_name()
+
+    assert [dlq_topic] = Dlq.Supervisor.opts()[:topics]
     assert {Core.Mq.Dlq.Reader, dlq_reader} = dlq_topic[:reader]
     assert dlq_reader[:subscriber_name] == ProjectIngest.Source.Subscriber.subscriber_name()
-    assert dlq_topic[:subscriber][:name] == DlqSupervisor.subscriber_name()
+    assert dlq_topic[:subscriber][:name] == Dlq.Supervisor.subscriber_name()
     assert dlq_topic[:subscriber][:name] != subscriber[:name]
     assert dlq_topic[:subscriber][:from_message] == subscriber[:from_message]
     assert dlq_topic[:subscriber][:on_message] == subscriber[:on_message]
 
-    ingest_env = Application.get_env(:project, Ingest)
-    dlq_env = Application.get_env(:project, DlqSupervisor)
+    ingest_env = Application.get_env(:project, Source.Supervisor)
+    dlq_env = Application.get_env(:project, Dlq.Supervisor)
 
-    restore_config!(Ingest)
-    restore_config!(DlqSupervisor)
-    Application.put_env(:project, Ingest, Keyword.put(ingest_env, :enabled, false))
-    Application.put_env(:project, DlqSupervisor, Keyword.put(dlq_env, :enabled, false))
+    restore_config!(Source.Supervisor)
+    restore_config!(Dlq.Supervisor)
+    Application.put_env(:project, Source.Supervisor, Keyword.put(ingest_env, :enabled, false))
+    Application.put_env(:project, Dlq.Supervisor, Keyword.put(dlq_env, :enabled, false))
 
-    assert Ingest.opts()[:enabled] == false
-    assert Ingest.start_link([]) == :ignore
-    assert Ingest.watch_list() == []
-    assert Ingest.stream_readers() == []
-    assert Ingest.kafka_readers() == []
-    assert Ingest.dlq_readers() == []
+    assert Source.Supervisor.opts()[:enabled] == false
+    assert Source.Supervisor.start_link([]) == :ignore
+    assert Source.Supervisor.watch_list() == []
+    assert Source.Supervisor.stream_readers() == []
+    assert Source.Supervisor.kafka_readers() == []
+    assert Source.Supervisor.dlq_readers() == []
 
-    assert DlqSupervisor.opts()[:enabled] == false
-    assert DlqSupervisor.start_link([]) == :ignore
-    assert DlqSupervisor.watch_list() == []
-    assert DlqSupervisor.dlq_readers() == []
+    assert Dlq.Supervisor.opts()[:enabled] == false
+    assert Dlq.Supervisor.start_link([]) == :ignore
+    assert Dlq.Supervisor.watch_list() == []
+    assert Dlq.Supervisor.dlq_readers() == []
 
     for {reader, read} <- [
-          {Core.Mq.Stream.Reader, &Ingest.stream_readers/0},
-          {Core.Mq.Kafka.Reader, &Ingest.kafka_readers/0}
+          {Core.Mq.Stream.Reader, &Source.Supervisor.stream_readers/0},
+          {Core.Mq.Kafka.Reader, &Source.Supervisor.kafka_readers/0}
         ] do
-      Application.put_env(:project, Ingest, Keyword.merge(ingest_env, enabled: true, reader: {reader, []}))
+      Application.put_env(:project, Source.Supervisor, Keyword.merge(ingest_env, enabled: true, reader: {reader, []}))
 
       assert [%{component: "mq_reader:ingest:ingest.orders", name: name}] = read.()
-      assert name == Ingest.reader_name()
+      assert name == Source.Supervisor.reader_name()
     end
   end
 
@@ -246,22 +247,22 @@ defmodule ProjectApp.ConsistencyTest do
 
     es = plugins[Core.Es.PromEx]
 
-    assert es[:projections] == {App, :projection_opts, []}
-    assert es[:processes] == {App, :processes, []}
+    assert es[:projections] == {ProjectApp.Application, :projection_opts, []}
+    assert es[:processes] == {ProjectApp.Application, :processes, []}
 
     assert plugins[Core.Cache.PromEx][:sizes] == {ProjectApp.PromEx.Caches, :sizes, []}
 
-    assert plugins[Core.Workers.PromEx][:watch] == {App, :watch_list, []}
+    assert plugins[Core.Workers.PromEx][:watch] == {ProjectApp.Application, :watch_list, []}
 
     assert ProjectApp.PromEx.Mq.stream_readers() ==
-             Enum.flat_map(ProjectApp.contexts(), & &1.stream_readers()) ++ Ingest.stream_readers()
+             Enum.flat_map(ProjectApp.contexts(), & &1.stream_readers()) ++ Source.Supervisor.stream_readers()
 
     assert ProjectApp.PromEx.Mq.kafka_readers() ==
-             Enum.flat_map(ProjectApp.contexts(), & &1.kafka_readers()) ++ Ingest.kafka_readers()
+             Enum.flat_map(ProjectApp.contexts(), & &1.kafka_readers()) ++ Source.Supervisor.kafka_readers()
 
     assert ProjectApp.PromEx.Mq.dlq_readers() ==
              Enum.flat_map(ProjectApp.contexts(), & &1.dlq_readers()) ++
-               Ingest.dlq_readers() ++ DlqSupervisor.dlq_readers()
+               Source.Supervisor.dlq_readers() ++ Dlq.Supervisor.dlq_readers()
   end
 
   test "caches/0 и провайдер размеров — Cachex кеша индекса" do
@@ -288,7 +289,10 @@ defmodule ProjectApp.ConsistencyTest do
     )
 
     assert Project.Domain.Orders.Supervision.stream_readers() == Reaction.Supervisor.stream_readers()
-    assert ProjectApp.PromEx.Mq.stream_readers() == Reaction.Supervisor.stream_readers() ++ Ingest.stream_readers()
+
+    assert ProjectApp.PromEx.Mq.stream_readers() ==
+             Reaction.Supervisor.stream_readers() ++ Source.Supervisor.stream_readers()
+
     assert ProjectApp.PromEx.Mq.stream_readers() != []
   end
 
@@ -315,13 +319,13 @@ defmodule ProjectApp.ConsistencyTest do
     [
       {ProjectApp.PromEx, running_state(ProjectApp.PromEx.enabled?())},
       {Project.Infra.DAO, :running},
-      {OutboxSupervisor, running_state(App.outbox_opts()[:enabled])},
-      {ProjectionSupervisor, running_state(App.projection_opts()[:enabled])},
-      {Order.Process, running_state(App.process_opts(Order.Process)[:enabled])},
+      {Outbox.Supervisor, running_state(ProjectApp.Application.outbox_opts()[:enabled])},
+      {Projection.Supervisor, running_state(ProjectApp.Application.projection_opts()[:enabled])},
+      {Order.Process, running_state(ProjectApp.Application.process_opts(Order.Process)[:enabled])},
       {Index.Cache, running_state(Project.Domain.Orders.Supervision.cache_opts()[:enabled])},
       {Reaction.Supervisor, running_state(Reaction.Supervisor.opts()[:enabled])},
-      {Ingest, running_state(Ingest.opts()[:enabled])},
-      {DlqSupervisor, running_state(DlqSupervisor.opts()[:enabled])}
+      {Source.Supervisor, running_state(Source.Supervisor.opts()[:enabled])},
+      {Dlq.Supervisor, running_state(Dlq.Supervisor.opts()[:enabled])}
     ]
   end
 

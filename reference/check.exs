@@ -15,7 +15,7 @@
 defmodule ReferenceCheck do
   @moduledoc false
 
-  alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
+  alias Core.PubSub.MqSubscriberReliable
   alias Project.Domain.Orders.Index
   alias Project.Infra.DAO
 
@@ -329,11 +329,11 @@ defmodule ReferenceCheck do
   # стартует, `allow_cluster: true` стартует с warning, второе дерево на ноде не поднимается,
   # после остановки процессов нет. Проверка не требует живого брокера.
   defp check_outbox_cluster! do
-    alias Core.Outbox.Supervisor, as: OutboxSupervisor
+    alias Core.Outbox
 
     rejected =
       try do
-        OutboxSupervisor.start_link(Keyword.put(cluster_outbox_opts(), :cluster_query, @cluster_query))
+        Outbox.Supervisor.start_link(Keyword.put(cluster_outbox_opts(), :cluster_query, @cluster_query))
         nil
       rescue
         error in ArgumentError -> error
@@ -350,7 +350,7 @@ defmodule ReferenceCheck do
         :ok
     end
 
-    assert_equal!(Process.whereis(OutboxSupervisor), nil, "cluster: дерево без allow_cluster не поднято")
+    assert_equal!(Process.whereis(Outbox.Supervisor), nil, "cluster: дерево без allow_cluster не поднято")
 
     ExUnit.start(autorun: false)
 
@@ -360,26 +360,26 @@ defmodule ReferenceCheck do
           cluster_outbox_opts()
           |> Keyword.put(:cluster_query, @cluster_query)
           |> Keyword.put(:allow_cluster, true)
-          |> OutboxSupervisor.start_link()
+          |> Outbox.Supervisor.start_link()
       end)
 
     if not String.contains?(log, "allow_cluster"),
       do: raise("cluster: allow_cluster: true стартовал без warning")
 
-    pid = Process.whereis(OutboxSupervisor)
+    pid = Process.whereis(Outbox.Supervisor)
     if pid == nil, do: raise("cluster: включённое дерево с allow_cluster не зарегистрировалось")
 
     started =
       cluster_outbox_opts()
       |> Keyword.put(:cluster_query, @cluster_query)
       |> Keyword.put(:allow_cluster, true)
-      |> OutboxSupervisor.start_link()
+      |> Outbox.Supervisor.start_link()
 
     assert_equal!(started, {:error, {:already_started, pid}}, "cluster: второе дерево на ноде не стартует")
 
     :ok = Supervisor.stop(pid)
 
-    for name <- [OutboxSupervisor, ReferenceCheck.ClusterPoller, ReferenceCheck.ClusterWriter, Core.Outbox.Cleaner] do
+    for name <- [Outbox.Supervisor, ReferenceCheck.ClusterPoller, ReferenceCheck.ClusterWriter, Core.Outbox.Cleaner] do
       if Process.whereis(name) != nil, do: raise("cluster: процесс #{inspect(name)} жив после остановки")
     end
 
@@ -536,16 +536,16 @@ defmodule ReferenceCheck do
   # читатель на топике источника. Расхождение любого из них означает, что возврат записи
   # читает не тот код или пишет не в тот namespace.
   defp check_dlq_tree! do
-    alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
+    alias ProjectIngest.Dlq
     alias ProjectIngest.Source.Subscriber
 
-    unless running?(started_children(), DlqSupervisor),
+    unless running?(started_children(), Dlq.Supervisor),
       do: raise("корень перечитывания DLQ не поднят деревом приложения")
 
-    if DlqSupervisor.watch_list() == [], do: raise("дерево перечитывания DLQ не наблюдается")
+    if Dlq.Supervisor.watch_list() == [], do: raise("дерево перечитывания DLQ не наблюдается")
 
     [source_topic] = ProjectIngest.Source.Supervisor.opts()[:topics]
-    [dlq_topic] = DlqSupervisor.opts()[:topics]
+    [dlq_topic] = Dlq.Supervisor.opts()[:topics]
     source = source_topic[:subscriber]
     dlq = dlq_topic[:subscriber]
 
@@ -559,9 +559,9 @@ defmodule ReferenceCheck do
 
     assert_equal!(reader[:subscriber_name], Subscriber.subscriber_name(), "namespace DLQ один у компонента")
     assert_equal!(reader[:topic], Core.Mq.Topic.new!(Subscriber.topic()), "читатель DLQ на топике источника")
-    assert_equal!(reader[:name], DlqSupervisor.reader_name(), "читатель DLQ — процесс дерева")
+    assert_equal!(reader[:name], Dlq.Supervisor.reader_name(), "читатель DLQ — процесс дерева")
 
-    {Core.Mq.Dlq.Writer, rewriter} = DlqSupervisor.opts()[:dlq_writer]
+    {Core.Mq.Dlq.Writer, rewriter} = Dlq.Supervisor.opts()[:dlq_writer]
     {Core.Mq.Dlq.Writer, source_writer} = ProjectIngest.Source.Supervisor.opts()[:dlq_writer]
 
     assert_equal!(
@@ -573,8 +573,8 @@ defmodule ReferenceCheck do
     if rewriter[:name] == source_writer[:name], do: raise("DLQ-writer перечитывания делит имя с источником")
 
     assert_equal!(
-      DlqSupervisor.dlq_readers(),
-      [%{component: "mq_reader:ingest-dlq:#{Subscriber.topic()}", name: DlqSupervisor.reader_name()}],
+      Dlq.Supervisor.dlq_readers(),
+      [%{component: "mq_reader:ingest-dlq:#{Subscriber.topic()}", name: Dlq.Supervisor.reader_name()}],
       "DLQ-читатели дерева перечитывания"
     )
   end
@@ -713,7 +713,7 @@ defmodule ReferenceCheck do
     readers = readers(ProjectIngest.Source.Supervisor, broker)
     if readers == [], do: raise("tagged #{broker}: читатели дерева пусты")
 
-    assert_equal!(readers, readers(SubscriberSupervisor, broker), "список дерева подписчиков")
+    assert_equal!(readers, readers(MqSubscriberReliable.Supervisor, broker), "список дерева подписчиков")
 
     assert_equal!(
       readers(ProjectIngest.Source.Supervisor, other_broker(broker)),
@@ -743,8 +743,8 @@ defmodule ReferenceCheck do
 
   # У супервизора подписчиков `stream_readers/0` и `kafka_readers/0` принимают опции дерева,
   # у источника и провайдера PromEx — без аргументов.
-  defp readers(SubscriberSupervisor, broker),
-    do: apply(SubscriberSupervisor, reader_fun(broker), [ProjectIngest.Source.Supervisor.opts()])
+  defp readers(MqSubscriberReliable.Supervisor, broker),
+    do: apply(MqSubscriberReliable.Supervisor, reader_fun(broker), [ProjectIngest.Source.Supervisor.opts()])
 
   defp readers(module, broker), do: apply(module, reader_fun(broker), [])
 
@@ -804,16 +804,14 @@ defmodule ReferenceCheck do
   defp check_es_scenario! do
     alias Core.Version
     alias Project.Domain.Orders.Order
-    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
     alias Project.Domain.Orders.Shipment
-    alias Project.Domain.Orders.Shipment.Client.Usecases, as: ShipmentUsecases
 
     context = Project.ContextFactory.system()
     id = Order.ID.new()
     started = System.monotonic_time(:millisecond)
 
     {:ok, {:projected, ^id, %Version{value: 1}}} =
-      OrderUsecases.place(id, Order.Item.new!("Виджет"), context, wait: 5_000)
+      Order.Client.Usecases.place(id, Order.Item.new!("Виджет"), context, wait: 5_000)
 
     [%Order.Event.Placed{payload: %Order.Event.Placed.Payload{item: item}}] =
       Core.Es.Store.Test.events!(Order.Event.Codec, id)
@@ -827,14 +825,14 @@ defmodule ReferenceCheck do
       )
 
     {:ok, %Shipment.View{order_id: order_id, item: "Виджет", status: "pending"}} =
-      ShipmentUsecases.get_by_order(id, context)
+      Shipment.Client.Usecases.get_by_order(id, context)
 
     assert_equal!(order_id, Core.Prim.unwrap(id), "отгрузка заведена по заказу")
     assert_equal!(outbox_statuses(Order.Outbox.topic()), ["published"], "outbox: запись опубликована")
 
     :ok = Order.Projection.await(Order, id, 5_000)
 
-    {:ok, %Order.View{version: 1, item: "Виджет", status: "placed"}} = OrderUsecases.get(id, context)
+    {:ok, %Order.View{version: 1, item: "Виджет", status: "placed"}} = Order.Client.Usecases.get(id, context)
 
     :ok =
       Core.Outbox.Test.drain(Order.Reaction.Supervisor.subscribers(),
@@ -950,16 +948,13 @@ defmodule ReferenceCheck do
     alias Core.Error
     alias Core.PubSub.MqSubscriberReliable
     alias Project.Domain.Orders.Order
-    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
     alias Project.Domain.Orders.Shipment
-    alias Project.Domain.Orders.Shipment.Client.Usecases, as: ShipmentUsecases
     alias ProjectIngest.Source.Parser
     alias ProjectIngest.Source.Subscriber
-    alias ProjectIngest.Source.Supervisor, as: IngestSupervisor
     alias ProjectTest.SourceReader
 
     context = Project.ContextFactory.system()
-    reader = IngestSupervisor.reader_name()
+    reader = ProjectIngest.Source.Supervisor.reader_name()
     id = Order.ID.new()
 
     :ok = SourceReader.push(reader, ingest_message(id, "Виджет"))
@@ -981,11 +976,11 @@ defmodule ReferenceCheck do
         context_factory: &Project.ContextFactory.system/0
       )
 
-    {:ok, %Shipment.View{order_id: order_id, item: "Виджет"}} = ShipmentUsecases.get_by_order(id, context)
+    {:ok, %Shipment.View{order_id: order_id, item: "Виджет"}} = Shipment.Client.Usecases.get_by_order(id, context)
     assert_equal!(order_id, Core.Prim.unwrap(id), "outbox-цепочка завела отгрузку")
 
     :ok = Order.Projection.await(Order, id, 5_000)
-    {:ok, %Order.View{item: "Виджет", status: "placed"}} = OrderUsecases.get(id, context)
+    {:ok, %Order.View{item: "Виджет", status: "placed"}} = Order.Client.Usecases.get(id, context)
 
     invalid = ingest_message(~s({"order_id": "not-a-uuid", "item": "Виджет"}))
 
@@ -1018,11 +1013,9 @@ defmodule ReferenceCheck do
     alias Core.Error
     alias Core.PubSub.MqSubscriberReliable
     alias Project.Domain.Orders.Order
-    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
-    alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
+    alias ProjectIngest.Dlq
     alias ProjectIngest.Source.Parser
     alias ProjectIngest.Source.Subscriber
-    alias ProjectIngest.Source.Supervisor, as: IngestSupervisor
     alias ProjectTest.SourceReader
 
     namespace = Subscriber.subscriber_name()
@@ -1035,7 +1028,7 @@ defmodule ReferenceCheck do
     message = dlq_message(body, 2, 41)
     {:reject, %Error{kind: :domain, ns: :ingest} = error} = Parser.from_message(message)
 
-    :ok = SourceReader.push(IngestSupervisor.reader_name(), message)
+    :ok = SourceReader.push(ProjectIngest.Source.Supervisor.reader_name(), message)
 
     assert_equal!(
       :dlq,
@@ -1057,7 +1050,7 @@ defmodule ReferenceCheck do
 
     assert_equal!(
       :dlq,
-      MqSubscriberReliable.run_once(DlqSupervisor.subscriber_name()),
+      MqSubscriberReliable.run_once(Dlq.Supervisor.subscriber_name()),
       "перечитывание идёт тем же обработчиком и снова отклоняет запись"
     )
 
@@ -1071,7 +1064,7 @@ defmodule ReferenceCheck do
     # release-задачей по id и перечитывается — заказ создаётся.
     id = Order.ID.new()
     valid = dlq_message(record(id, "Возвращённый виджет"), 3, 99, %{"x-dlq-reason" => "rejected"})
-    :ok = Core.Mq.Dlq.Writer.put(IngestSupervisor.dlq_writer_name(), valid)
+    :ok = Core.Mq.Dlq.Writer.put(ProjectIngest.Source.Supervisor.dlq_writer_name(), valid)
 
     %{status: "dead", reason: "rejected", id: valid_id} = List.last(dlq_rows(namespace))
 
@@ -1079,7 +1072,7 @@ defmodule ReferenceCheck do
 
     assert_equal!(
       :processed,
-      MqSubscriberReliable.run_once(DlqSupervisor.subscriber_name()),
+      MqSubscriberReliable.run_once(Dlq.Supervisor.subscriber_name()),
       "валидная запись перечитана тем же обработчиком"
     )
 
@@ -1089,7 +1082,7 @@ defmodule ReferenceCheck do
     :ok = Order.Projection.await(Order, id, 5_000)
 
     {:ok, %Order.View{item: "Возвращённый виджет"}} =
-      OrderUsecases.get(id, Project.ContextFactory.system())
+      Order.Client.Usecases.get(id, Project.ContextFactory.system())
 
     check_dlq_reader_gauge!()
 
@@ -1101,7 +1094,7 @@ defmodule ReferenceCheck do
   end
 
   defp check_dlq_reader_gauge! do
-    alias ProjectIngest.Dlq.Supervisor, as: DlqSupervisor
+    alias ProjectIngest.Dlq
 
     readers = ProjectApp.PromEx.Mq.dlq_readers()
 
@@ -1109,12 +1102,12 @@ defmodule ReferenceCheck do
 
     assert_equal!(
       readers,
-      ProjectIngest.Source.Supervisor.dlq_readers() ++ DlqSupervisor.dlq_readers(),
+      ProjectIngest.Source.Supervisor.dlq_readers() ++ Dlq.Supervisor.dlq_readers(),
       "провайдер dlq_readers совпадает с деревьями"
     )
 
     [%{name: reader}] = readers
-    assert_equal!(reader, DlqSupervisor.reader_name(), "DLQ-читатель дерева перечитывания")
+    assert_equal!(reader, Dlq.Supervisor.reader_name(), "DLQ-читатель дерева перечитывания")
 
     handler = "reference-check-dlq-reader"
     owner = self()
@@ -1178,7 +1171,6 @@ defmodule ReferenceCheck do
   # проверяется фактическая цепочка «брокер → подписчик → usecase».
   defp check_tagged_source!(tag) do
     alias Project.Domain.Orders.Order
-    alias Project.Domain.Orders.Order.Client.Usecases, as: OrderUsecases
 
     context = Project.ContextFactory.system()
     id = Order.ID.new()
@@ -1193,7 +1185,7 @@ defmodule ReferenceCheck do
     if new_outbox_count(Order.Outbox.topic()) < 1, do: raise("tagged: внешняя запись не оставила outbox")
 
     :ok = Order.Projection.await(Order, id, 5_000)
-    {:ok, %Order.View{item: "Виджет", status: "placed"}} = OrderUsecases.get(id, context)
+    {:ok, %Order.View{item: "Виджет", status: "placed"}} = Order.Client.Usecases.get(id, context)
 
     IO.puts("reference-check: tagged #{tag}: order=#{Core.Prim.unwrap(id)}")
   end
@@ -1203,7 +1195,6 @@ defmodule ReferenceCheck do
   # перечитывания в фоне снова отклоняет запись и пишет новую строку.
   defp check_tagged_dlq! do
     alias ProjectIngest.Source.Subscriber
-    alias ProjectIngest.Source.Supervisor, as: IngestSupervisor
 
     namespace = Subscriber.subscriber_name()
     topic = Core.Mq.Topic.new!(Subscriber.topic())
@@ -1230,7 +1221,7 @@ defmodule ReferenceCheck do
     IO.puts(
       "reference-check: tagged dlq: subscriber=#{Core.Prim.unwrap(namespace)} topic=#{Subscriber.topic()} " <>
         "offset=#{inspect({dead.source_partition, dead.source_offset})} " <>
-        "statuses=#{inspect(dlq_statuses(namespace))} reader=#{inspect(IngestSupervisor.dlq_readers())}"
+        "statuses=#{inspect(dlq_statuses(namespace))} reader=#{inspect(ProjectIngest.Source.Supervisor.dlq_readers())}"
     )
   end
 

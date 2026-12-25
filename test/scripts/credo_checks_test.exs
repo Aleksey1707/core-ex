@@ -1205,14 +1205,16 @@ defmodule CredoChecks.ConstantMapPerLineTest do
     |> refute_issues()
   end
 
-  test ".credo.exs: default — lib, test, scripts; consumer — все файлы фикстуры" do
+  test ".credo.exs: default — lib, test, scripts; consumer — lib для проверок, AliasAs — весь код фикстуры" do
     {config, _binding} = Code.eval_file(Path.expand("../../.credo.exs", __DIR__))
 
     default = Enum.find(config.configs, &(&1.name == "default"))
     consumer = Enum.find(config.configs, &(&1.name == "consumer"))
 
     assert {ConstantMapPerLine, [files: %{included: ["lib/", "test/", "scripts/"]}]} in default.checks.enabled
-    assert {ConstantMapPerLine, []} in consumer.checks.enabled
+
+    assert {ConstantMapPerLine, [files: %{included: ["fixtures/consumer/lib/"]}]} in consumer.checks.enabled
+    assert "fixtures/consumer/scenarios/" in consumer.files.included
   end
 end
 

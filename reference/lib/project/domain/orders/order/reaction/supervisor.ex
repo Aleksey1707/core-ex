@@ -11,7 +11,7 @@ defmodule Project.Domain.Orders.Order.Reaction.Supervisor do
 
   require Logger
 
-  alias Core.PubSub.MqSubscriberReliable.Supervisor, as: SubscriberSupervisor
+  alias Core.PubSub.MqSubscriberReliable
   alias Project.Domain.Orders.Order.Reaction.Subscriber
 
   @config_schema [
@@ -65,26 +65,26 @@ defmodule Project.Domain.Orders.Order.Reaction.Supervisor do
   @doc "Процессы компонента под наблюдением; у выключенного дерева элементов нет."
   @spec watch_list() :: [%{component: String.t(), name: GenServer.name()}]
 
-  def watch_list, do: SubscriberSupervisor.watch_list(opts())
+  def watch_list, do: MqSubscriberReliable.Supervisor.watch_list(opts())
 
   @doc "Читатели RabbitMQ Stream дерева реакции."
   @spec stream_readers() :: [%{component: String.t(), name: GenServer.name()}]
 
-  def stream_readers, do: SubscriberSupervisor.stream_readers(opts())
+  def stream_readers, do: MqSubscriberReliable.Supervisor.stream_readers(opts())
 
   @doc "Читатели Kafka дерева реакции."
   @spec kafka_readers() :: [%{component: String.t(), name: GenServer.name()}]
 
-  def kafka_readers, do: SubscriberSupervisor.kafka_readers(opts())
+  def kafka_readers, do: MqSubscriberReliable.Supervisor.kafka_readers(opts())
 
   @doc "DLQ-читатели дерева реакции."
   @spec dlq_readers() :: [%{component: String.t(), name: GenServer.name()}]
 
-  def dlq_readers, do: SubscriberSupervisor.dlq_readers(opts())
+  def dlq_readers, do: MqSubscriberReliable.Supervisor.dlq_readers(opts())
 
   @impl true
   def init(config) do
-    Supervisor.init([{SubscriberSupervisor, tree_opts(config)}], strategy: :one_for_one)
+    Supervisor.init([{MqSubscriberReliable.Supervisor, tree_opts(config)}], strategy: :one_for_one)
   end
 
   # ---

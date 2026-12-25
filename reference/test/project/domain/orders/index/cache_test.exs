@@ -12,7 +12,7 @@ defmodule Project.Domain.Orders.Index.CacheTest do
 
   import ProjectTest.Fixtures
 
-  alias Core.Outbox.Test, as: OutboxTest
+  alias Core.Outbox
   alias Core.Version
   alias Project.Domain.Orders.Order
   alias Project.Domain.Orders.Index
@@ -82,9 +82,9 @@ defmodule Project.Domain.Orders.Index.CacheTest do
     assert {:ok, %Index.View{item: "Виджет", version: 1, status: "confirmed"}} =
              @cache.get(id, :current, context)
 
-    :ok = OutboxTest.drain(invalidator_subscribers(), context_factory: &Project.ContextFactory.system/0)
+    :ok = Outbox.Test.drain(invalidator_subscribers(), context_factory: &Project.ContextFactory.system/0)
 
-    assert OutboxTest.dead_letters(self()) == []
+    assert Outbox.Test.dead_letters(self()) == []
 
     assert {:ok, %Index.View{item: "Гаджет", version: 2, status: "confirmed"}} =
              @cache.get(id, :current, context)

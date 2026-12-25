@@ -135,6 +135,10 @@ MUST NOT — копия расходится с оригиналом на пер
 | `id:` у `use Core.Es.Aggregate.Repo`; `aggregate:` / `id:` у `use Core.Es.Aggregate.Repo.Pg` | `aggregate:` у `Repo`, у `Repo.Pg` — `behaviour:` (`deps/core/docs/rules/13-repos.md`, «Write event-sourced агрегата») |
 | `event:` / `id:` у `use Core.Es.KeyReservation` | `aggregate:` (`deps/core/docs/rules/13-repos.md`, «Резервы ключей») |
 | опция builder'а атрибутом или выражением (`values: @values`) | литерал в вызове; выражение — только у опций, названных в `@moduledoc` builder'а (`deps/core/docs/rules/20-agreements.md`, «Опции `use`») |
+| Prim/Enum и доменный struct владельца в файле агрегата; отдельный `<owner>/<prim>.ex` для прочих значений | `<owner>/__prims__.ex`: верхнеуровневые `<Owner>.<Prim>`, адресация через владельца; отдельный `<owner>/<prim>.ex` MAY — только для значения, нужного вне владельца, или цикла компиляции (`11-domain.md`, «Prim и Enum»; `20-agreements.md`, «Алиасы приложения») |
+| `*Id` в PascalCase в имени модуля или типа | `*ID` (`ID`, `GUID`, `UUID` целиком заглавными); `Id` — только camelCase wire и внешний контракт (`20-agreements.md`, «Имена») |
+| `{:ok, ...}` с литералом или многострочной цепочкой; `Struct.validate(%Struct{})` | пайплайны `value \|> Result.ok()` и `value \|> Struct.validate()` (`20-agreements.md`, «Возврат значения») |
+| `as:` вне профилей Codec | алиас владельца/родителя или полный путь; включённый `Readability.AliasAs` с `ignore:` профилей Codec (`20-agreements.md`, «Алиасы приложения», «Настройки Credo»; `deps/core/docs/rules/20-agreements.md`, «Алиасы модулей») |
 
 Встреченная в приложении устаревшая форма — не повод для точечной правки посреди чужой задачи:
 это либо отдельная задача, либо строка в `DEBT.md` с условием снятия.

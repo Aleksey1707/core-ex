@@ -21,8 +21,9 @@
 модулей `<Aggregate>Repo` не бывает. Чтение раскладывается по read-моделям («Read-модель»):
 
 ```text
-<bc>/<aggregate>.ex                       # агрегат; Prim — вложенные модули или свои файлы
-<bc>/<aggregate>/<value>.ex               # опционально: Prim агрегата отдельным файлом
+<bc>/<aggregate>.ex                       # агрегат
+<bc>/<aggregate>/__prims__.ex             # Prim, Enum и доменные struct'ы агрегата (11-domain.md)
+<bc>/<aggregate>/<prim>.ex                # опционально: примитив нужен вне владельца или цикл
 <bc>/<aggregate>/errors.ex                # каталог ошибок
 <bc>/<aggregate>/repo.ex                  # write behaviour
 <bc>/<aggregate>/repo/pg.ex               # use Repo.Pg (без событий) / Repo.Pg.StateStored

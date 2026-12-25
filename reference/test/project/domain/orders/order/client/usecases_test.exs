@@ -12,13 +12,12 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
 
   import ProjectTest.Fixtures
 
-  alias Core.Es.Store.Test, as: StoreTest
-  alias Core.Outbox.Test, as: OutboxTest
+  alias Core.Es.Store
+  alias Core.Outbox
   alias Core.Version
   alias Project.Domain.Orders.Order
   alias Project.Domain.Orders.Order.Client.Usecases
   alias Project.Domain.Orders.Shipment
-  alias Project.Domain.Orders.Shipment.Client.Usecases, as: ShipmentUsecases
   alias Project.Infra.DAO
 
   test "place → событие/outbox → drain → отгрузка → проекция → чтение" do
@@ -29,7 +28,7 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
              Usecases.place(id, order_item("Виджет"), context, wait: 5_000)
 
     assert [%Order.Event.Placed{aggregate_id: ^id, aggregate_version: %Version{value: 1}, payload: payload}] =
-             StoreTest.events!(Order.Event.Codec, id)
+             Store.Test.events!(Order.Event.Codec, id)
 
     assert Order.Item.value(payload.item) == "Виджет"
     assert outbox_statuses() == ["new"]
@@ -37,11 +36,11 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
     :ok = drain()
 
     assert {:ok, %Shipment.View{order_id: order_id, item: "Виджет", status: "pending"}} =
-             ShipmentUsecases.get_by_order(id, context)
+             Shipment.Client.Usecases.get_by_order(id, context)
 
     assert order_id == Core.Prim.unwrap(id)
     assert outbox_statuses() == ["published"]
-    assert OutboxTest.dead_letters(self()) == []
+    assert Outbox.Test.dead_letters(self()) == []
 
     assert :ok = Order.Projection.await(Order, id, 5_000)
 
@@ -66,17 +65,17 @@ defmodule Project.Domain.Orders.Order.Client.UsecasesTest do
     assert {:ok, {:projected, ^id, _version}} = Usecases.place(id, order_item("Виджет"), context, wait: 5_000)
     :ok = drain()
 
-    [%Order.Event.Placed{} = event] = StoreTest.events!(Order.Event.Codec, id)
+    [%Order.Event.Placed{} = event] = Store.Test.events!(Order.Event.Codec, id)
 
     assert :ok = Order.Reaction.Subscriber.on_message(event, nil, context)
     assert shipment_count() == 1
-    assert OutboxTest.dead_letters(self()) == []
+    assert Outbox.Test.dead_letters(self()) == []
   end
 
   # ---
 
   defp drain do
-    OutboxTest.drain(Order.Reaction.Supervisor.subscribers(),
+    Outbox.Test.drain(Order.Reaction.Supervisor.subscribers(),
       context_factory: &Project.ContextFactory.system/0
     )
   end

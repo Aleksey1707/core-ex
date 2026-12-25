@@ -318,18 +318,27 @@ defmodule BoundaryLint do
   # Сверяется `Macro.underscore` имени с путём, а не `camelize` пути с именем: иначе аббревиатура
   # (`AppA` в `app_a/`, `HTTPClient` в `http_client.ex`) дала бы ложное нарушение. Вложенные модули
   # следуют за родителем и не сверяются; одноимённые определения под `if` — один модуль.
+  # Dunder-файл `__<name>__.ex` держит модули владельца каталога: путь с модулем не сверяется, но
+  # каталог ожидаемого файла каждого верхнеуровневого модуля равен каталогу файла, а dunder-сегмент
+  # в имени модуля запрещён.
   defp module_path_violations(_ast, _path, nil), do: []
 
   defp module_path_violations(ast, path, root) do
-    top =
-      ast
-      |> top_modules()
-      |> Enum.uniq_by(fn {name, _line} -> name end)
-
+    dunder? = dunder_file?(path)
+    top = top_modules(ast)
+    top = Enum.uniq_by(top, fn {name, _line} -> name end)
     top_names = MapSet.new(top, fn {name, _line} -> name end)
 
-    Enum.flat_map(Enum.with_index(top), fn {{name, line}, index} -> module_path(name, line, index, path, root) end) ++
-      nested_member_violations(ast, top_names, path, root)
+    placements =
+      if dunder? do
+        Enum.flat_map(top, fn {name, line} -> dunder_module_path(name, line, path, root) end)
+      else
+        Enum.flat_map(Enum.with_index(top), fn {{name, line}, index} ->
+          module_path(name, line, index, path, root)
+        end)
+      end
+
+    placements ++ nested_member_violations(ast, top_names, path, root)
   end
 
   # Событие и команда — свой файл, даже вложенные в семейство `<Aggregate>.Event` / `<Aggregate>.Cmd`
@@ -366,6 +375,40 @@ defmodule BoundaryLint do
   end
 
   # ---
+
+  defp dunder_file?(path), do: Regex.match?(~r/^__[A-Za-z0-9_]+__\.ex$/, Path.basename(path))
+
+  defp dunder_module_path(name, line, path, root) do
+    expected = Path.join(root, module_file(name))
+    owner = Path.dirname(path)
+
+    cond do
+      dunder_module?(name) ->
+        [
+          layout_err(
+            path,
+            line,
+            "модуль `#{name}` с dunder-сегментом: dunder-файл держит модули владельца каталога, " <>
+              "а не модуль по своему имени"
+          )
+        ]
+
+      Path.expand(Path.dirname(expected)) != Path.expand(owner) ->
+        [
+          layout_err(
+            path,
+            line,
+            "модуль `#{name}` в dunder-файле вне каталога владельца #{owner}: ожидается #{expected}"
+          )
+        ]
+
+      true ->
+        []
+    end
+  end
+
+  defp dunder_module?(name),
+    do: Enum.any?(String.split(name, "."), &Regex.match?(~r/^__[A-Za-z0-9_]+__$/, &1))
 
   # Конвенция Mix: `Mix.Tasks.Foo.Bar` — задача `foo.bar`, файл `mix/tasks/foo.bar.ex`.
   defp module_file("Mix.Tasks." <> task),
@@ -841,32 +884,34 @@ defmodule BoundaryLint do
     end)
   end
 
-  defp collect_modules({kind, meta, [{:__aliases__, _, parts}, body]}, env) when kind in [:defmodule, :defprotocol] do
-    case define_module(parts, env) do
-      {nil, env} ->
-        {env, []}
+  defp collect_modules({kind, meta, [name_ast, body]}, env) when kind in [:defmodule, :defprotocol] do
+    with parts when is_list(parts) <- module_name_parts(name_ast),
+         {module, env} when is_list(module) <- define_module(parts, env) do
+      inner = %{env | module: module}
+      {_env, nested} = collect_modules(body, inner)
+      {_env, calls} = use_calls(body, inner)
+      {_env, refs} = references(body, inner)
+      {_env, remote} = remote_calls(body, inner)
 
-      {module, env} ->
-        inner = %{env | module: module}
-        {_env, nested} = collect_modules(body, inner)
-        {_env, calls} = use_calls(body, inner)
-        {_env, refs} = references(body, inner)
-        {_env, remote} = remote_calls(body, inner)
+      module =
+        %{
+          parts: module,
+          name: module_name(module),
+          line: meta[:line],
+          top?: is_nil(env.module),
+          uses: Enum.map(calls, &elem(&1, 0)),
+          entities: for({target, _opts, entity} <- calls, repo_use?(target), entity, do: entity),
+          refs: refs,
+          calls: remote
+        }
 
-        module =
-          %{
-            parts: module,
-            name: module_name(module),
-            line: meta[:line],
-            uses: Enum.map(calls, &elem(&1, 0)),
-            entities: for({target, _opts, entity} <- calls, repo_use?(target), entity, do: entity),
-            refs: refs,
-            calls: remote
-          }
-
-        {env, [module | nested]}
+      {env, [module | nested]}
+    else
+      _ -> {env, []}
     end
   end
+
+  defp collect_modules({kind, _meta, _args}, env) when kind in [:defmodule, :defprotocol], do: {env, []}
 
   defp collect_modules({:alias, _meta, [target | opts]}, env), do: {define_aliases(target, List.flatten(opts), env), []}
   defp collect_modules({:quote, _meta, _args}, env), do: {env, []}
@@ -876,6 +921,10 @@ defmodule BoundaryLint do
   defp collect_modules(_node, env), do: {env, []}
 
   defp collected(nodes, env), do: Enum.flat_map(nodes, &elem(collect_modules(&1, env), 1))
+
+  defp module_name_parts({:__aliases__, _meta, parts}), do: parts
+  defp module_name_parts(atom) when is_atom(atom), do: [atom]
+  defp module_name_parts(_node), do: nil
 
   # `use` вместе с опциями: цель — разрешённый модуль, `entity:` — разрешённая сущность
   # репозитория (агрегат state-stored, на который указывает `use Core.Repo*`).
@@ -1086,22 +1135,18 @@ defmodule BoundaryLint do
 
   # ===== общее =====
 
-  defp module_name(module), do: Enum.map_join(module, ".", &Atom.to_string/1)
+  defp module_name(module) do
+    module
+    |> Enum.map_join(".", &Atom.to_string/1)
+    |> String.replace_prefix("Elixir.", "")
+  end
 
   defp others(0), do: ""
   defp others(count), do: "; прочих модулей namespace с тем же нарушением: #{count}, правка одна"
 
-  defp top_modules({kind, meta, [{:__aliases__, _, parts}, _body]}) when kind in [:defmodule, :defprotocol] do
-    if Enum.all?(parts, &is_atom/1),
-      do: [{Enum.map_join(parts, ".", &Atom.to_string/1), meta[:line]}],
-      else: []
+  defp top_modules(ast) do
+    for %{name: name, line: line, top?: true} <- modules(ast), do: {name, line}
   end
-
-  defp top_modules({kind, _meta, _args}) when kind in [:defmodule, :defprotocol], do: []
-  defp top_modules({left, _meta, args}) when is_list(args), do: top_modules(left) ++ top_modules(args)
-  defp top_modules({left, right}), do: top_modules(left) ++ top_modules(right)
-  defp top_modules(list) when is_list(list), do: Enum.flat_map(list, &top_modules/1)
-  defp top_modules(_node), do: []
 
   defp err(path, meta, message, doc), do: violation(path, Keyword.get(meta, :line, 0), message, nil, doc)
 
