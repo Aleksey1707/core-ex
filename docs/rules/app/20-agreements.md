@@ -31,12 +31,12 @@ dialyzer → test → credo → security → audit
 
 | Шаг | Что проверяет |
 |---|---|
-| `boundary-check` | `deps/core/scripts/boundary_lint.exs --consumer lib test` — DI через `Core.Config.repo!/1` (`13-repos.md`); в `lib/` правила раскладки из таблицы маркеров `10-architecture.md`, «Отступление»: путь файла, оглавление и корень контекста, проекции, корень web, направления ролей внутри контекста (`aggregate-io`, `orchestration-location`); направления между контекстами держит `boundary` на шаге `compile` |
+| `boundary-check` | `deps/core/scripts/boundary_lint.exs --consumer lib test` — DI через `Core.Config.repo!/1` (`13-repos.md`); в `lib/` правила раскладки из таблицы маркеров `10-architecture.md`, «Отступление»: путь файла, оглавление и корень контекста, проекции, корень web, направления ролей внутри контекста (`aggregate-io`, `orchestration-location`); публичность модулей, направления между контекстами, циклы и ссылки точек входа на `ReadRepo`/`Repo`/`DAO` — ревью (`10-architecture.md`, «Публичность модулей и границы контекстов») |
 | `rules-check` | `deps/core/scripts/rules_lint.exs --consumer` — форма локального свода, его карты и ссылки на оба яруса (`00-index.md`) |
 | `layout-check` | `deps/core/scripts/layout_lint.exs` — разделители внутри модуля (`deps/core/docs/rules/20-agreements.md`) |
 | `spec-check` | `deps/core/scripts/spec_lint.exs` — форма результата в типах через `Core.Result` (`deps/core/docs/rules/20-agreements.md`, «Форма результата») |
 | `format-check` | `mix format --check-formatted` — падает, а не правит |
-| `compile` | `--warnings-as-errors`: предупреждение `boundary` — отказ сборки (`10-architecture.md`, «Boundary») |
+| `compile` | `--warnings-as-errors`: предупреждение компилятора — отказ сборки |
 | `deps-clean` | `mix deps.clean --unused` |
 | `dialyzer` | типы, `dialyzer.ignore.exs` |
 | `test` | инфраструктура + `mix test` |
@@ -52,17 +52,17 @@ dialyzer → test → credo → security → audit
 - Пропустить шаг MUST NOT: пайплайн, разный в двух приложениях, перестаёт быть нормой и
   становится привычкой конкретного репозитория.
 - `xref` в пайплайн не входит — это диагностика, а не гейт.
-- Компилятор `boundary` MUST стоять в `compilers:` проекта (`[:boundary] ++ Mix.compilers()`) во
-  всех окружениях: без него границы не проверяются вовсе, а `--warnings-as-errors` шага `compile`
-  превращает их предупреждения в отказ сборки.
+- Границы контекстов не требуют ни зависимости, ни компилятора в проекте: публичность модулей и
+  направления между контекстами держат правила ролей и ревью (`10-architecture.md`, «Публичность
+  модулей и границы контекстов»; ADR-0124).
 
 ## Граф зависимостей
 
-Циклы компиляции не гейтятся. Направление зависимостей между контекстами держит `boundary` на
-компиляции, роли внутри контекста — `boundary_lint` на шаге `boundary-check`
-(`10-architecture.md`, «Boundary», «Роли внутри контекста»), а внутри одного boundary цикл
-`<Aggregate> ↔ Event ↔ Event.Codec` структурен: агрегат объявляет Prim, события ссылаются на
-них, кодек знает модули событий.
+Циклы компиляции не гейтятся. Направление зависимостей между контекстами держат правила ролей и
+ревью (`10-architecture.md`, «Публичность модулей и границы контекстов»), роли внутри контекста —
+`boundary_lint` на шаге `boundary-check` (`10-architecture.md`, «Роли внутри контекста»), а внутри
+одного контекста цикл `<Aggregate> ↔ Event ↔ Event.Codec` структурен: агрегат объявляет Prim,
+события ссылаются на них, кодек знает модули событий.
 
 Ни одна из двух возможных метрик не отражает цену. Ратчет по числу циклов не различает
 подмены: убрали один, завели другой — счётчик тот же. Ратчет по `--label compile-connected`
@@ -387,7 +387,7 @@ end
   `alias …<Aggregate>.Repo` — MUST NOT: короткое имя `Repo` в том же файле почти всегда
   занято `Core.Repo` (`use Repo.Pg`), и такой алиас молча его перебивает (`13-repos.md`).
 - `Project.Infra.DAO` — единственный `Ecto.Repo`; обращаться к нему из web-слоя MUST NOT — ссылку
-  ловит сборка (`10-architecture.md`, «Boundary»).
+  держит ревью (`10-architecture.md`, «Публичность модулей и границы контекстов»).
 - `Core.Config` требует `require Config` рядом с алиасом: `repo!/1` — макрос.
 - Типовые конфликты приложения и их разрешение MUST быть выписаны таблицей в локальном своде:
   одноимённые агрегаты двух контекстов, общие схемы против ресурсных,

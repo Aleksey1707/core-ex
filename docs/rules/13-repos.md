@@ -67,9 +67,23 @@ ReadRepo.
 - `shadow_copy?: false` в `Repo.Pg` (не участвует в optimistic-lock цепочке изменяющих usecases);
   `to_view:` вместе с `shadow_copy?: true` — `CompileError`: эталон в `Repo.Sc` — механизм
   write-пути, а `Repo.Sc.put/2` требует `id`, которого у представления может не быть.
-- Декодер строки — `to_view: &Schema.to_view/1`; `to_model:` read-репо не нужен.
-- Собственная Ecto-схема `<Aggregate>.ReadRepo.Pg.Schema` (MUST, см. «Generic `use Core.Repo.Pg`») и
-  свои `Specs`.
+- Декодер строки — `to_view:` (захват функции арности 1); `to_model:` read-репо не нужен.
+  `to_view/1` остаётся у своего `ReadRepo`.
+- Ecto-схема read-модели принадлежит таблице/read-модели: общая `<ReadModel>.Schema` при
+  совпадении таблицы, набора колонок, типов/`Ecto.Enum`-значений и маппинга используется
+  несколькими `ReadRepo`; идентичная копия схемы MUST NOT. Узкая read-only
+  `<ReadModel>.ReadRepo.Pg.Schema` заводится при поднаборе колонок, другой форме строки,
+  другом маппинге или независимости от полной read-модели; схема другой read-модели/контекста
+  как своя MUST NOT.
+- Общие `Specs` принадлежат владельцу схемы/таблицы: `base_query`, предикаты, фильтры и ACL
+  живут у него; локальные `Specs` `ReadRepo` содержат только его уникальные фильтры, сортировки и
+  `select`. Общие фрагменты композируются, не копируются; одинаковый предикат, `base_query` и
+  `default/1` ACL MUST NOT. Раскладка и исключения — `deps/core/docs/rules/app/13-repos.md`,
+  «Read-модель», «Specs».
+- Исключения — `.Cached` (фасад без своих `Specs`/схемы), read-модель без таблицы (без
+  Ecto-схемы), состояние на версии (`Core.Es.Aggregate.ReadRepo`/`.Pg`) и ручной `ReadRepo`;
+  вложенная read-only схема своего контекста — `deps/core/docs/rules/app/13-repos.md`,
+  «Read-модель».
 - Читающие usecases (`get`/`list`/`page`, HTTP GET) вызывают **ReadRepo**.
 - Выборка с фильтром — кастомный метод ReadRepo над `Repo.Pg.list_by/4` (вся выборка) или
   `Repo.Pg.page_by/6` (страница). Фильтр у обоих один — `dynamic` из `Specs`, добавляемый к
@@ -389,12 +403,15 @@ Guard по типу результата у read-методов не завод�
 аргументом — на вход идут id, пагинация и `%Context{}`.
 
 Read-репозиторий над таблицей (исключение — read-модель без таблицы,
-`deps/core/docs/rules/app/13-repos.md`, «Read-модель») MUST иметь **собственную** Ecto-схему
-`<Aggregate>.ReadRepo.Pg.Schema` на той же
-таблице: только нужные колонки, без `changeset/2` и без аудит-`belongs_to`. Схема write-репо не
-переиспользуется — иначе read-путь становится зависим от формы записи, а запись оказывается
-в одном шаге от read-пути. Цена — продублированный список полей; расхождение с миграцией
-всплывает на тесте `to_view/1`.
+`deps/core/docs/rules/app/13-repos.md`, «Read-модель») читает её через Ecto-схему
+таблицы/read-модели: общую `<ReadModel>.Schema` при совпадении таблицы, набора колонок,
+типов/`Ecto.Enum`-значений и маппинга у нескольких `ReadRepo` либо узкую
+`<ReadModel>.ReadRepo.Pg.Schema` при поднаборе колонок, другой форме строки/маппинге или
+независимости от полной read-модели. Схема write-репо не переиспользуется — иначе read-путь
+становится зависим от формы записи, а запись оказывается в одном шаге от read-пути. Read-схема
+объявляется только с нужными колонками, без `changeset/2` и без аудит-`belongs_to`; идентичная
+копия общей схемы MUST NOT, а расхождение формы строки с миграцией всплывает на тесте
+`to_view/1`.
 
 Семантики:
 
@@ -446,7 +463,7 @@ Read-репозиторий над таблицей (исключение — re
 Таблицы read-модели проекций им не подчиняются — jsonb на read-пути легален
 (`deps/core/docs/rules/app/13-repos.md`, «Проекции read-модели»).
 
-Обязательный API:
+Обязательный API write-схемы:
 
 | Функция | Направление | Возврат | Кто пишет |
 |---|---|---|---|
@@ -473,7 +490,8 @@ use Repo.Pg.Schema,
 `id:` — отдельная опция, не обязательно `<entity>.ID`: у агрегата, чей id — id другого
 агрегата, это Prim того агрегата (`<Other>.ID`).
 
-Режим `view:` — схема read-репозитория (`entity:` и `view:` взаимоисключающие):
+Режим `view:` — схема read-репозитория с собственным `to_view/1` (`entity:` и `view:`
+взаимоисключающие):
 
 ```elixir
 schema "<entities>" do
@@ -494,6 +512,16 @@ use Repo.Pg.Schema,
 без `Prim.new`, без ручной сборки Prim. Валидации на read-пути нет, значит нет и `{:error, _}`,
 который разворачивала бы bang-обёртка. Отсутствие `to_view/1` — `CompileError` (проверка после
 компиляции схемы). `changeset/2` в read-схеме не объявляется: писать через неё нечего.
+
+Общая read-схема таблицы/read-модели — обычный Ecto-schema (`use Ecto.Schema`) формы строки:
+таблица, колонки, типы/`Ecto.Enum`-значения и маппинг. Режим `view:` её не оборачивает: он требует
+`to_view/1` в самом модуле схемы и генерирует `dump_id/1`, а `to_view/1` каждого `ReadRepo`
+остаётся у него — в его `.Pg` — и передаётся в `use Core.Repo.Pg` опцией `to_view:` вместе с
+`to_id:` (захват `dump_id/1` из `.Pg` или общий дамп на схеме). Узкая read-схема `ReadRepo`
+(`<ReadModel>.ReadRepo.Pg.Schema`) может объявлять `to_view/1` в себе и использовать
+`use Core.Repo.Pg.Schema, view:`. Схема другой read-модели/контекста как своя MUST NOT,
+исключение — вложенная read-only схема своего контекста (`deps/core/docs/rules/app/13-repos.md`,
+«Read-модель»).
 
 Safe — источник истины: при наличии entity-codec (`<Aggregate>.Codec` / `Outbox.Codec`) — **MUST**
 `InCodec.load(Entity, attrs)` / `InCodec.dump(entity)`; Schema только remap колонок ↔ wire-ключи (+
@@ -539,6 +567,12 @@ Changeset: `@required` / `@optional` через `~w(...)a` → `cast` → `valid
 ## Specs
 
 Именованные `Ecto.Query.dynamic_expr()` + `base_query/0`.
+
+Общие `base_query`, предикаты, фильтры и ACL живут у владельца схемы/таблицы (`<ReadModel>.Specs`
+у потребителя) и композируются `dynamic(^a() and ^b())`; локальные `Specs` `ReadRepo` содержат
+только его уникальные фильтры, сортировки и `select`. Одинаковый предикат, `base_query` и
+`default/1` ACL MUST NOT копироваться (`deps/core/docs/rules/app/13-repos.md`, «Specs»). Общие
+схема и `Specs` — статические модули чтения, не фасад и не вызов другого `ReadRepo`.
 
 Value-фильтр MUST принимать доменное значение поля и дампить его сам: `Prim` (включая
 `Prim.Compose`) → `InCodec.dump/1`, `Enum` → `<Enum>.dump/1`, поле `type:` — значение как есть,

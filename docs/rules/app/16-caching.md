@@ -16,7 +16,7 @@ Core.Cache.Invalidator` (инвалидатор) и `Core.Cache.ReadRepo.Supervi
 
 ## Когда кешировать
 
-- Кешировать MAY **только** `<ReadModel>.ReadRepo` (query-путь): он собран `use Core.Repo,
+- Кешировать MAY **только** `<ReadModel>.ReadRepo` (read-путь): он собран `use Core.Repo,
   only: :read` и объявляет `get/4`. Read-репозиторий состояния на версии
   (`use Core.Es.Aggregate.ReadRepo`, `get_at`) не кешируется — фасад отвергает его на сборке.
 - В кеше лежит `<ReadModel>.View` либо другая иммутабельная структура из примитивных значений
@@ -31,11 +31,11 @@ Core.Cache.Invalidator` (инвалидатор) и `Core.Cache.ReadRepo.Supervi
   иначе чтение сразу после создания зафиксирует отсутствие записи на весь TTL, и событийная
   инвалидация не поможет: события по несуществовавшему id не было.
 - Read-модель, чьё View отдаётся после `Projection.awaited/3`, `awaited/4` или `await/3`
-  (`:projected` или `Query` с `wait:`), MUST NOT кешироваться: событийная инвалидация идёт через
-  очередь и не обязана опережать ожидание, поэтому GET клиента увидел бы снимок до инвалидации
-  (`deps/core/docs/rules/22-projections.md`, «Read-after-write»; `15-web-api.md`, «Ожидание
-  проекции»). Исключение — read-модель на проекции, которую кешируют и чей инвалидатор сам
-  ждёт проекцию (`await:` у топика): её View команды не отдают.
+  (`:projected` или запрос `ReadRepo` с `wait:`), MUST NOT кешироваться: событийная инвалидация
+  идёт через очередь и не обязана опережать ожидание, поэтому GET клиента увидел бы снимок до
+  инвалидации (`deps/core/docs/rules/22-projections.md`, «Read-after-write»; `15-web-api.md`,
+  «Ожидание проекции»). Исключение — read-модель на проекции, которую кешируют и чей инвалидатор
+  сам ждёт проекцию (`await:` у топика): её View команды не отдают.
 
 ### ACL и ключ кеша
 
@@ -83,7 +83,7 @@ def scope(%Core.Context{} = context, _opts), do: context.actor_id
    Таблицы read-модели чистит проекция, кеш живёт до TTL (`23-personal-data.md`, «Usecase
    уничтожения»).
 8. Read-модель, чьё View отдаётся после `Projection.awaited/3`, `awaited/4` или `await/3`
-   (`:projected` или `Query` с `wait:`), не кешируется — MUST NOT.
+   (`:projected` или запрос `ReadRepo` с `wait:`), не кешируется — MUST NOT.
 9. Выгода доказана замером (`20-agreements.md`, «Решения о производительности»): сценарий
    `bench/<read_model>_cache_bench.exs` меряет чтение `.Pg`, попадание `.Cached` и промах
    `.Cached` с записью в кеш. По ним считается точка безубыточности — доля попаданий, ниже
@@ -132,7 +132,7 @@ end
   (`<Фасад>.Cache`); `cache_name/0` — метка телеметрии (`inspect(cache())`).
 
 ```text
-Usecases (query) → ReadRepo (behaviour)
+Usecases (read) → ReadRepo (behaviour)
                         ↓ Core.Config.repo!/1
                  ReadRepo.Cached
                         ↓ store:

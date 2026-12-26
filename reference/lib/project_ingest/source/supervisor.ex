@@ -11,8 +11,8 @@ defmodule ProjectIngest.Source.Supervisor do
   Дерево перечитывания Postgres DLQ — отдельный корень `ProjectIngest.Dlq.Supervisor`: у него
   свой тумблер, свои списки наблюдения и метрик. У границы входа один Postgres DLQ.
 
-  Репозиторий DLQ (`repo:`) приходит опцией компонента из конфигурации: граница входа не
-  ссылается на `Project.Infra` (`docs/rules/app/10-architecture.md`, «Boundary»).
+  Репозиторий DLQ (`repo:`) приходит опцией компонента из конфигурации: вход не ссылается на
+  `Project.Infra` (`docs/rules/app/10-architecture.md`, «Публичность модулей и границы контекстов»).
   """
 
   use Supervisor

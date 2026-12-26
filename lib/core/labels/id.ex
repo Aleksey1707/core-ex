@@ -12,7 +12,7 @@ defmodule Core.Labels.ID do
         use Core.Labels.ID,
           kind: :ref,
           entity: :account,
-          resolver: Project.Domain.Sales.Account.Query
+          resolver: Project.Domain.Sales.Account.Resolver
       end
 
   | `kind:` | В сведениях (`Core.Labels.Details`) | Опции |
@@ -21,8 +21,12 @@ defmodule Core.Labels.ID do
   | `:user` | ссылка на учётную запись `%{kind: :user, value: id}` | `resolver:` |
   | `:id` | только id, текстом `%{kind: :text, value: id}`: имени человеку не называют | — |
 
-  Вид записи — атом: camelCase на wire делает wire, а не домен. Резолвер — модуль, который отдаёт
-  текущее имя по id: его вызывает словарь ссылок страницы событий.
+  Вид записи — атом: camelCase на wire делает wire, а не домен. Резолвер — обычный модуль
+  контекста-владельца записи с `@behaviour Core.Labels.Resolver` (`<Aggregate>.Resolver` или
+  `<ReadModel>.Resolver`, при нескольких — имя по назначению), который отдаёт текущее имя по id:
+  его вызывает словарь ссылок страницы событий. Резолвер MAY быть тонким фасадом над `ReadRepo`
+  своего контекста (экспортированным, если его читает и другой контекст)
+  (`docs/rules/app/11-domain.md`, «Резолвер подписей»).
 
   Опции — литералы (`docs/rules/20-agreements.md`, «Опции `use`»): атрибут или вызов функции в
   опции — `CompileError` «ожидается литерал».

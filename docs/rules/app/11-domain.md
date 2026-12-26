@@ -292,7 +292,8 @@ MUST NOT: домен контекста не знает. Если у коман�
   агрегатов контекста или оно принадлежит событию/команде), — MUST лежать в `values/` контекста —
   `Project.Domain.<BC>.Values.<Value>` в `<bc>/values/<value>.ex`. Значение, общее нескольким
   контекстам, лежит в контексте, который его вводит, — в каталоге агрегата-владельца или в
-  `values/` — и входит в его `exports` (`10-architecture.md`, «Состав контекста», «Boundary»).
+  `values/` — и другие контексты видят его как публичную роль этого контекста (`10-architecture.md`,
+  «Состав контекста», «Публичность модулей и границы контекстов»).
 - Общий модуль примитивов приложения (`Project.Prim`) и контекста (`<BC>.Prim`) MUST NOT: значение,
   оторванное от владельца, теряет инварианты.
 
@@ -388,8 +389,8 @@ App-код собирает контекст **только** через `Projec
 Имя аксессора — по норме формы `ContextKey` (`deps/core/docs/rules/11-domain.md`, «Context»).
 Место аксессора MUST быть одним из двух. Если учётная запись — агрегат приложения, — каталог
 этого агрегата (`Project.Domain.<BC>.<Aggregate>.ContextKey.CurrentUser`), а не отдельная
-подсистема: его значение — ID этого агрегата, и прочие контексты ссылаются на него через `exports`
-его контекста (`10-architecture.md`, «Направления зависимостей»). Если агрегата учётной записи нет
+подсистема: его значение — ID этого агрегата, и прочие контексты видят его как публичную роль
+контекста (`10-architecture.md`, «Направления зависимостей»). Если агрегата учётной записи нет
 (ID приходит от внешнего провайдера) — подсистема `Project.Auth`
 (`Project.Auth.ContextKey.CurrentUser`, `Project.Auth.User.ID`): контекст без агрегатов MUST NOT
 (`10-architecture.md`, «Состав контекста»).
@@ -400,19 +401,19 @@ App-код собирает контекст **только** через `Projec
 и основание фабрика не кладёт: операцию создаёт библиотека на транзакцию, основание — шаг
 обработки подписчика.
 
-Фабрика MUST быть своей границей — подсистемой `Project.ContextFactory`; её `deps` — владельцы
-ключей контекста, сейчас только граница аксессора. Фабрику держат в `deps` контексты, `ProjectWeb`,
-граница входа и корень (`10-architecture.md`, «Boundary»).
+Фабрика MUST быть подсистемой `Project.ContextFactory` — отдельным namespace вне `Domain`: её
+зовут контексты, `ProjectWeb`, вход внешней системы и корень (`10-architecture.md`, «Публичность
+модулей и границы контекстов»). Ей нужны владельцы ключей контекста, сейчас только аксессор
+текущего пользователя.
 
-Граница аксессора MUST NOT зависеть от фабрики — ни прямо, ни через границу из своих `deps`:
-фабрика зависит от неё, и цикл замкнулся бы. Контекст для своих воркеров и подписчиков она
+Аксессор текущего пользователя MUST NOT зависеть от фабрики — ни прямо, ни через другие модули:
+фабрика зависит от него, и цикл замкнулся бы. Контекст для своих воркеров и подписчиков она
 собирает сама — `Core.Context.new/0`, `Core.Repo.Sc.init/1` и свой аксессор. Почему фабрика —
-своя граница, а не экспорт контекста учётной записи, —
+подсистема, а не модуль контекста учётной записи, —
 `deps/core/docs/adr/0044-context-factory-boundary.md`.
 
-Проверяется: `mix compile --warnings-as-errors` — фабрика без своей границы — модуль вне границ;
-ссылка границы аксессора на фабрику: с фабрикой в `deps` — `dependency cycle found`, без неё —
-запрещённая ссылка `boundary`.
+Зависимость аксессора от фабрики держит ревью (`10-architecture.md`, «Публичность модулей и
+границы контекстов»).
 
 ### Время жизни `Repo.Sc`
 
@@ -448,9 +449,10 @@ App-код собирает контекст **только** через `Projec
   построение сведений исключением на первом событии с ним; id, которого человеку не называют по
   имени, — `kind: :id`;
 - объявлять автора событий учётной записью: Prim из `by:` события — `use Core.Labels.ID,
-  kind: :user` с `resolver:`. Событие страницы событий с подписями дампит автора ссылкой на учётную
-  запись с именем из словаря ссылок: автор без вида или `kind: :id` в словарь не попадает и роняет
-  страницу `ArgumentError` на первом событии, а `kind: :ref` выходит не той формой;
+  kind: :user` с `resolver:` — `<Resolver>` владельца записи («Резолвер подписей»). Событие
+  страницы событий с подписями дампит автора ссылкой на учётную запись с именем из словаря ссылок:
+  автор без вида или `kind: :id` в словарь не попадает и роняет страницу `ArgumentError` на первом
+  событии, а `kind: :ref` выходит не той формой;
 - подписывать значения Enum объявлением `use Core.Labels.Values` после `use Core.Enum`; ручные
   `label/1` / `labels/0` MUST NOT: их полноту сборка не проверяет, и новое значение уходит без
   подписи. Строка таблицы `@moduledoc` подписью не служит — она описывает значение читателю кода, а
@@ -478,6 +480,76 @@ def label(:closed), do: "Закрыт"
 # хорошо
 use Core.Labels.Values,
   labels: [active: "Активен", closed: "Закрыт"]
+```
+
+### Резолвер подписей
+
+`resolver:` у `Core.Labels.ID` называет `<Resolver>` — обычный модуль контекста-владельца записи с
+`@behaviour Core.Labels.Resolver`: `<Aggregate>.Resolver` или `<ReadModel>.Resolver`; при нескольких
+резолверах — имя по назначению (`<Aggregate>.<Purpose>.Resolver` /
+`<ReadModel>.<Purpose>.Resolver`). `Core.Labels` зовёт `get_names/2` по имени модуля напрямую, без
+`Core.Config.repo!/1`, поэтому `resolver:` MUST NOT называть behaviour `ReadRepo` или другой модуль
+без `get_names/2`. Решение — ADR-0123.
+
+- Резолвер MAY быть тонким фасадом над `ReadRepo` своего контекста (экспортированным, если его
+  читает и другой контекст): получает его через `Core.Config.repo!(ReadRepo)` с литералом модуля и
+  делегирует `get_names/2`; допустимо отображение узкого `View` в `Core.Labels.Refs.t()` и правило
+  отсутствующих id.
+- Резолвер живёт у владельца записи, чтобы звать свой `ReadRepo`; публичной ролью контекста он
+  MUST NOT быть, проверку доступа MUST NOT нести (`use Project.Authz`, `check_access`) и точками
+  входа MUST NOT вызываться.
+- Резолвер MUST вызывать `ReadRepo` одним запросом на пачку `ids` (`get_names/2` или `get_many/2`),
+  а не запросом на каждый id: словарь ссылок зовёт его один раз на группу.
+- Правило `nil`/отсутствующего id — как у словаря ссылок: у записи без имени — `nil`; незаведённая
+  собственная запись контекста — отказ `{:error, _}`; запись из внешней системы MAY отдать `nil` до
+  загрузки (`deps/core/docs/rules/11-domain.md`, «Словарь ссылок»).
+- У `get_names/2` нет `wait:`: дождаться проекции до чтения резолвер не может, а свежесть и кеш
+  определяются контрактом `ReadRepo` и самого резолвера.
+
+```elixir
+# плохо — `resolver:` называет behaviour `ReadRepo`; резолвер проверяет доступ и читает каждый
+# id отдельным запросом
+use Core.Labels.ID,
+  kind: :ref,
+  entity: :<entity>,
+  resolver: Project.Domain.<BC>.<ReadModel>.ReadRepo
+
+defmodule Project.Domain.<BC>.<ReadModel>.Resolver do
+  @behaviour Core.Labels.Resolver
+
+  use Project.Authz,
+    user_type: :client,
+    ns: :<bc>
+
+  alias Core.Context
+  alias Project.Domain.<BC>.<ReadModel>.ReadRepo
+
+  require Core.Config
+
+  @read_repo Core.Config.repo!(ReadRepo)
+
+  # ...
+  @impl true
+  def get_names(ids, %Context{} = context) do
+    with :ok <- check_access(~w(read)a, context) do
+      Core.Result.traverse(ids, &@read_repo.get(&1, :current, context))
+    end
+  end
+end
+
+# хорошо — тонкий фасад: один вызов `ReadRepo` на пачку, без проверки доступа
+defmodule Project.Domain.<BC>.<ReadModel>.Resolver do
+  @behaviour Core.Labels.Resolver
+
+  alias Core.Context
+  alias Project.Domain.<BC>.<ReadModel>.ReadRepo
+  require Core.Config
+
+  @read_repo Core.Config.repo!(ReadRepo)
+
+  @impl true
+  def get_names(ids, %Context{} = context), do: @read_repo.get_names(ids, context)
+end
 ```
 
 ## Связанные правила

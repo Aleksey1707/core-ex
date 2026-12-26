@@ -746,7 +746,7 @@ defmodule BoundaryLintTest do
     assert out =~ "правила — #{@layout}"
   end
 
-  test "оглавление без `use Boundary` — bc-index на оглавлении; `use` через алиас — корень границы", %{tmp_dir: dir} do
+  test "оглавление без `use Boundary` — bc-index принимает оглавление", %{tmp_dir: dir} do
     write(dir, "lib/my_app/domain/orders.ex", """
     defmodule MyApp.Domain.Orders do
       @moduledoc "Заказы."
@@ -755,18 +755,8 @@ defmodule BoundaryLintTest do
 
     write(dir, "lib/my_app/domain/orders/order.ex", "defmodule MyApp.Domain.Orders.Order do\nend\n")
 
-    write(dir, "lib/my_app/domain/billing.ex", """
-    defmodule MyApp.Domain.Billing do
-      alias Boundary, as: B
-      use B, deps: [], exports: []
-    end
-    """)
-
-    write(dir, "lib/my_app/domain/billing/invoice.ex", "defmodule MyApp.Domain.Billing.Invoice do\nend\n")
-
-    assert {out, 1} = lint(dir)
-    assert out =~ "lib/my_app/domain/orders.ex:1: `MyApp.Domain.Orders` — оглавление без `use Boundary`"
-    assert out =~ "нарушений — 1"
+    assert {out, 0} = lint(dir)
+    assert out =~ "нарушений нет"
   end
 
   test "модуль-оглавление с аббревиатурой в имени контекста — без нарушения", %{tmp_dir: dir} do
@@ -776,7 +766,7 @@ defmodule BoundaryLintTest do
     assert {_out, 0} = lint(dir)
   end
 
-  test "маркер в модуле контекста или в оглавлении гасит bc-index, маркер чужого правила — нет", %{tmp_dir: dir} do
+  test "маркер в модуле контекста гасит bc-index, маркер чужого правила — нет", %{tmp_dir: dir} do
     write(dir, "lib/my_app/domain/orders/order.ex", """
     # boundary-lint: allow bc-index — DEBT.md, «Контекст без оглавления»
     defmodule MyApp.Domain.Orders.Order do
@@ -788,14 +778,6 @@ defmodule BoundaryLintTest do
     defmodule MyApp.Domain.Billing.Invoice do
     end
     """)
-
-    write(dir, "lib/my_app/domain/users.ex", """
-    # boundary-lint: allow bc-index — DEBT.md, «Оглавление без границы»
-    defmodule MyApp.Domain.Users do
-    end
-    """)
-
-    write(dir, "lib/my_app/domain/users/user.ex", "defmodule MyApp.Domain.Users.User do\nend\n")
 
     assert {out, 1} = lint(dir)
     assert out =~ "lib/my_app/domain/billing/:0: "
@@ -1037,7 +1019,7 @@ defmodule BoundaryLintTest do
     defmodule MyApp.Orders.Order do
       use Core.Es.Aggregate,
         event_codec: MyApp.Orders.Order.Event.Codec,
-        resolver: MyApp.Orders.Order.Query
+        resolver: MyApp.Orders.Order.Resolver
 
       @type repo :: MyApp.Orders.Order.Repo.t()
       @spec handler() :: repo()
@@ -1239,7 +1221,7 @@ defmodule BoundaryLintTest do
       write(
         dir,
         "lib/#{Macro.underscore(root)}/domain/#{Macro.underscore(bc)}.ex",
-        "defmodule #{root}.Domain.#{bc} do\n  use Boundary, deps: [], exports: []\nend\n"
+        "defmodule #{root}.Domain.#{bc} do\n  @moduledoc \"Контекст #{bc}.\"\nend\n"
       )
 
   defp lint(dir, dirs \\ ["lib", "test"]) do

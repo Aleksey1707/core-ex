@@ -19,7 +19,7 @@ repos:
   - repo: local
     hooks:
       - id: boundary-lint
-        name: "Boundary: библиотека не знает потребителя"
+        name: "boundary_lint: библиотека не знает потребителя"
         entry: elixir scripts/boundary_lint.exs
         language: system
         require_serial: true

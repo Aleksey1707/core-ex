@@ -2,7 +2,7 @@
 
 - **Область.** `lib/project/domain/<bc>/<aggregate>/{repo,event,cmd}*`,
   `<aggregate>/<name>_key.ex`, каталоги read-моделей
-  `<bc>/<read_model>/{view,read_repo,projection}*`, подкаталоги актора
+  `<bc>/<read_model>/{view,schema,specs,read_repo,projection}*`, подкаталоги актора
   `<aggregate>/<actor>/{repo,read_repo,view}*`, `lib/project/infra/dao.ex`, DI-ключи репозиториев в
   `config/**`.
 - **Читать перед.** Новым репозиторием, Ecto-схемой, read-моделью, View, проекцией, Specs, модулем
@@ -46,8 +46,9 @@ Event-sourced агрегат добавляет к этому свои моду�
 <bc>/<aggregate>/<name>_key.ex            # опционально: use Core.Es.KeyReservation
 ```
 
-- Схема write-пути MUST жить под `Repo.Pg.Schema`, схема read-модели — под
-  `ReadRepo.Pg.Schema`; у event-sourced агрегата остаётся только вторая.
+- Схема write-пути MUST жить под `Repo.Pg.Schema`; общая read-схема таблицы/read-модели —
+  `<ReadModel>.Schema` в каталоге read-модели, узкая read-only — под `ReadRepo.Pg.Schema`
+  (`<ReadModel>.ReadRepo.Pg.Schema`); у event-sourced агрегата остаётся только read-схема.
 - Своего хранилища событий у агрегата нет — `deps/core/docs/rules/13-repos.md`,
   «Хранилище событий (`Core.Es.Store`)».
 - Кодек событий, `Outbox`, репозиторий записи и read-модель агрегата лежат в его каталоге и общие
@@ -62,19 +63,89 @@ Read-модель — единица раскладки чтения: View, Read
 лежать в одном каталоге `<bc>/<read_model>/`: read-модель агрегата — в его каталоге, не по
 агрегату — в каталоге по назначению на уровне контекста (`10-architecture.md`, «Состав
 контекста»). Правка read-модели затрагивает одно место, а её пересборка — только её таблицы.
+Решение — ADR-0123.
+
+- `ReadRepo` — единственный контракт чтения read-модели; `Repo` (запись) остаётся приватным всегда.
+  Если read-модель читает другой контекст, контекст экспортирует узкий `ReadRepo`; если её читают
+  только свои usecases — `ReadRepo` не экспортируется. Свои usecases читают его напрямую, другой
+  контекст — через `Core.Config.repo!(ReadRepo)` с литералом модуля (`10-architecture.md`,
+  «Usecases»).
+- Экспортированный `ReadRepo` не несёт декларации `use Project.Authz` и `check_access`: доступ
+  проверяет usecase вызывающего. Его `View` MUST NOT содержать поля, доступ к которым решает право
+  пользователя. `ReadRepo` не точка входа: точки входа на него MUST NOT ссылаться; автоматической
+  проверки `entry-read` нет — это норма ревью. Свежесть ответа экспортированного `ReadRepo`
+  (отставание проекции, добор промаха из потока) — контракт `ReadRepo` в его `@doc`.
+- У read-модели MAY быть несколько `ReadRepo` по назначению: основной `<ReadModel>.ReadRepo` и
+  `<ReadModel>.<Purpose>.ReadRepo` в подкаталоге `<purpose>/` с узким `View`
+  `<ReadModel>.<Purpose>.View`; у актора с той же формой данных `View` остаётся общим
+  («Репозитории актора»). Имя `ReadRepo` различает контракты по назначению, а `View` — по форме
+  данных.
+- Схема принадлежит таблице/read-модели, а не отдельному `ReadRepo`: общая
+  `<ReadModel>.Schema` (`schema.ex`) описывает таблицу, набор колонок, типы/`Ecto.Enum`-значения и
+  маппинг строки; `ReadRepo`, читающие одну таблицу с совпадающими таблицей, набором колонок,
+  типами/`Ecto.Enum`-значениями и маппингом, используют её одну, а идентичная копия схемы MUST
+  NOT. Общая `<ReadModel>.Schema` — обычный Ecto-schema (`use Ecto.Schema`, без
+  `use Core.Repo.Pg.Schema, view:`): режим `view:` требует `to_view/1` в самом модуле схемы и
+  генерирует `dump_id/1`, поэтому `to_view/1` каждого `ReadRepo` остаётся у него — в его `.Pg` — и
+  передаётся в `use Core.Repo.Pg` опцией `to_view:` вместе с `to_id:` (захват `dump_id/1` из `.Pg`
+  или общий дамп на схеме). Узкая read-only `<ReadModel>.ReadRepo.Pg.Schema` (у `<purpose>` — в его
+  `<purpose>/read_repo/pg/`) заводится, когда нужен поднабор колонок, другая форма строки, другой
+  маппинг или независимость от полной read-модели; она MAY объявлять `to_view/1` в себе и
+  использовать `use Core.Repo.Pg.Schema, view:`. Схема другой read-модели/контекста как своя MUST
+  NOT; исключение — вложенная read-only схема таблиц своего контекста (ниже).
+- Общие `Specs` принадлежат владельцу схемы/таблицы: `<ReadModel>.Specs` (`specs.ex`) содержит
+  `base_query`, общие предикаты, фильтры и ACL; несколько `ReadRepo` композируют их, а не
+  копируют. Локальные `Specs` `ReadRepo` — `read_repo/pg/specs.ex` (у `<purpose>` — в его
+  подкаталоге): только уникальные для него фильтры, сортировки и `select`; одинаковый предикат,
+  `base_query` и `default/1` ACL MUST NOT копироваться. Actor-специфичный `default/1` остаётся в
+  `Specs` актора и композирует общие фрагменты. Общие `<ReadModel>.Schema` и `<ReadModel>.Specs` —
+  обычные статические модули чтения, не фасад и не вызов другого `ReadRepo`.
+- `ReadRepo` MUST NOT вызывать или делегировать чтение другому `ReadRepo`: его `.Pg` сам выполняет
+  запрос через `DAO`/`Repo.Pg` и свои или общие `Specs`. Исключение — инфраструктурный кеширующий
+  фасад `.Cached`: он оборачивает store, своих `Specs` и схемы не имеет и запрос не собирает
+  (`16-caching.md`).
+- Исключения из общих правил `ReadRepo` сохраняются явно: `.Cached` (фасад без своих `Specs` и
+  схемы), read-модель без таблицы (без Ecto-схемы и `Specs`, значение собирается на чтении),
+  состояние на версии (`Core.Es.Aggregate.ReadRepo`/`.Pg` и ручной `ReadRepo` —
+  `deps/core/docs/rules/13-repos.md`, «Состояние на версии»), вложенная read-only схема своего
+  контекста (ниже в этом разделе). Эти исключения не вызывают другой `ReadRepo`: `.Cached`
+  делегирует в store, а состояние на версии читает поток или write-репозитории.
+
+```elixir
+# плохо — одна таблица и форма строки, а идентичная схема скопирована во второй ReadRepo
+defmodule Project.Domain.<BC>.Order.Admin.ReadRepo.Pg.Schema do ... end
+
+# хорошо — общая схема у владельца read-модели, узкая — только если нужна своему ReadRepo
+defmodule Project.Domain.<BC>.Order.Schema do ... end
+
+# общие фрагменты — у владельца схемы/таблицы, локальные только композируют уникальное
+defmodule Project.Domain.<BC>.Order.Specs do
+  def base_query, do: ...
+  def only_own(%Context{} = context), do: ...
+end
+```
 
 ```text
 <bc>/<read_model>/
   view.ex                                      # View + вложенный View.Codec (dump-only)
+  schema.ex                                    # общая read-only схема таблицы/read-модели
+  specs.ex                                     # общие base_query, предикаты, фильтры и ACL
   read_repo.ex                                 # read behaviour (only: :read, view:)
-  read_repo/pg{,/schema.ex}                    # своя read-only схема (to_view/1)
-  read_repo/pg/specs.ex                        # фрагменты запросов read-пути («Specs»)
+  read_repo/pg{,/schema.ex}                    # .Pg; узкая read-only схема при поднаборе/другой форме
+  read_repo/pg/specs.ex                        # локальные фильтры, сортировки и select («Specs»)
   read_repo/{cached,invalidator}.ex             # опционально: кеш (16-caching.md), дерево — библиотеки
+  resolver.ex                                  # опционально: резолвер подписей (11-domain.md, «Резолвер подписей»)
+  <purpose>/view.ex, read_repo.ex              # опционально: ещё один ReadRepo по назначению и его View
+  <purpose>/read_repo/pg{,/schema.ex}          # его .Pg и узкая read-only схема, если нужна
+  <purpose>/read_repo/pg/specs.ex              # его локальные Specs
   projection.ex                                # use Core.Es.Projection, если таблицы пишет проекция
 ```
 
 - Имя read-модели — по назначению (`Backlog`, `Delivery`); по умолчанию — имя агрегата, и тогда
   каталог общий с агрегатом: `<aggregate>/view.ex` рядом с `repo.ex`.
+- `ReadRepo` по назначению в `<purpose>/` повторяет структуру `.Pg`/`Specs` в своём подкаталоге,
+  композируя общие `<ReadModel>.Schema` и `<ReadModel>.Specs`; узкую схему и локальные `Specs`
+  держит у себя.
 - Кеш read-модели — `read_repo/cached.ex` и `read_repo/invalidator.ex`; своего `supervisor.ex`
   у него MUST NOT: дерево `Core.Cache.ReadRepo.Supervisor` ставится в `children/0` контекста
   (`16-caching.md`, `17-otp-concurrency.md`).
@@ -85,20 +156,23 @@ Read-модель — единица раскладки чтения: View, Read
   из них.
 - ReadRepo MAY читать таблицы чужой read-модели своего контекста (join, подзапрос) своей вложенной
   read-only схемой `<ReadModel>.ReadRepo.Pg.Schema.<Other>` только с нужными полями, а если View
-  вкладывает `<Other>.View` целиком — ассоциацией на `<Other>.ReadRepo.Pg.Schema` и её `to_view`:
-  копия схемы и маппинга всех полей разошлась бы с владельцем. Таблицы read-модели другого
+  вкладывает `<Other>.View` целиком — ассоциацией на `<Other>.Schema` и статическим вызовом
+  `to_view/1` того `ReadRepo` (его `.Pg` или узкой схемы), который отдаёт `<Other>.View`: копия
+  схемы и маппинга всех полей разошлась бы с владельцем. Это исключение из запрета
+  `ReadRepo → ReadRepo`, а не вызов другого `ReadRepo` для чтения: его `to_view/1` — статический
+  маппер строки в `<Other>.View`. Таблицы read-модели другого
   контекста ReadRepo читать MUST NOT: join по имени таблицы не видят ни сборка, ни линтер, и
-  зависимость от чужой модели обходит его `exports` (`10-architecture.md`, «Направления
-  зависимостей»). Поле другого контекста для показа usecase берёт его `Query`, а когда по полю нужны
-  фильтр или сортировка — проекция копирует его себе из экспортированных событий
-  (`10-architecture.md`, «Usecases»; `deps/core/docs/adr/0038-one-context-per-transaction.md`,
-  `deps/core/docs/adr/0061-response-completed-by-other-context-query.md`). Join через таблицы двух
-  проекций видит их разное отставание: usecase, который по `wait:` отдаёт свежую строку, ждёт и
-  проекцию присоединённой таблицы (`deps/core/docs/rules/22-projections.md`, «Read-after-write»).
+  зависимость от чужой модели обходит публичные роли её контекста (`10-architecture.md`,
+  «Направления зависимостей»). Поле другого контекста для показа usecase берёт его экспортированный
+  `ReadRepo` (через `Core.Config.repo!/1`), а когда по полю нужны фильтр или сортировка — проекция
+  копирует его себе из экспортированных событий (`10-architecture.md`, «Usecases»;
+  `deps/core/docs/adr/0038-one-context-per-transaction.md`). Join через таблицы двух проекций видит
+  их разное отставание: usecase, который по `wait:` отдаёт свежую строку, ждёт и проекцию
+  присоединённой таблицы (`deps/core/docs/rules/22-projections.md`, «Read-after-write»).
 
   ```elixir
   # плохо — ReadRepo заказов присоединяет таблицу read-модели контекста Billing
-  from o in Order.ReadRepo.Pg.Schema,
+  from o in Order.Schema,
     join: i in "invoices", on: i.order_id == o.id,
     select: %{o | invoice_status: i.status}
 
@@ -111,8 +185,8 @@ Read-модель — единица раскладки чтения: View, Read
   если своей проекции у неё нет. Как любая read-модель, она только отдаёт данные: решение над ними
   (есть ли доступ) принимает тот, кто её читает, — реализация порта проверки доступа
   (`10-architecture.md`, «Проверка доступа»). Это исключение из «Read» свода библиотеки
-  (`deps/core/docs/rules/13-repos.md`): своей Ecto-схемы у неё нет и `use Core.Repo.Pg` она не
-  объявляет, реализация `ReadRepo` — обычный модуль над write-репозиториями. Отдаётся она
+  (`deps/core/docs/rules/13-repos.md`): своей Ecto-схемы и `Specs` у неё нет, `use Core.Repo.Pg`
+  она не объявляет, реализация `ReadRepo` — обычный модуль над write-репозиториями. Отдаётся она
   `<ReadModel>.View` из примитивных значений, лежит там же, где read-модель с таблицей; кеш — по
   `16-caching.md`.
 
@@ -122,18 +196,18 @@ Read-модель — единица раскладки чтения: View, Read
 
   Читателю, которому отставание проекции недопустимо (решение другого контекста по состоянию
   учётной записи), такая read-модель MAY отдавать состояние агрегата и рядом с его проецируемой
-  read-моделью: каталог по назначению на уровне контекста, View и экспортированный запрос
-  `<ReadModel>.Query` без декларации доступа — свои: его зовёт usecase другого контекста, который
-  доступ уже проверил (`10-architecture.md`, «Usecases»). Агрегат и репозиторий записи в `exports`
-  по-прежнему не входят: другой контекст видит View, а не состояние (ADR-0047, ADR-0053).
+  read-моделью: каталог по назначению на уровне контекста, View и экспортированный `ReadRepo` без
+  декларации доступа — свои: его зовёт usecase другого контекста, который доступ уже проверил
+  (`10-architecture.md`, «Usecases»). Агрегат и write-репозиторий — непубличные роли контекста:
+  другой контекст видит View, а не состояние.
 
-  Если её не отдаёт граница (например, её читает только реализация порта проверки доступа), она
-  MAY возвращать вместо View неизменяемое доменное значение — struct на Prim и `Core.Enum`, не
+  Если её не отдаёт публичная роль (например, её читает только реализация порта проверки доступа),
+  она MAY возвращать вместо View неизменяемое доменное значение — struct на Prim и `Core.Enum`, не
   агрегат: значения write-репозиториев уже валидны, и View из примитивов была бы второй формой без
   читателя. Презентер по-прежнему получает только View (`15-web-api.md`, «Presenters»).
 
   ```elixir
-  # плохо — доменное значение уходит на границу: презентер получил не View
+  # плохо — доменное значение уходит наружу: презентер получил не View
   with {:ok, access} <- @access_read_repo.get(user_id, context),
     do: render(conn, access)
 
@@ -141,8 +215,8 @@ Read-модель — единица раскладки чтения: View, Read
   with {:ok, access} <- @access_read_repo.get(user_id, context),
        do: Access.allows?(access, action)
   ```
-- Чтение state-stored агрегата из его собственной таблицы (read-схема над таблицей write-пути,
-  без проекции) MUST лежать в каталоге агрегата: таблица принадлежит агрегату.
+- Чтение state-stored агрегата из его собственной таблицы (общая read-схема и `Specs` над таблицей
+  write-пути, без проекции) MUST лежать в каталоге агрегата: таблица принадлежит агрегату.
 - View лежит в каталоге read-модели, а не под ReadRepo: его видят behaviour, usecase, презентер и
   кеш.
 
@@ -155,9 +229,9 @@ Read-модель — единица раскладки чтения: View, Read
 <bc>/projection.ex
 
 # хорошо — read-модель агрегата в его каталоге, read-модель двух агрегатов — в своём
-<bc>/order/{view,read_repo,projection}.ex    # строка — заказ, поля отгрузки — копии
-<bc>/order/read_repo/pg{,/schema.ex}
-<bc>/backlog/{view,read_repo,projection}.ex  # строка — не заказ и не отгрузка
+<bc>/order/{view,schema,specs,read_repo,projection}.ex # строка — заказ, поля отгрузки — копии
+<bc>/order/read_repo/pg{,/schema.ex}                  # .Pg; узкая схема, если нужна
+<bc>/backlog/{view,schema,specs,read_repo,projection}.ex  # строка — не заказ и не отгрузка
 <bc>/backlog/read_repo/pg{,/schema.ex}
 ```
 
@@ -234,9 +308,11 @@ end
 и пишет репозитории каталога агрегата.
 
 - ReadRepo актора, который отличается от общего только ACL-фильтром, — в подкаталоге актора лежат
-  только `read_repo*` и `read_repo/pg/specs.ex` со своими `default_filters`, а таблица, проекция,
-  View и схема остаются в read-модели агрегата. Копия таблицы и проекции на актора MUST NOT; своя
-  View актора (`<aggregate>/<actor>/view.ex`) — только при своей форме данных.
+  только `read_repo*` и `read_repo/pg/specs.ex` с actor-специфичным `default/1`, композирующим
+  общие фрагменты; таблица, проекция, View, общая схема `<ReadModel>.Schema` и `<ReadModel>.Specs`
+  остаются в read-модели агрегата. Копия таблицы и проекции на актора MUST NOT; своя View актора
+  (`<aggregate>/<actor>/view.ex`) — только при своей форме данных; узкая read-only схема актора —
+  только при поднаборе/другой форме строки (`read_repo/pg/schema.ex` подкаталога актора).
 - Репозиторий записи актора читает через `use Core.Repo.Pg` со своими `default_filters`, а запись
   делегирует в `<Aggregate>.Repo.Pg`: usecase актора получает агрегат только через свой
   репозиторий, и чужая запись даёт `:not_found` без проверки на каждом call site. Узкий актор MAY
@@ -257,7 +333,7 @@ def insert(%<Aggregate>{} = agg, %Context{} = context, opts \\ []),
 | Путь | Что отдаёт | Кто зовёт |
 |---|---|---|
 | `<Aggregate>.Repo` | агрегат на доменных Prim | usecases команд, включая внутренний `get` перед мутацией |
-| `<ReadModel>.ReadRepo` | `<ReadModel>.View` из примитивных значений | usecases запросов: HTTP GET, списки, страницы |
+| `<ReadModel>.ReadRepo` | `<ReadModel>.View` из примитивных значений | свои usecases и usecases другого контекста через `Core.Config.repo!/1`, когда `ReadRepo` экспортирован |
 
 - Write-репозиторий содержит то, что нужно command-flow: `get` / `get!`, `insert` / `update` /
   `save` / `delete`, у event-sourced агрегата — `append`. `count` / `page` / `exists?` в него
@@ -268,7 +344,7 @@ def insert(%<Aggregate>{} = agg, %Context{} = context, opts \\ []),
   живут в теле одной функции (`deps/core/docs/rules/20-agreements.md`, «Load/save агрегата»).
 - Кандидатов изменяющего фонового прогона MAY выбирать `ReadRepo` —
   `deps/core/docs/rules/13-repos.md`, «Read (`<Aggregate>.ReadRepo`)».
-- Кастомный `get_by_*`, объявление read-репозитория, его собственная схема и
+- Кастомный `get_by_*`, объявление read-репозитория, общая схема read-модели и
   `shadow_copy?: false` — `deps/core/docs/rules/13-repos.md`, «Read/Write репозитории».
 
 ## Вид агрегата
@@ -545,8 +621,8 @@ SELECT 'agg.login', ARRAY[lower(login)], id FROM agg_logins
 Приложение, отдающее сведения событий (`11-domain.md`, «Подписи»), MUST
 отдавать со страницей событий словарь ссылок, и собирает его тот же usecase — одним вызовом
 `Core.Labels.Refs.get/2` от страницы после проверки прав. Сборка словаря в контроллере или
-презентере MUST NOT: контекст и резолверы — в домене. Резолвер — `Query` контекста-владельца
-записи с `@behaviour Core.Labels.Resolver`; имя по id на событие MUST NOT — запрос на каждую строку
+презентере MUST NOT: контекст и резолверы — в домене. Резолвер и правило одного запроса на пачку —
+`11-domain.md`, «Резолвер подписей»; имя по id на событие MUST NOT — запрос на каждую строку
 страницы (`deps/core/docs/rules/11-domain.md`, «Словарь ссылок»).
 
 ```elixir
@@ -603,7 +679,7 @@ defmodule Project.Domain.<BC>.<Aggregate>.Projection do
 
   @impl true
   def clear do
-    {_count, nil} = DAO.delete_all(Agg.ReadRepo.Pg.Schema)
+    {_count, nil} = DAO.delete_all(Agg.Schema)
     :ok
   end
 end
@@ -628,21 +704,26 @@ end
 
 ## Specs
 
-У read-репозитория **свои** `Specs` — `read_repo/pg/specs.ex`: фрагменты запросов строятся над
-его собственной схемой («Read-модель»). У event-sourced агрегата write-Specs нет — строки
-состояния нет, и `Specs` есть только у read-пути. Кеширующий фасад `.Cached` своих Specs не имеет:
-он делегирует в `.Pg` и запросов не собирает (`16-caching.md`).
+`Specs` — фрагменты запросов над схемой таблицы/read-модели
+(`deps/core/docs/rules/13-repos.md`, «Specs»). Общие `base_query`, предикаты, фильтры и ACL
+принадлежат владельцу схемы/таблицы — `<ReadModel>.Specs` в каталоге read-модели; несколько
+`ReadRepo` композируют их (`dynamic(^a() and ^b())`), а не копируют. Локальные `Specs`
+`ReadRepo` — `read_repo/pg/specs.ex` (у `<purpose>` — в его подкаталоге): только уникальные для
+него фильтры, сортировки и `select`; идентичный предикат, `base_query` или `default/1` ACL в них
+MUST NOT. У event-sourced агрегата write-Specs нет — строки состояния нет, и `Specs` есть только
+у read-пути. Кеширующий фасад `.Cached` своих `Specs` и схемы не имеет: он делегирует в `.Pg` и
+запросов не собирает (`16-caching.md`).
 
-- Фрагменты, общие для write- и read-пути, MAY выноситься в одно место и композироваться
-  `Specs` обоих путей, а не копироваться: копия разошлась бы с оригиналом на первой же правке
-  ACL.
+- Фрагменты, общие для write- и read-пути или нескольких `ReadRepo`, MUST жить в общем модуле у
+  владельца схемы/таблицы и композироваться, а не копироваться: копия разошлась бы с оригиналом
+  на первой же правке ACL.
 - Value-фильтр `Specs` MUST принимать доменное значение поля, не wire: дамп делает `Specs` и в
   общих фрагментах, и на read-пути, хотя View отдаёт примитивные значения; виды значений, `nil` и
   запрет raw-фрагментов — `deps/core/docs/rules/13-repos.md`, «Specs». Существующие `Specs` и их
   call sites MUST быть переведены на доменные значения — массовая миграция обязательна.
 - ACL-фильтр актора объявляется `default/1` в `Specs` **его** подкаталога и композирует общие
-  фрагменты. Локальной `default_filters/1` в самом репозитории быть не должно — иначе репозиторий
-  записи и ReadRepo актора разъедутся по ACL.
+  фрагменты; копия общего `default/1` MUST NOT. Локальной `default_filters/1` в самом репозитории
+  быть не должно — иначе репозиторий записи и ReadRepo актора разъедутся по ACL.
 - Запрос, привязанный к схеме, принимает её аргументом — тогда один фрагмент собирает и
   write-, и read-путь; при расхождении представления поля в схемах — отдельные фрагменты, функцию
   дампа аргументом не передают.
@@ -673,7 +754,7 @@ end
   дублёр внешней системы. Ключ, повторяющий конвенцию, — лишний источник истины.
 - Инфраструктурный шов, который репозиторием не является (объектное хранилище, каталог
   пользователей), резолвится обычным `compile_env` и этим правилом не связан. Исключение — порт,
-  чью реализацию держит зависящая от него граница: его ключ читается в рантайме
+  чью реализацию держит зависящий от него контекст: его ключ читается в рантайме
   (`10-architecture.md`, «Проверка доступа»).
 
 Проверяется: `elixir deps/core/scripts/boundary_lint.exs --consumer lib test`.
@@ -685,7 +766,9 @@ end
 | Таблица | множественное число в snake_case: `<entities>`, `<entity>_<children>` |
 | PK / FK | `:binary_id`; идентификаторы — строки UUID через `InCodec.dump/1` |
 | Soft delete | `deleted_at` / `deleted_by_id` + фрагмент `not_deleted` в `Specs` |
-| Схема | `<Aggregate>.Repo.Pg.Schema` (+ вложенные `Schema.<Child>`) |
+| Схема write-пути | `<Aggregate>.Repo.Pg.Schema` (+ вложенные `Schema.<Child>`) |
+| Read-схема | общая `<ReadModel>.Schema` у владельца; узкая `<ReadModel>.ReadRepo.Pg.Schema` (у `<purpose>` — `<ReadModel>.<Purpose>.ReadRepo.Pg.Schema`) |
+| Specs | общие `<ReadModel>.Specs` у владельца схемы/таблицы; локальные `<ReadModel>.ReadRepo.Pg.Specs` (у `<purpose>` — `<ReadModel>.<Purpose>.ReadRepo.Pg.Specs`) |
 | Таблицы event sourcing | `es_events`, `es_snapshots`, `es_checkpoints` — колонки задаёт `Core.Es.Migration`, `es_key_reservations` — `Core.Es.KeyReservation.Migration`; своих у приложения нет (`18-migrations.md`) |
 
 ## Связанные правила

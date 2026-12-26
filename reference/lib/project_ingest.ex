@@ -6,9 +6,4 @@ defmodule ProjectIngest do
   вызовы чужих систем и реакции на события своего приложения живут у владельца операции, а не
   здесь.
   """
-
-  use Boundary,
-    deps: [Project.ContextFactory, Project.Domain.Orders],
-    exports: [Dlq.Supervisor, Errors, Source.Supervisor],
-    check: [aliases: true]
 end

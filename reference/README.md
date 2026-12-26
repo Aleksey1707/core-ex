@@ -16,8 +16,8 @@ PromEx и тестовый overlay.
 - **Usecase** — транзакция, persist и вызов решения: `lib/project/domain/inventory/item/client/usecases.ex`,
   `lib/project/domain/orders/order/client/usecases.ex`.
 - **Репозиторий** — I/O и mapping: `lib/project/domain/inventory/item/repo/pg.ex`,
-  `lib/project/domain/inventory/item/repo/pg/schema.ex`,
-  `lib/project/domain/inventory/item/read_repo/pg.ex`.
+  `lib/project/domain/inventory/item/repo/pg/schema.ex`, read-схема
+  `lib/project/domain/inventory/item/schema.ex`, `lib/project/domain/inventory/item/read_repo/pg.ex`.
 - **Исходящий адаптер** — wire mapping без выбора, сортировки и фильтрации:
   `lib/project_ingest/source/parser.ex`; подписчики — прикладное отображение реакции:
   `lib/project_ingest/source/subscriber.ex`, `lib/project_ingest/dlq/subscriber.ex`,
@@ -142,8 +142,9 @@ Reference использует только свои БД:
 
 - `ProjectIngest.Source.Supervisor` передаёт дереву источника
   `dlq_writer: {Core.Mq.Dlq.Writer, repo: ..., subscriber_name: ...}`; `repo:` приходит опцией
-  компонента из `config/config.exs`, а не литералом в границе входа
-  (`docs/rules/app/10-architecture.md`, «Boundary»). Отказ `from_message`/`on_message`
+  компонента из `config/config.exs`, а не литералом во входе
+  (`docs/rules/app/10-architecture.md`, «Публичность модулей и границы контекстов»).
+  Отказ `from_message`/`on_message`
   (`{:reject, %Error{ns: :ingest}}`) сразу пишет строку `dead` с причиной `rejected`, текстом
   ошибки, телом исходной записи и позицией источника (`Core.Mq.Position`) и коммитит сообщение
   в источнике.

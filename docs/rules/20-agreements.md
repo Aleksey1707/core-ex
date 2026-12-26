@@ -132,7 +132,7 @@ Logger.debug(
 
 Внутри `Transact.run` допустимы только запросы через `DAO`, постановка фоновой задачи и уничтожение
 ключа субъекта `Core.Es.Personal.destroy_key/3` (`23-personal-data.md`). HTTP, publish в брокер,
-кеш, `sleep`, ожидание проекции (`Projection.awaited/3`, `awaited/4`, у `Query` — `await/3`) и
+кеш, `sleep`, ожидание проекции (`Projection.awaited/3`, `awaited/4`, `await/3`) и
 команда процесса агрегата `Agg.Process.execute` — MUST NOT: незакоммиченную запись проекция не
 увидит вовсе, а команда идёт своей транзакцией, и откат её попытки отменил бы внешнюю. Таблица
 допустимого, её обоснование и куда выносить побочный эффект —
@@ -153,8 +153,8 @@ Logger.debug(
   (`deps/core/docs/rules/app/10-architecture.md`, «Usecases»).
 
 Изменяющий usecase event-sourced агрегата с `wait:` MAY вернуть представление read-модели —
-`{:ok, {:projected, view}}`, прочитанное после commit, вне транзакции записи: проекция в `exports`
-контекста не входит, и дождаться её, чтобы прочитать запись, может только сам usecase. Особого
+`{:ok, {:projected, view}}`, прочитанное после commit, вне транзакции записи: проекция — непубличная
+роль контекста, и дождаться её, чтобы прочитать запись, может только сам usecase. Особого
 имени такой usecase не требует: исключение задано здесь, а возврат представления виден по тегу
 `:projected` (`22-projections.md`, «Read-after-write»;
 `deps/core/docs/rules/app/10-architecture.md`, «Usecases»).

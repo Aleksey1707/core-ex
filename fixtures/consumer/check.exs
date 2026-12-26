@@ -1,12 +1,11 @@
-# Храповик вывода типов и границ: предупреждения компилятора и Boundary фикстуры против маркеров в её
-# исходниках.
+# Храповик вывода типов: предупреждения компилятора против маркеров в её исходниках.
 #
 # Запуск из каталога фикстуры (так зовёт `make consumer-check`):
 #
 #     mix run --no-start --no-compile check.exs          # сверка
 #     mix run --no-start --no-compile check.exs --dump   # предупреждения: file:line: заголовок [функция]
 #
-# Предупреждения — диагностики компиляции через Mix API (компилятор Elixir и Boundary), а не разбор текста
+# Предупреждения — диагностики компиляции через Mix API (компилятор Elixir), а не разбор текста
 # вывода. Ожидание — маркер отдельной строкой над ошибочной строкой:
 #
 #     # expect: incompatible types given to Consumer.Domain.Sales.Account.execute/2
@@ -103,7 +102,7 @@ defmodule ConsumerCheck do
     |> Enum.sort()
   end
 
-  # Компилятор печатает каждое из десятков ожидаемых предупреждений в stderr, Boundary — в shell Mix;
+  # Компилятор печатает каждое из десятков ожидаемых предупреждений в stderr;
   # вывод шага — только итог сверки. Ошибки компиляции печатает `halt_on_errors/2`.
   defp quietly(fun) do
     {:ok, device} = StringIO.open("")
@@ -138,7 +137,7 @@ defmodule ConsumerCheck do
     System.halt(1)
   end
 
-  # Диагностика Boundary о цикле границ файла не называет.
+  # У диагностики без файла строку не с чем сверить.
   defp relative(nil, _root), do: "-"
   defp relative(file, root), do: Path.relative_to(file, root)
 

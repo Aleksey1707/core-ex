@@ -1,5 +1,8 @@
 # Запрос ждёт проекцию по `wait:`, исходы команд без представления
 
+Частично заменён ADR-0123 (`0123-public-read-repo-resolver-without-query.md`): экспортированный
+запрос с `wait:` — метод публичного `ReadRepo`; чтение состояния без отставания сохраняется.
+
 Частично заменён ADR-0053 (`0053-query-for-other-contexts-without-declaration.md`): запрос для
 другого контекста — и с `wait:`, и read-модели без таблицы — функция `Query` без декларации
 доступа, а не `<ReadModel>.Usecases`. Исход `:projected` у upsert заменён ADR-0055

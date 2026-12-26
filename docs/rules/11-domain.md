@@ -1468,11 +1468,12 @@ use Core.Prim.UUID,
 use Core.Labels.ID,
   kind: :ref,
   entity: :account,
-  resolver: Agg.Query
+  resolver: Agg.Resolver
 ```
 
-Вид записи — атом, не wire-строка: camelCase на wire делает wire. Резолвер — модуль, который отдаёт
-текущее имя записи по id.
+Вид записи — атом, не wire-строка: camelCase на wire делает wire. Резолвер — модуль
+контекста-владельца записи с `@behaviour Core.Labels.Resolver` (`<Aggregate>.Resolver` или
+`<ReadModel>.Resolver`), который отдаёт текущее имя записи по id.
 
 - `kind:` вне `~w(ref user id)a`, отсутствие `kind:` — `CompileError`
 - `entity:` — атом, обязателен у `:ref`, у `:user` и `:id` — `CompileError`
@@ -1570,10 +1571,14 @@ MUST NOT нести.
 `Refs.get/2` — словарь ссылок страницы событий: страница (`Core.Pagination.Result`), список событий
 или событие и контекст → `Result.t(%{id => имя | nil})`. Имя по id отдаёт резолвер — модуль из
 `resolver:` у `Core.Labels.ID`, реализующий `Core.Labels.Resolver`: один колбэк
-`get_names(ids, context)`, контекст последним.
+`get_names(ids, context)`, контекст последним. Резолвер — обычный модуль контекста-владельца записи
+(`<Aggregate>.Resolver` или `<ReadModel>.Resolver`); он MAY быть тонким фасадом над `ReadRepo`
+своего контекста (экспортированным, если его читает и другой контекст) через
+`Core.Config.repo!(ReadRepo)` — правила приложения — `deps/core/docs/rules/app/11-domain.md`,
+«Резолвер подписей».
 
 ```elixir
-defmodule Agg.Query do
+defmodule Agg.Resolver do
   @behaviour Core.Labels.Resolver
 
   @impl true

@@ -6,16 +6,6 @@ defmodule ProjectApp do
   `ProjectApp.Application`, `ProjectApp.PromEx` и `ProjectApp.Release`.
   """
 
-  use Boundary,
-    deps: [
-      Project.Authz,
-      Project.ContextFactory,
-      Project.Domain.Inventory,
-      Project.Domain.Orders,
-      Project.Infra,
-      ProjectIngest
-    ]
-
   @doc "Объявления контекстов приложения в порядке зависимостей."
   @spec contexts() :: [module()]
 

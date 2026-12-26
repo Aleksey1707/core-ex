@@ -58,7 +58,7 @@ config :project, Project.Domain.Orders.Order.Reaction.Supervisor,
 
 # В check/test источник читает fake-читатель; живой Stream/Kafka — только в tagged-окружениях.
 # `repo:` деревьев DLQ приходит опцией компонента, а не литералом в `ProjectIngest`
-# (`docs/rules/app/10-architecture.md`, «Boundary»).
+# (`docs/rules/app/10-architecture.md`, «Публичность модулей и границы контекстов»).
 config :project, ProjectIngest.Source.Supervisor,
   enabled: false,
   repo: Project.Infra.DAO,

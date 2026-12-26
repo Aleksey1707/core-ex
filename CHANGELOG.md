@@ -80,6 +80,96 @@
   потребителя: было `with …, do: (with …, do: …)` → стало одной цепочкой с `=`-клаузой для
   промежуточного значения либо `defp` для вложенного разбора.
 
+- **Чтение read-модели — публичный `ReadRepo`; `Query` удалён, `Resolver` подписей — модуль
+  владельца, схема и `Specs` принадлежат таблице/read-модели.** `ReadRepo` — единственный контракт
+  чтения read-модели: свои usecases читают его напрямую, другой контекст — публичную роль
+  `ReadRepo` через `Core.Config.repo!(ReadRepo)` с литералом модуля, а доступ проверяет usecase
+  вызывающего. `Repo` (запись) остаётся приватным всегда. Контекст делает `ReadRepo` публичной
+  ролью, только когда его читает другой контекст (списка `exports` больше нет — публичность держат
+  роли и ревью, ADR-0124); публичный `ReadRepo` не несёт декларации `use Project.Authz` и
+  `check_access`, его `View` MUST NOT содержать поля, доступ к которым решает право пользователя,
+  а точки входа на него не ссылаются — это норма ревью, автоматической проверки `entry-read` нет.
+  У read-модели MAY быть несколько `ReadRepo` по назначению: `<ReadModel>.<Purpose>.ReadRepo` в
+  `<purpose>/` со своим узким `<ReadModel>.<Purpose>.View`; `ReadRepo` MUST NOT вызывать или
+  делегировать чтение другому `ReadRepo` — его `.Pg` сам выполняет запрос через `DAO`/`Repo.Pg` и
+  свои или общие `Specs`. Схема и `Specs` принадлежат таблице/read-модели, а не отдельному
+  `ReadRepo`: общая `<ReadModel>.Schema` (`schema.ex`, таблица, колонки, типы/`Ecto.Enum`-значения
+  и маппинг строки) — обычный Ecto-schema (`use Ecto.Schema`, без `use Core.Repo.Pg.Schema, view:`):
+  режим `view:` требует `to_view/1` в модуле схемы и генерирует `dump_id/1`, поэтому `to_view/1`
+  каждого `ReadRepo` остаётся у него (в `.Pg`) и передаётся в `use Core.Repo.Pg` опцией `to_view:`
+  вместе с `to_id:` (захват `dump_id/1` из `.Pg` или общий дамп на схеме); узкая read-only
+  `<ReadModel>.ReadRepo.Pg.Schema` MAY объявлять `to_view/1` и использовать
+  `use Core.Repo.Pg.Schema, view:`. Общие `<ReadModel>.Specs` (`specs.ex`, `base_query`, предикаты,
+  фильтры и ACL) композируются несколькими `ReadRepo`; идентичная копия схемы и копии общих
+  фрагментов и `default/1` ACL MUST NOT. Узкая read-only `<ReadModel>.ReadRepo.Pg.Schema` и
+  локальные `Specs` (`read_repo/pg/specs.ex`, у `<purpose>` — в подкаталоге) — только при поднаборе
+  колонок, другой форме строки/маппинге, независимости от полной read-модели или уникальных
+  фильтрах, сортировках и `select`; общая схема и `Specs` — статические модули чтения, не вызов
+  другого `ReadRepo`. Исключения сохранены: `.Cached` (фасад без своих `Specs` и схемы),
+  read-модель без таблицы, состояние на версии (`Core.Es.Aggregate.ReadRepo`/`.Pg`), ручной
+  `ReadRepo`, вложенная read-only схема таблиц своего контекста (ассоциация на `<Other>.Schema` и
+  статический `to_view/1` того `ReadRepo` — его `.Pg` или узкой схемы — не вызов другого
+  `ReadRepo`). Резолвер подписей — обычный модуль владельца записи с
+  `@behaviour Core.Labels.Resolver` (`<Aggregate>.Resolver` или `<ReadModel>.Resolver`, при
+  нескольких — по назначению); `resolver:` у `Core.Labels.ID` называет его, а не behaviour
+  `ReadRepo`. Резолвер MAY быть тонким фасадом над `ReadRepo` своего контекста (экспортированным,
+  если его читает и другой контекст): берёт его через `Core.Config.repo!(ReadRepo)` и делегирует
+  `get_names/2` (или отображает узкий `View` в
+  `Core.Labels.Refs.t()`), делает один вызов `ReadRepo` на пачку `ids`, отвечает за правило
+  `nil`/отсутствующего id, не несёт проверку доступа, не является публичной ролью и не вызывается
+  точками входа; `wait:` у `get_names/2` нет — свежесть и кеш определяют контракт `ReadRepo` и
+  резолвера. `Core.Labels` и `Core.Config` не изменены. Причина: `Query` дублировал `ReadRepo` и
+  заставлял оборачивать единственный контракт чтения для другого контекста, а схема/`Specs` у
+  одного `ReadRepo` вынуждала копировать форму строки и ACL. Нормы —
+  `docs/rules/app/10-architecture.md`, «Usecases», «Проверка доступа»;
+  `docs/rules/app/13-repos.md`, «Read-модель», «Specs»; `docs/rules/app/11-domain.md`,
+  «Резолвер подписей»; `docs/rules/22-projections.md`, «Read-after-write»; `CONTEXT.md`, «ReadRepo»,
+  «Резолвер подписей»; решение — ADR-0123. Правка потребителя:
+  - было: `Project.Domain.<BC>.<Aggregate>.Query` / `<ReadModel>.Query` — отдельный слой чтения без
+    проверки доступа (или обёртка над приватным `ReadRepo`), в `exports` только `Query`; у каждого
+    `ReadRepo` своя `<Aggregate>.ReadRepo.Pg.Schema` и свои `Specs` с копиями общей формы строки,
+    `base_query`, предикатов и ACL; `resolver:` называл `Query`;
+  - стало: `Project.Domain.<BC>.<ReadModel>.ReadRepo` — единственный контракт чтения, публичная
+    роль по конвенции, когда его читает другой контекст; вызывающий usecase резолвит его
+    `@read_repo Core.Config.repo!(ReadRepo)` (с `require Core.Config`), свои usecases зовут
+    `ReadRepo` напрямую; `Query` удалить, вызовы перевести на `ReadRepo` или экспортированный
+    usecase владельца, когда доступ решает право пользователя; при нескольких назначениях завести
+    `<ReadModel>.<Purpose>.ReadRepo` и `<ReadModel>.<Purpose>.View` в `<purpose>/`, не делегируя
+    между `ReadRepo`; общие `Schema`/`Specs` перенести к владельцу read-модели/таблицы
+    (`<ReadModel>.Schema` в `schema.ex`, `<ReadModel>.Specs` в `specs.ex`) и композировать их в
+    `ReadRepo`, а узкую схему/локальные `Specs` оставить в `read_repo/pg/` только при отличии;
+    `resolver:` заменить на обычный модуль `<Aggregate>.Resolver` / `<ReadModel>.Resolver` с
+    `@behaviour Core.Labels.Resolver`, например `@read_repo Core.Config.repo!(ReadRepo)` и
+    `def get_names(ids, context), do: @read_repo.get_names(ids, context)`.
+
+- **`Boundary` удалён из обязательного стека приложения; публичность модулей и направления держат
+  роли и ревью.** Почему: `use Boundary` с `deps` и `exports` требовался в каждом корне контекста,
+  подсистемы, web, кодека, порта, фабрики, mix-таски и `test/support`, список `exports` доходил до
+  десятков модулей, а динамические ссылки он всё равно не видел. Было → стало: удалить зависимость
+  `{:boundary, ...}` из `mix.exs` и запись `boundary` из `mix.lock`; убрать компилятор
+  `[:boundary]` из `compilers:`; убрать `use Boundary` с `deps:`, `exports:`, `check:`,
+  `dirty_xrefs:`, `classify_to:` из `ProjectApp`, `Project.Domain.<BC>`, `Project.Codec`,
+  `Project.Infra`, `Project.Authz`, `Project.ContextFactory`, `ProjectWeb`, `ProjectIngest`,
+  mix-тасок и тестовой границы `ProjectTest` (модули `ProjectTest.*` остаются в `test/support/` как
+  namespace обвязки). Модуль-оглавление `Project.Domain.<BC>` остаётся модулем уровня контекста:
+  без `use Boundary`, по-прежнему объявляет `codec_plugins/0`, `authz_ns/0` и карту в `@moduledoc`.
+  Публичные роли контекста — usecases, публичный `ReadRepo`, View, ID и значения, ошибки, события и
+  семейства, outbox, плагины кодека, `Supervision`, публичные воркеры и telemetry; `Repo`, `.Pg`,
+  `Schema`, `Specs`, `Projection`, `Process`, `Outbox.Repo` и `Resolver` подписей — внутренние и
+  извне не используются. Точки входа (`ProjectWeb`, `ProjectIngest`, `ProjectApp`, mix-таски)
+  ссылаются только на usecases и разрешённые публичные типы, а на `ReadRepo`/`Repo`/`DAO` — MUST
+  NOT; цикл между контекстами MUST NOT. `boundary_lint` не расширяется: правил `context-use`,
+  `entry-use`, проверки циклов и `entry-read` нет, `entry-query` остаётся как есть и на `ReadRepo`
+  не переносится; правило `bc-index` по-прежнему требует оглавление контекста, но больше не требует
+  `use Boundary`. Принятая цена: автоматической проверки публичности модулей чужого контекста,
+  направлений зависимостей, циклов и ссылок точек входа на `ReadRepo`/`Repo`/`DAO` больше нет;
+  статический анализ не видит и динамических ссылок (`Module.concat`, `apply/3`, модуль из
+  конфигурации) — `Boundary` их тоже не видел. Удалить Boundary-сценарии и ожидания предупреждений
+  `Boundary` из фикстуры сборки. Решение — ADR-0124; нормы —
+  `docs/rules/app/10-architecture.md`, «Публичность модулей и границы контекстов»;
+  `docs/rules/app/20-agreements.md`, «Граф зависимостей», «Пайплайн проверок»; `CONTEXT.md`,
+  «Граница контекста».
+
 ### Новое
 
 - **`boundary_lint --consumer` принимает dunder-файлы `__<name>__.ex`.** Файл с несколькими

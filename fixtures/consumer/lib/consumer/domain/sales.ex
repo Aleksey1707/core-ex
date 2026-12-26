@@ -22,43 +22,6 @@ defmodule Consumer.Domain.Sales do
   - Другие контексты: нет.
   """
 
-  use Boundary,
-    deps: [Consumer.Codec, Consumer.Infra],
-    exports: [
-      Account.Client.Usecases,
-      Activity.Client.Usecases,
-      AlwaysFails.Client.Usecases,
-      Grants.Client.Usecases,
-      Itinerary.Client.Usecases,
-      NeverFails.Client.Usecases,
-      Order.Client.Usecases,
-      Ping.Client.Usecases,
-      Account.ID,
-      Grants.ID,
-      Itinerary.ID,
-      Order.ID,
-      Parcel.ID,
-      Ping.ID,
-      Values.DeliveryID,
-      Values.InspectionID,
-      Values.UserID,
-      {Account.Event, []},
-      {Grants.Event, []},
-      {Itinerary.Event, []},
-      {Order.Event, []},
-      {Parcel.Event, []},
-      {Ping.Event, []},
-      Account.Outbox,
-      Itinerary.Outbox,
-      Order.Outbox,
-      Itinerary.Step.Codec,
-      Account.Card.Codec,
-      Account.Profile.Codec,
-      Account.Profile.Channel.Codec,
-      Account.Profile.Badge.Codec,
-      Account.View.Codec
-    ]
-
   def codec_plugins,
     do: [
       Consumer.Domain.Sales.Account.Event.Codec,

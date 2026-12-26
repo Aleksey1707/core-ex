@@ -1,15 +1,11 @@
 defmodule Project.Codec do
   @moduledoc """
-  Граница кодека: Prim-профили и entity-фасады.
+  Кодек: Prim-профили и entity-фасады.
 
   Реестр плагинов склеивается из оглавлений контекстов; `Core.Outbox.Codec` идёт первым.
-  Оглавления контекстов кодек читает на компиляции, поэтому `check: [out: false]`: обратная
-  ссылка контекста на фасад — только рантаймная, через `Core.Config.codec/0`.
+  Оглавления контекстов кодек читает на компиляции; обратная ссылка контекста на фасад — только
+  рантаймная, через `Core.Config.codec/0`.
   """
-
-  use Boundary,
-    check: [out: false],
-    exports: [External, Internal, Prim.External, Prim.Internal]
 
   defmodule Prim.Internal do
     @moduledoc "Внутренний wire: БД и outbox."

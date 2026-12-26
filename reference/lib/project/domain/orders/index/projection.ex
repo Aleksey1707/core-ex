@@ -8,8 +8,8 @@ defmodule Project.Domain.Orders.Index.Projection do
 
   alias Core.Config
   alias Core.Version
+  alias Project.Domain.Orders.Index.Schema
   alias Project.Domain.Orders.Order.Event
-  alias Project.Domain.Orders.Index.ReadRepo.Pg.Schema
 
   use Core.Es.Projection,
     name: "order_index",

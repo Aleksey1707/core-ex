@@ -1,9 +1,5 @@
 defmodule Consumer.Codec do
-  @moduledoc "Кодек: Prim-профиль, фасад и реестр плагинов всех контекстов — граница без проверки исходящих."
-
-  use Boundary,
-    check: [out: false],
-    exports: [Internal, External]
+  @moduledoc "Кодек: Prim-профиль, фасад и реестр плагинов всех контекстов."
 
   defmodule Prim.Internal do
     use Core.Codec,

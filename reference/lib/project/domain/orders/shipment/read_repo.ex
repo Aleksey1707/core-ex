@@ -1,5 +1,5 @@
 defmodule Project.Domain.Orders.Shipment.ReadRepo do
-  @moduledoc "Read-репозиторий отгрузки: собственная read-схема над её таблицей."
+  @moduledoc "Read-репозиторий отгрузки: read-схема `Shipment.Schema` над её таблицей."
 
   use Core.Repo,
     only: :read,

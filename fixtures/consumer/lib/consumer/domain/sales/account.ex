@@ -20,7 +20,7 @@ defmodule Consumer.Domain.Sales.Account do
     use Core.Labels.ID,
       kind: :ref,
       entity: :account,
-      resolver: Consumer.Domain.Sales.Account.Query
+      resolver: Consumer.Domain.Sales.Account.Resolver
   end
 
   defmodule Name do

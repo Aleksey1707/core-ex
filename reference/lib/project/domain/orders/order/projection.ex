@@ -10,7 +10,7 @@ defmodule Project.Domain.Orders.Order.Projection do
   alias Core.Config
   alias Core.Version
   alias Project.Domain.Orders.Order.Event
-  alias Project.Domain.Orders.Order.ReadRepo.Pg.Schema
+  alias Project.Domain.Orders.Order.Schema
 
   use Core.Es.Projection,
     name: "order_list",

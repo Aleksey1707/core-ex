@@ -70,7 +70,7 @@ def project(%Account.Event.Closed{} = event), do: close_row(event)
 
 @impl true
 def clear do
-  {_count, nil} = DAO.delete_all(AccountList.ReadRepo.Pg.Schema)
+  {_count, nil} = DAO.delete_all(AccountList.Schema)
   :ok
 end
 
@@ -103,11 +103,11 @@ end
 
 # плохо — таблицу AccountList пишет и DeliveryList.Projection: её clear/0 сотрёт чужие строки
 def project(%Delivery.Event.Registered{} = event),
-  do: DAO.insert_all(AccountList.ReadRepo.Pg.Schema, rows(event))
+  do: DAO.insert_all(AccountList.Schema, rows(event))
 
 # плохо — read-модель в другой базе: строки и чекпоинт пишут разные транзакции
 def project(%Account.Event.Opened{} = event),
-  do: ReportsRepo.insert_all(AccountList.ReadRepo.Pg.Schema, rows(event))
+  do: ReportsRepo.insert_all(AccountList.Schema, rows(event))
 
 # хорошо — проекция пишет только свою таблицу в DAO, уведомление шлёт подписчик брокера
 def project(%Account.Event.Closed{} = event), do: close_row(event)
@@ -220,10 +220,10 @@ notifications: [hostname: System.fetch_env!("DB_DIRECT_HOST"), port: 5432]
 MUST NOT: модуль проекции и тип агрегата в ней — параметры, и сборка не сверяет ни агрегат, ни ID.
 
 Готовность ждать задаёт вызывающий, а ждёт usecase: проекция — внутреннее устройство контекста и
-в его `exports` не входит, так что web и другой контекст её не видят. Изменяющий usecase
+непубличная роль, так что web и другой контекст её не видят. Изменяющий usecase
 event-sourced агрегата принимает `wait: :none | pos_integer()` — не ждать или ждать не дольше
 стольких мс, по умолчанию `:none` — и после commit, вне транзакции, зовёт `awaited/3` литерально:
-`awaited` — документированный путь команды, `await/3` остаётся для query-пути и тестов.
+`awaited` — документированный путь команды, `await/3` остаётся для read-пути и тестов.
 Рукописная копия хелпера ожидания (`defp awaited/2` с разбором исходов) MUST NOT: та же политика
 уже сгенерирована, и копия разойдётся с ней при правке кодов.
 Ключ в схеме опций usecase (`20-agreements.md`, «Схема опций функции») —
@@ -241,12 +241,13 @@ mix-таска) правило не различает.
 commit, литеральный вызов, ID сужен. Реакция не успела — тот же исход `:accepted`: отличить
 медленную реакцию от упавшей ожидание не может, это показывает трейс (ADR-0080).
 
-Тот же `wait:` MAY принимать запрос `Query`, который зовёт другой контекст: реакция на событие
-агрегата читает его read-модель только через экспортированный запрос, и ждать проекцию до чтения
-может только сам запрос (ADR-0047). Проверки доступа у `Query` нет — её сделал usecase
-вызывающего (ADR-0053). Запрос ждёт **до** чтения литеральным `Projection.await/3`; не
-дождался — `{:error, %Error{}}` с кодом ожидания: записи у запроса нет, отдавать успехом нечего,
-а реакция по ошибке повторяет сообщение. Ожидание — чтение, и CQS запрос не нарушает.
+Тот же `wait:` MAY принимать метод экспортированного `ReadRepo`, который зовёт другой контекст:
+реакция на событие агрегата читает его read-модель только через экспортированный `ReadRepo`, и
+ждать проекцию до чтения может только сам метод. Проверки доступа у `ReadRepo` нет — её сделал
+usecase вызывающего (`deps/core/docs/rules/app/13-repos.md`, «Read-модель»; ADR-0123). Метод ждёт
+**до** чтения литеральным `Projection.await/3`; не дождался — `{:error, %Error{}}` с кодом ожидания:
+записи у метода нет, отдавать успехом нечего, а реакция по ошибке повторяет сообщение. Ожидание —
+чтение, и CQS запрос не нарушает.
 
 `:projected` читает представление тем же запросом, что отдаёт его актору (`get` актора или общий
 `<Aggregate>.Usecases.get`), а не ReadRepo напрямую: проверка доступа на чтение и ACL-фильтр
@@ -292,7 +293,7 @@ histogram_quantile(0.5, sum by (le, projection)
 представления — `{:accepted, id, version}`, а не ошибку.
 
 ```elixir
-# хорошо — Account.Query, его зовёт реакция другого контекста: ждёт до чтения
+# хорошо — Account.ReadRepo, его зовёт реакция другого контекста: ждёт до чтения
 @opts_schema [wait: Core.Es.Projection.wait_option()]
 @doc """
 Счёт по `id`; `wait:` — дождаться проекции до чтения.

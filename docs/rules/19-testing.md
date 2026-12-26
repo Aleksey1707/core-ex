@@ -100,8 +100,8 @@ golden-фикстурой, как событие ручного кодека (`1
 `<Aggregate>.View.Codec` — dump-only (`loadable: false`), обратного преобразования у него нет.
 Вместо round-trip MUST:
 
-1. тест `<Aggregate>.ReadRepo.Pg.Schema.to_view/1` на полной строке — все колонки, включая
-   nullable (тотальная функция: `nil` обязан пройти, а не упасть);
+1. тест `to_view/1` своего `ReadRepo` (в узкой схеме или `.Pg`) на полной строке — все колонки,
+   включая nullable (тотальная функция: `nil` обязан пройти, а не упасть);
 2. проверка формата `OutCodec.dump(view)` — id, даты и decimal совпадают с дампом
    соответствующего Prim (`OutCodec.dump(Agg.ID.new!(raw))` и т.п.), иначе wire read-пути
    молча разъедется с агрегатным;
@@ -318,7 +318,7 @@ assert Role.NameKey.find(Role.Name.new!(name), context) == taken
 test "clear/0 очищает read-модель" do
   :ok = Projection.project(opened)
   :ok = Projection.clear()
-  assert DAO.aggregate(Account.ReadRepo.Pg.Schema, :count) == 0
+  assert DAO.aggregate(Account.Schema, :count) == 0
 end
 
 # хорошо — test/project/domain/<bc>/account/projection_case_test.exs

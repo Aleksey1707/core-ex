@@ -5,5 +5,5 @@ defmodule Consumer.Domain.Sales.Values.UserID do
 
   use Core.Labels.ID,
     kind: :user,
-    resolver: Consumer.Domain.Sales.Account.Query
+    resolver: Consumer.Domain.Sales.Account.Resolver
 end

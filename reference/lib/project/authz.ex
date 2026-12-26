@@ -6,10 +6,6 @@ defmodule Project.Authz do
   выбор и реестр пространств задаёт `config :project, Project.Authz`.
   """
 
-  use Boundary,
-    deps: [],
-    exports: [Errors]
-
   @label "Project.Authz"
   @required_keys ~w(user_type ns)a
   @optional_keys ~w(extra_ns)a

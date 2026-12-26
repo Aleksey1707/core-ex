@@ -8,7 +8,6 @@ defmodule ProjectApp.MixProject do
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
-      compilers: [:boundary] ++ Mix.compilers(),
       # Версии — из lock библиотеки: свой lock не дрейфует.
       lockfile: "../mix.lock",
       aliases: aliases(),
@@ -38,7 +37,6 @@ defmodule ProjectApp.MixProject do
   defp deps do
     [
       {:core, path: ".."},
-      {:boundary, "~> 0.10", runtime: false},
       # Обычная зависимость профиля app-es: кеш read-модели `Index`.
       {:cachex, "~> 4.1"},
       {:hackney, "~> 4.9", override: true},

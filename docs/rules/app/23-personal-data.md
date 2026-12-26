@@ -57,7 +57,7 @@ end
 # плохо — usecase чистит таблицу read-модели: пересборка проекции с ней разойдётся
 Transact.run(DAO, fn ->
   with :ok <- Personal.destroy_key(id, by, context),
-       {_count, nil} <- DAO.delete_all(<ReadModel>.ReadRepo.Pg.Schema.by_id(id)),
+       {_count, nil} <- DAO.delete_all(<ReadModel>.Schema.by_id(id)),
        do: write_act(id, by, context)
 end)
 

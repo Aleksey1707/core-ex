@@ -7,23 +7,10 @@ defmodule Project.Domain.Orders do
   - Акторы: `Client` — оформление; подписчик `order.placed` — заведение отгрузки.
   - Read-модели: карточка заказа `Order.View` — проекция `Order.Projection` в `order_list`;
     индекс заказа `Index.View` — проекция `Index.Projection` в `order_index` с кешем
-    `Index.ReadRepo.Cached`; отгрузка читается собственной read-схемой над `order_shipments`.
+    `Index.ReadRepo.Cached`; отгрузка читается read-схемой `Shipment.Schema` над `order_shipments`.
   - Компоненты: реакция `Order.Reaction.Supervisor` + `Order.Reaction.Subscriber` на `orders`.
   - Другие контексты: нет.
   """
-
-  use Boundary,
-    deps: [Project.Authz, Project.Codec, Project.Infra],
-    exports: [
-      Order.Client.Usecases,
-      Order.ID,
-      Order.Item,
-      Order.View,
-      {Order.Event, []},
-      Order.Outbox,
-      Shipment.View,
-      Supervision
-    ]
 
   @doc "Плагины кодека контекста; склеивает их `Project.Codec.plugins/0`."
   @spec codec_plugins() :: [module()]
