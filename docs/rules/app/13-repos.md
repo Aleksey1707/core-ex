@@ -46,8 +46,9 @@ Event-sourced агрегат добавляет к этому свои моду�
 <bc>/<aggregate>/<name>_key.ex            # опционально: use Core.Es.KeyReservation
 ```
 
-- Схема write-пути MUST жить под `Repo.Pg.Schema`; общая read-схема таблицы/read-модели —
-  `<ReadModel>.Schema` в каталоге read-модели, узкая read-only — под `ReadRepo.Pg.Schema`
+- Схема write-пути MUST жить под `Repo.Pg.Schema`; каноническая read-схема таблицы/read-модели —
+  `<ReadModel>.Schema` в корне read-модели, дочерняя сущность — `<Aggregate>.<Child>.Schema` в
+  `<aggregate>/<child>/schema.ex` рядом с сущностью; узкая read-only — под `ReadRepo.Pg.Schema`
   (`<ReadModel>.ReadRepo.Pg.Schema`); у event-sourced агрегата остаётся только read-схема.
 - Своего хранилища событий у агрегата нет — `deps/core/docs/rules/13-repos.md`,
   «Хранилище событий (`Core.Es.Store`)».
@@ -80,26 +81,32 @@ Read-модель — единица раскладки чтения: View, Read
   `<ReadModel>.<Purpose>.View`; у актора с той же формой данных `View` остаётся общим
   («Репозитории актора»). Имя `ReadRepo` различает контракты по назначению, а `View` — по форме
   данных.
-- Схема принадлежит таблице/read-модели, а не отдельному `ReadRepo`: общая
-  `<ReadModel>.Schema` (`schema.ex`) описывает таблицу, набор колонок, типы/`Ecto.Enum`-значения и
-  маппинг строки; `ReadRepo`, читающие одну таблицу с совпадающими таблицей, набором колонок,
-  типами/`Ecto.Enum`-значениями и маппингом, используют её одну, а идентичная копия схемы MUST
-  NOT. Общая `<ReadModel>.Schema` — обычный Ecto-schema (`use Ecto.Schema`, без
-  `use Core.Repo.Pg.Schema, view:`): режим `view:` требует `to_view/1` в самом модуле схемы и
-  генерирует `dump_id/1`, поэтому `to_view/1` каждого `ReadRepo` остаётся у него — в его `.Pg` — и
-  передаётся в `use Core.Repo.Pg` опцией `to_view:` вместе с `to_id:` (захват `dump_id/1` из `.Pg`
-  или общий дамп на схеме). Узкая read-only `<ReadModel>.ReadRepo.Pg.Schema` (у `<purpose>` — в его
-  `<purpose>/read_repo/pg/`) заводится, когда нужен поднабор колонок, другая форма строки, другой
-  маппинг или независимость от полной read-модели; она MAY объявлять `to_view/1` в себе и
+- Каноническая read-схема принадлежит таблице/read-модели и MUST лежать в корне read-модели —
+  `<ReadModel>.Schema` (`schema.ex`), независимо от числа `ReadRepo` и наличия проекции. Она
+  описывает таблицу, набор колонок, типы/`Ecto.Enum`-значения и маппинг строки; `ReadRepo`,
+  читающие одну таблицу с той же формой строки, используют её одну, а идентичная копия схемы
+  MUST NOT. `<ReadModel>.Schema` — обычный Ecto-schema (`use Ecto.Schema`, без
+  `use Core.Repo.Pg.Schema, view:`): `to_view/1` каждого `ReadRepo` остаётся у него — в его `.Pg` —
+  и передаётся в `use Core.Repo.Pg` опцией `to_view:` вместе с `to_id:` (захват `dump_id/1` из
+  `.Pg` или общий дамп на схеме); `@type t` в общей схеме объявляется руками. Дочерняя сущность
+  агрегата с отдельной таблицей получает read-схему `<Aggregate>.<Child>.Schema` в
+  `<aggregate>/<child>/schema.ex` рядом с сущностью; отдельная read-модель —
+  `<OtherReadModel>.Schema`. Узкая read-only `<ReadModel>.ReadRepo.Pg.Schema` (у `<purpose>` — в
+  его `<purpose>/read_repo/pg/`) заводится, когда нужен поднабор колонок, другая форма строки,
+  другой маппинг или независимость от полной read-модели; она MAY объявлять `to_view/1` в себе и
   использовать `use Core.Repo.Pg.Schema, view:`. Схема другой read-модели/контекста как своя MUST
   NOT; исключение — вложенная read-only схема таблиц своего контекста (ниже).
-- Общие `Specs` принадлежат владельцу схемы/таблицы: `<ReadModel>.Specs` (`specs.ex`) содержит
-  `base_query`, общие предикаты, фильтры и ACL; несколько `ReadRepo` композируют их, а не
-  копируют. Локальные `Specs` `ReadRepo` — `read_repo/pg/specs.ex` (у `<purpose>` — в его
-  подкаталоге): только уникальные для него фильтры, сортировки и `select`; одинаковый предикат,
-  `base_query` и `default/1` ACL MUST NOT копироваться. Actor-специфичный `default/1` остаётся в
-  `Specs` актора и композирует общие фрагменты. Общие `<ReadModel>.Schema` и `<ReadModel>.Specs` —
-  обычные статические модули чтения, не фасад и не вызов другого `ReadRepo`.
+- Канонические `Specs` принадлежат владельцу таблицы/read-модели и MUST лежать в корне
+  read-модели — `<ReadModel>.Specs` (`specs.ex`): `base_query`, общие предикаты, фильтры и ACL,
+  которые несколько `ReadRepo` композируют (`dynamic(^a() and ^b())`), а не копируют. `Specs`
+  строится над одной конкретной схемой своей read-модели; у другой схемы, таблицы, read-модели
+  или контекста — свои `Specs`. Локальные `Specs` `ReadRepo` — `read_repo/pg/specs.ex` (у
+  `<purpose>` — в его подкаталоге): только уникальные для него фильтры, сортировки и `select` или
+  `Specs` узкой схемы; одинаковый предикат, `base_query` и `default/1` ACL MUST NOT копироваться.
+  Actor-специфичный `default/1` остаётся в `Specs` актора и композирует общие фрагменты;
+  write-`Specs` (`Repo.Pg.Specs`) строятся по write-схеме и с read-`Specs` не смешиваются.
+  `<ReadModel>.Schema` и `<ReadModel>.Specs` — обычные статические модули чтения, не фасад и не
+  вызов другого `ReadRepo`.
 - `ReadRepo` MUST NOT вызывать или делегировать чтение другому `ReadRepo`: его `.Pg` сам выполняет
   запрос через `DAO`/`Repo.Pg` и свои или общие `Specs`. Исключение — инфраструктурный кеширующий
   фасад `.Cached`: он оборачивает store, своих `Specs` и схемы не имеет и запрос не собирает
@@ -115,10 +122,10 @@ Read-модель — единица раскладки чтения: View, Read
 # плохо — одна таблица и форма строки, а идентичная схема скопирована во второй ReadRepo
 defmodule Project.Domain.<BC>.Order.Admin.ReadRepo.Pg.Schema do ... end
 
-# хорошо — общая схема у владельца read-модели, узкая — только если нужна своему ReadRepo
+# хорошо — каноническая схема в корне read-модели, узкая — только если нужна своему ReadRepo
 defmodule Project.Domain.<BC>.Order.Schema do ... end
 
-# общие фрагменты — у владельца схемы/таблицы, локальные только композируют уникальное
+# канонические фрагменты — в корне read-модели, локальные только дополняют уникальным
 defmodule Project.Domain.<BC>.Order.Specs do
   def base_query, do: ...
   def only_own(%Context{} = context), do: ...
@@ -128,11 +135,12 @@ end
 ```text
 <bc>/<read_model>/
   view.ex                                      # View + вложенный View.Codec (dump-only)
-  schema.ex                                    # общая read-only схема таблицы/read-модели
-  specs.ex                                     # общие base_query, предикаты, фильтры и ACL
+  schema.ex                                    # каноническая read-схема таблицы/read-модели
+  <child>/schema.ex                            # дочерняя read-схема <ReadModel>.<Child>.Schema
+  specs.ex                                     # канонические base_query, предикаты, фильтры и ACL
   read_repo.ex                                 # read behaviour (only: :read, view:)
   read_repo/pg{,/schema.ex}                    # .Pg; узкая read-only схема при поднаборе/другой форме
-  read_repo/pg/specs.ex                        # локальные фильтры, сортировки и select («Specs»)
+  read_repo/pg/specs.ex                        # локальные Specs: узкая схема, уникальные фильтры/сортировки/select
   read_repo/{cached,invalidator}.ex             # опционально: кеш (16-caching.md), дерево — библиотеки
   resolver.ex                                  # опционально: резолвер подписей (11-domain.md, «Резолвер подписей»)
   <purpose>/view.ex, read_repo.ex              # опционально: ещё один ReadRepo по назначению и его View
@@ -143,9 +151,9 @@ end
 
 - Имя read-модели — по назначению (`Backlog`, `Delivery`); по умолчанию — имя агрегата, и тогда
   каталог общий с агрегатом: `<aggregate>/view.ex` рядом с `repo.ex`.
-- `ReadRepo` по назначению в `<purpose>/` повторяет структуру `.Pg`/`Specs` в своём подкаталоге,
-  композируя общие `<ReadModel>.Schema` и `<ReadModel>.Specs`; узкую схему и локальные `Specs`
-  держит у себя.
+- `ReadRepo` по назначению в `<purpose>/` повторяет структуру `.Pg` и локальных `Specs` в своём
+  подкаталоге, композируя канонические `<ReadModel>.Schema` и `<ReadModel>.Specs`; узкую схему и
+  локальные `Specs` держит у себя.
 - Кеш read-модели — `read_repo/cached.ex` и `read_repo/invalidator.ex`; своего `supervisor.ex`
   у него MUST NOT: дерево `Core.Cache.ReadRepo.Supervisor` ставится в `children/0` контекста
   (`16-caching.md`, `17-otp-concurrency.md`).
@@ -215,8 +223,14 @@ end
   with {:ok, access} <- @access_read_repo.get(user_id, context),
        do: Access.allows?(access, action)
   ```
-- Чтение state-stored агрегата из его собственной таблицы (общая read-схема и `Specs` над таблицей
-  write-пути, без проекции) MUST лежать в каталоге агрегата: таблица принадлежит агрегату.
+- Чтение state-stored агрегата из его собственной таблицы (каноническая read-схема и `Specs` над
+  таблицей write-пути, без проекции) MUST лежать в каталоге агрегата: таблица принадлежит агрегату.
+- Read-модель с дочерними сущностями хранит их нормализованными таблицами (`<ReadModel>.Schema`
+  родителя и `<Aggregate>.<Child>.Schema` дочерней сущности; проекция пишет обе, внешних ключей
+  между таблицами проекций нет, `clear/0` чистит обе) или jsonb-коллекцией в строке родителя
+  (дочерней схемы нет, `View` использует форму). Самостоятельный список, очередь или поиск
+  дочерних сущностей — отдельная read-модель со своими `Schema`, `Specs`, `View`, `ReadRepo`,
+  `Projection`.
 - View лежит в каталоге read-модели, а не под ReadRepo: его видят behaviour, usecase, презентер и
   кеш.
 
@@ -309,9 +323,10 @@ end
 
 - ReadRepo актора, который отличается от общего только ACL-фильтром, — в подкаталоге актора лежат
   только `read_repo*` и `read_repo/pg/specs.ex` с actor-специфичным `default/1`, композирующим
-  общие фрагменты; таблица, проекция, View, общая схема `<ReadModel>.Schema` и `<ReadModel>.Specs`
-  остаются в read-модели агрегата. Копия таблицы и проекции на актора MUST NOT; своя View актора
-  (`<aggregate>/<actor>/view.ex`) — только при своей форме данных; узкая read-only схема актора —
+  общие фрагменты; таблица, проекция, View, канонические `<ReadModel>.Schema` и
+  `<ReadModel>.Specs` остаются в read-модели агрегата. Копия таблицы и проекции на актора
+  MUST NOT; своя View актора (`<aggregate>/<actor>/view.ex`) — только при своей форме данных;
+  узкая read-only схема актора —
   только при поднаборе/другой форме строки (`read_repo/pg/schema.ex` подкаталога актора).
 - Репозиторий записи актора читает через `use Core.Repo.Pg` со своими `default_filters`, а запись
   делегирует в `<Aggregate>.Repo.Pg`: usecase актора получает агрегат только через свой
@@ -652,6 +667,9 @@ end
   события, `version` — из его версии;
 - внешние ключи на таблицы проекций и между ними MUST NOT: их ломает `clear/0` пересборки.
   Существование цели проверяет usecase («Event-sourced агрегат»);
+- проекция не принимает доменных решений, не вызывает usecases и не делает внешних эффектов;
+  вычисление и копирование полей read-модели — часть записи её таблиц. Правило, влияющее на
+  будущие команды, живёт в агрегате или доменном сервисе;
 - проекция регистрируется в общем списке приложения (`17-otp-concurrency.md`).
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` — правило `projection-layout`: модуль
@@ -691,6 +709,14 @@ end
 `deps/core/docs/rules/13-repos.md`, «View (read-модель)».
 
 - Секрет во View MUST NOT: значение заменяется признаком «задано» там, где собирается форма.
+- Форма дочерней сущности агрегата (`Order.Line` в `Order.View`) объявляется `forms: [line: ...]`
+  и полем `[form: :line]` / `[list: [form: :line]]` / `[set: [form: :line]]` / `[map: ...]`: это
+  не отдельный `View`, форму дампит кодек родительского `View`. `view:` — ссылка на осознанно
+  переиспользуемый отдельный `View`; `jsonb:` — непрозрачная нагрузка со своей спекой.
+- Схема и `View` независимы: форма описывает внешний JSON, схема — строки таблиц. Дочерняя
+  сущность в jsonb-колонке родителя отдельной схемы не имеет; нормализованные таблицы детей
+  используют `<Aggregate>.<Child>.Schema`. Отдельная read-модель списка дочерних сущностей имеет
+  свой `View` и схему.
 - jsonb-поле View ссылается на тип плагина — `jsonb: Type`, если у формы есть тип (тип по полям,
   вариант, семейство, ручной тип с колбэком `redump_spec/1`), а не на функцию-обёртку спеки
   `jsonb: {Mod, :fun}`; `{Mod, :fun}` — для словаря, варианта, который выбирает родитель, и тега вне
@@ -705,28 +731,28 @@ end
 ## Specs
 
 `Specs` — фрагменты запросов над схемой таблицы/read-модели
-(`deps/core/docs/rules/13-repos.md`, «Specs»). Общие `base_query`, предикаты, фильтры и ACL
-принадлежат владельцу схемы/таблицы — `<ReadModel>.Specs` в каталоге read-модели; несколько
-`ReadRepo` композируют их (`dynamic(^a() and ^b())`), а не копируют. Локальные `Specs`
-`ReadRepo` — `read_repo/pg/specs.ex` (у `<purpose>` — в его подкаталоге): только уникальные для
-него фильтры, сортировки и `select`; идентичный предикат, `base_query` или `default/1` ACL в них
-MUST NOT. У event-sourced агрегата write-Specs нет — строки состояния нет, и `Specs` есть только
-у read-пути. Кеширующий фасад `.Cached` своих `Specs` и схемы не имеет: он делегирует в `.Pg` и
+(`deps/core/docs/rules/13-repos.md`, «Specs»). Канонические `Specs` MUST лежать в корне
+read-модели — `<ReadModel>.Specs` (`specs.ex`): `base_query`, общие предикаты, фильтры и ACL
+нескольких `ReadRepo`; репозитории композируют их (`dynamic(^a() and ^b())`), а не копируют.
+`Specs` строится над одной конкретной схемой своей read-модели; у другой схемы, таблицы,
+read-модели или контекста — свои `Specs`. Локальные `Specs` `ReadRepo` — `read_repo/pg/specs.ex`
+(у `<purpose>` — в его подкаталоге): только уникальные для него фильтры, сортировки и `select`
+или `Specs` узкой схемы; идентичный предикат, `base_query` или `default/1` ACL в них MUST NOT.
+У event-sourced агрегата write-Specs нет — строки состояния нет, и `Specs` есть только у
+read-пути. Кеширующий фасад `.Cached` своих `Specs` и схемы не имеет: он делегирует в `.Pg` и
 запросов не собирает (`16-caching.md`).
 
-- Фрагменты, общие для write- и read-пути или нескольких `ReadRepo`, MUST жить в общем модуле у
-  владельца схемы/таблицы и композироваться, а не копироваться: копия разошлась бы с оригиналом
-  на первой же правке ACL.
+- Общие фрагменты одной read-модели MUST жить в `<ReadModel>.Specs`, а не копироваться:
+  копия разошлась бы с оригиналом на первой же правке ACL. Write-`Specs` (`Repo.Pg.Specs`) и
+  read-`Specs` строятся по своим схемам и не смешиваются.
 - Value-фильтр `Specs` MUST принимать доменное значение поля, не wire: дамп делает `Specs` и в
   общих фрагментах, и на read-пути, хотя View отдаёт примитивные значения; виды значений, `nil` и
   запрет raw-фрагментов — `deps/core/docs/rules/13-repos.md`, «Specs». Существующие `Specs` и их
   call sites MUST быть переведены на доменные значения — массовая миграция обязательна.
 - ACL-фильтр актора объявляется `default/1` в `Specs` **его** подкаталога и композирует общие
-  фрагменты; копия общего `default/1` MUST NOT. Локальной `default_filters/1` в самом репозитории
-  быть не должно — иначе репозиторий записи и ReadRepo актора разъедутся по ACL.
-- Запрос, привязанный к схеме, принимает её аргументом — тогда один фрагмент собирает и
-  write-, и read-путь; при расхождении представления поля в схемах — отдельные фрагменты, функцию
-  дампа аргументом не передают.
+  фрагменты `<ReadModel>.Specs`; копия общего `default/1` MUST NOT. Локальной
+  `default_filters/1` в самом репозитории быть не должно — иначе репозиторий записи и ReadRepo
+  актора разъедутся по ACL.
 - Пустая выборка под ACL-фильтром MUST давать `:not_found`, а не отказ по правам: клиенту не
   сообщается, существует ли чужая запись (negative-тест —
   `deps/core/docs/rules/19-testing.md`, «ACL»).
@@ -767,8 +793,8 @@ MUST NOT. У event-sourced агрегата write-Specs нет — строки 
 | PK / FK | `:binary_id`; идентификаторы — строки UUID через `InCodec.dump/1` |
 | Soft delete | `deleted_at` / `deleted_by_id` + фрагмент `not_deleted` в `Specs` |
 | Схема write-пути | `<Aggregate>.Repo.Pg.Schema` (+ вложенные `Schema.<Child>`) |
-| Read-схема | общая `<ReadModel>.Schema` у владельца; узкая `<ReadModel>.ReadRepo.Pg.Schema` (у `<purpose>` — `<ReadModel>.<Purpose>.ReadRepo.Pg.Schema`) |
-| Specs | общие `<ReadModel>.Specs` у владельца схемы/таблицы; локальные `<ReadModel>.ReadRepo.Pg.Specs` (у `<purpose>` — `<ReadModel>.<Purpose>.ReadRepo.Pg.Specs`) |
+| Read-схема | каноническая `<ReadModel>.Schema` в корне read-модели; дочерняя `<Aggregate>.<Child>.Schema`; узкая `<ReadModel>.ReadRepo.Pg.Schema` (у `<purpose>` — `<ReadModel>.<Purpose>.ReadRepo.Pg.Schema`) |
+| Specs | канонические `<ReadModel>.Specs` в корне read-модели; локальные `<ReadModel>.ReadRepo.Pg.Specs` (у `<purpose>` — `<ReadModel>.<Purpose>.ReadRepo.Pg.Specs`); write-`Specs` — `<Aggregate>.Repo.Pg.Specs` |
 | Таблицы event sourcing | `es_events`, `es_snapshots`, `es_checkpoints` — колонки задаёт `Core.Es.Migration`, `es_key_reservations` — `Core.Es.KeyReservation.Migration`; своих у приложения нет (`18-migrations.md`) |
 
 ## Связанные правила

@@ -236,7 +236,17 @@ Round-trip и golden-фикстуры обязательны и для типо�
   persist — задача репозитория;
 - поля аудита (`created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`,
   `deleted_by`) MAY; нормирован только их порядок при сборке struct
-  (`deps/core/docs/rules/20-agreements.md`, «Сборка struct»).
+  (`deps/core/docs/rules/20-agreements.md`, «Сборка struct»);
+- все переходы состояния, инварианты и события агрегата принадлежат агрегату и не зависят от
+  актора; акторы разделяются usecases и `Project.Authz` (`10-architecture.md`, «Usecases»).
+  Команда/функция перехода называется по доменному переходу, а не по актору; `by` и `at`
+  передаёт usecase. Доменное условие, зависящее от лица, проверяется в агрегате по `by` и
+  доменным полям (автору); право на операцию — `Project.Authz`. Отдельный агрегат заводится по
+  самостоятельному жизненному циклу;
+- дочерняя сущность агрегата (`Order.Line`) имеет локальную идентичность и инварианты, меняется
+  только через корень; своего репозитория, процесса и read-модели не имеет. В state-stored
+  агрегате дочерние строки — отдельные таблицы и `children:` `Core.Repo.Pg.StateStored`
+  (`13-repos.md`, «Вид агрегата»); в event-sourced — состояние и события агрегата.
 
 ### State-stored
 
@@ -266,6 +276,36 @@ Round-trip и golden-фикстуры обязательны и для типо�
 (`Es.Event.At.now/0` либо момента внешнего источника). Брать автора внутри `decide` из контекста
 MUST NOT: домен контекста не знает. Если у команды `validate:`, сборщик зовёт
 `Core.Struct.validate/1`: автоматической проверки при исполнении команды нет.
+
+## Доменный сервис
+
+- Доменный сервис — чистое правило или расчёт над несколькими агрегатами или значениями
+  контекста, не сводимый к одному значению. Живёт понятием `<bc>/<concept>/` —
+  `Project.Domain.<BC>.<Concept>.*` (`10-architecture.md`, «Состав контекста»).
+- Правило состояния одного агрегата живёт функцией агрегата или `decide/2`; доменный сервис
+  состояние не хранит и не заменяет решение агрегата.
+- Функции сервиса принимают доменные значения/состояния и возвращают доменное значение, решение
+  или `%Error{}` каталога контекста. Без I/O, `Context`, `Repo`, `ReadRepo`, `DAO`, `Ecto`,
+  `Oban`, `Logger`, конфигурации, вызовов usecases и внешних сервисов.
+- Имя модуля — по предметному понятию (`Pricing`, `Allocation`, `Moderation`). Сервис — внутренняя
+  роль контекста, не публичная; usecase загружает агрегаты, зовёт сервис и решение агрегата либо
+  передаёт результат в агрегат, затем сохраняет.
+
+```elixir
+defmodule Project.Domain.Orders.Pricing do
+  @moduledoc "Чистое правило скидки заказа: доменный сервис контекста."
+
+  alias Core.Result
+  alias Project.Domain.Orders.{Discount, Order, Profile}
+
+  @spec discount(Order.t(), Profile.t()) :: Result.t(Discount.t())
+
+  def discount(%Order{} = order, %Profile{} = profile) do
+    # только доменные значения; ошибки — каталог контекста
+    ...
+  end
+end
+```
 
 ## Prim и Enum
 
@@ -350,6 +390,7 @@ defmodule Project.Domain.Orders.Order.Client.Usecases do
   alias Project.Domain.Orders.Order
 
   @spec status(Order.t()) :: Order.Status.t()
+
   def status(%Order{status: status}), do: status
 end
 

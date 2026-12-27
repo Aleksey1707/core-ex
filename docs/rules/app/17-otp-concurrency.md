@@ -237,14 +237,14 @@ defmodule Project.<Subsystem>.Supervisor do
   def watch_list do
     case Keyword.fetch!(config(), :enabled) do
       false -> []
-      true -> [%{component: "<subsystem>", name: Project.<Subsystem>.Worker}]
+      true -> [%{component: "<subsystem>", name: Project.<Subsystem>.Poller}]
     end
   end
 
   @impl true
   def init(config) do
-    worker_opts = [interval_ms: Keyword.fetch!(config, :interval_ms)]
-    Supervisor.init([{Project.<Subsystem>.Worker, worker_opts}], strategy: :one_for_one)
+    poller_opts = [interval_ms: Keyword.fetch!(config, :interval_ms)]
+    Supervisor.init([{Project.<Subsystem>.Poller, poller_opts}], strategy: :one_for_one)
   end
 
   # ---
@@ -339,6 +339,11 @@ def cache_opts, do: Application.fetch_env!(:project, ReadRepo.Supervisor)
 | usecases не зовёт: клиент внешнего сервиса, реестр, техническое состояние без версии и событий (сессии, журнал прогонов) | подсистема `Project.<Subsystem>` — отдельный namespace (`10-architecture.md`, «Состав контекста») |
 | очередь outbox | своего каталога нет: дерево `Core.Outbox.Supervisor` в `ProjectApp.Application` («Очередь outbox») |
 
+- Компонент, подписчик или задача Oban — инфраструктурный адаптер: транспорт, протокол, таймеры,
+  повторы, декодирование, вызов usecases и классификация исхода. Доменных правил, прямых
+  `Repo`/`ReadRepo`/`DAO` и транзакций в них нет; доменные инварианты живут в агрегате, состояние
+  процесса — техническое (соединение, курсор, backoff). Процесс компонента именуется по роли:
+  `Poller`, `Client`, `Cleaner`, `Subscriber`, `Registry`.
 - Компонент контекста MUST NOT звать изменяющие usecases другого контекста: его место — у того
   контекста, реакцией или воркером (`10-architecture.md`, «Usecases»). События производителя
   реакция видит через его публичные роли, а производитель о ней не знает.
@@ -520,6 +525,8 @@ max_connections >= ноды × pool_size
 max_connections >= ноды × (pool_size + различных repo: проекций)
 ```
 
+`<Aggregate>.Process` — библиотечный процесс команд event-sourced агрегата на id
+(`Core.Es.Aggregate.Process`), не фоновая задача; задача Oban — `<Aggregate>.Jobs.<Name>`.
 Процесс агрегата ставится в дерево элементом
 `{<Aggregate>.Process, process_opts(<Aggregate>.Process)}` (`13-repos.md`, «Процесс агрегата») —
 готовое дерево без корня. Список процессов и их опции MUST собирать `ProjectApp.Application`:
@@ -671,7 +678,7 @@ children = [{Core.Outbox.Supervisor, outbox_opts()}]
 # плохо — реестр повторяет тумблеры и имена процессов компонентов
 def watch_list do
   if Application.fetch_env!(:project, Project.<Subsystem>.Supervisor)[:enabled],
-    do: [%{component: "<subsystem>", name: Project.<Subsystem>.Worker}],
+    do: [%{component: "<subsystem>", name: Project.<Subsystem>.Poller}],
     else: []
 end
 
@@ -712,10 +719,13 @@ end
 - Периодические и отложенные работы с данными — планировщик задач, а не самописный цикл с
   `Process.send_after/3`. Свой цикл («Периодические циклы») — только для локального состояния
   процесса (чистка кеша в памяти): ему не нужны ни персистентность задачи, ни её повтор.
-- Модуль воркера `Oban.Worker` — не компонент и не процесс. Он MUST лежать у исполнителя — в
-  каталоге агрегата, чей usecase исполняет (`<Aggregate>.<Name>` в `<bc>/<aggregate>/<name>.ex`,
-  у операции над равноправными агрегатами — в каталоге операции), а не у того, кто ставит задачу
-  (`deps/core/docs/adr/0040-component-at-executor.md`).
+- Модуль задачи `Oban.Worker` — не компонент и не процесс. Он MUST лежать у исполнителя — в
+  каталоге агрегата, чей usecase исполняет: `<Aggregate>.Jobs.<Name>` в
+  `<bc>/<aggregate>/jobs/<name>.ex`; у операции над равноправными агрегатами —
+  `<BC>.<Operation>.Jobs.<Name>` в `<bc>/<operation>/jobs/<name>.ex`; не у того, кто ставит
+  задачу (`deps/core/docs/adr/0040-component-at-executor.md`).
+- Задача — адаптер: `perform/1` десериализует аргументы в типы исполнителя, собирает контекст и
+  зовёт его usecase. Доменных условий, `Repo`/`ReadRepo`/`DAO` и транзакций в `perform/1` нет.
 - Постановка — функция модуля воркера (`enqueue/N`): вызывающий зовёт её внутри своей
   транзакции, и задача появится только при commit (`10-architecture.md`, «Что можно внутри
   `Transact.run`»). Воркер, которого ставит другой контекст, исполнитель делает публичной ролью
@@ -738,7 +748,7 @@ end
   (`ContextFactory.as_user/1`) с проверкой прав при исполнении. Её функция постановки MAY брать
   пользователя из `%Context{}`.
 - Задача по расписанию лежит так же — в каталоге агрегата, чей usecase исполняет; `crontab`
-  планировщика называет модуль её воркера.
+  планировщика называет модуль её задачи.
 - Задача MUST быть идемпотентна по своему ключу (`14-events-outbox.md`) и собирать контекст
   сама (`11-domain.md`, «Context»: фабрикой, у границы аксессора — без неё).
 - Расписание задаётся в `config/runtime.exs` и выключается тумблером.
@@ -749,8 +759,8 @@ end
 `deps/core/docs/adr/0041-consequence-job-runs-as-system.md`.
 
 ```elixir
-# плохо — воркер контекста Billing лежит у постановщика, и Orders собирает чужую задачу
-defmodule Project.Domain.Orders.Order.Client.VoidInvoice do
+# плохо — задача контекста Billing лежит у постановщика, и Orders собирает чужую задачу
+defmodule Project.Domain.Orders.Order.Jobs.VoidInvoice do
   use Oban.Worker,
     queue: :billing
 end
@@ -759,8 +769,8 @@ end
 def enqueue(%Project.Domain.Orders.Order.ID{} = order_id, %Context{} = context), do: ...
 def perform(%Oban.Job{args: %{"user_id" => id}} = job), do: void(job, ContextFactory.as_user(id))
 
-# хорошо — воркер у исполнителя, аргументы — его типы, автор решения — аргумент, исполняет система
-defmodule Project.Domain.Billing.Invoice.Void do
+# хорошо — задача у исполнителя, аргументы — его типы, автор решения — аргумент, исполняет система
+defmodule Project.Domain.Billing.Invoice.Jobs.Void do
   use Oban.Worker,
     queue: :billing,
     unique: [period: :infinity, keys: [:invoice_id]]

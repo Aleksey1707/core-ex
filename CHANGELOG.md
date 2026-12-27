@@ -4,6 +4,17 @@
 
 ### Ломающие изменения контракта
 
+- **Задача Oban — `<Aggregate>.Jobs.<Name>` в `jobs/`.** Модуль задачи MUST лежать у исполнителя в
+  `<bc>/<aggregate>/jobs/<name>.ex` (`Project.Domain.<BC>.<Aggregate>.Jobs.<Name>`), у операции над
+  равноправными агрегатами — в `<bc>/<operation>/jobs/<name>.ex`
+  (`Project.Domain.<BC>.<Operation>.Jobs.<Name>`). `enqueue/N` остаётся публичной функцией задачи,
+  `perform/1` десериализует аргументы и вызывает usecase исполнителя. Правка потребителя: было
+  `Project.Domain.<BC>.<Aggregate>.<Name>` в `<bc>/<aggregate>/<name>.ex`; стало
+  `Project.Domain.<BC>.<Aggregate>.Jobs.<Name>` в `<bc>/<aggregate>/jobs/<name>.ex` (у операции —
+  `<BC>.<Operation>.Jobs.<Name>` в `<bc>/<operation>/jobs/<name>.ex`). Нормы —
+  `docs/rules/app/10-architecture.md`, «Состав контекста»;
+  `docs/rules/app/17-otp-concurrency.md`, «Место компонента», «Фоновые задания».
+
 - **`Specs` принимает доменные значения и дампит их сам.** Value-фильтр `Specs` принимает
   доменное значение поля (`Prim`, включая `Prim.Compose`, `Enum`, значение `type:`, коллекции —
   доменными элементами и ключами/значениями) и дампит его внутри: `InCodec.dump/1` для `Prim`,
@@ -171,6 +182,42 @@
   «Граница контекста».
 
 ### Новое
+
+- **Доменный сервис — чистое понятие контекста `<BC>.<Concept>`.** Правило нескольких агрегатов
+  или общий расчёт живёт в `<bc>/<concept>/` (`Project.Domain.<BC>.<Concept>`) как чистые функции
+  доменных значений и состояний: без I/O, `Context`, `Repo`, `DAO`, `Ecto`, `Oban`, `Logger` и
+  конфигурации; результат — доменное значение, решение или `%Error{}` каталога контекста, `@spec` —
+  `Result.t(...)` / `Result.unit()`. Правило
+  состояния одного агрегата остаётся функцией агрегата. Акторы разделяются usecases и
+  `Project.Authz`: все переходы состояния и инварианты одного агрегата принадлежат ему; команда и
+  функция перехода называются по доменному переходу, `by` и `at` передаёт usecase, а доменное
+  условие по лицу проверяется в агрегате по `by` и полям автора. Нормы —
+  `docs/rules/app/10-architecture.md`, «Состав контекста», «Usecases»;
+  `docs/rules/app/11-domain.md`, «Агрегаты», «Доменный сервис».
+
+- **Компоненты, подписчики, задачи Oban и проекции отделены от домена.** Компонент, подписчик и
+  задача — инфраструктурные адаптеры: транспорт, таймеры, повторы, декодирование, вызов usecase и
+  классификация исхода; доменных правил, прямых `Repo`/`ReadRepo`/`DAO` и транзакций в них нет.
+  Задача Oban — `<Aggregate>.Jobs.<Name>` у исполнителя; подписчик отображает тег события на
+  вызов usecase; проекция пишет только таблицы своей read-модели, не принимает доменных решений,
+  не вызывает usecases и не делает внешних эффектов. Процесс компонента называется по роли
+  (`Poller`, `Client`, `Cleaner`, `Subscriber`, `Registry`); `<Aggregate>.Process` — процесс
+  команд event-sourced агрегата. Нормы — `docs/rules/app/10-architecture.md`, «Роли внутри
+  контекста», «Швы: behaviour или прямая реализация»; `docs/rules/app/13-repos.md`, «Проекции
+  read-модели»; `docs/rules/app/14-events-outbox.md`, «Подписчики»;
+  `docs/rules/app/17-otp-concurrency.md`, «Место компонента», «Фоновые задания».
+
+- **Канонические `Schema` и `Specs` — в корне read-model; дочерние — рядом с сущностью.**
+  `<ReadModel>.Schema` (`schema.ex`) — каноническая read-схема в корне read-model независимо от
+  числа `ReadRepo` и наличия проекции; `<Aggregate>.<Child>.Schema` — read-схема дочерней таблицы
+  в `<aggregate>/<child>/schema.ex` рядом с сущностью; `<ReadModel>.Specs` (`specs.ex`) —
+  канонические `base_query`, общие предикаты, фильтры и ACL в корне read-model. `Specs` строится
+  над одной конкретной схемой своей read-модели; у другой схемы, таблицы, read-model или
+  контекста — свои `Specs`. Узкая read-схема и локальные `Specs` — только у `ReadRepo.Pg` при
+  поднаборе/другой форме строки/маппинге или уникальных фильтрах, сортировках и `select`; write-
+  `Schema` и `Specs` остаются `Repo.Pg.Schema` и `Repo.Pg.Specs`. Дочерние сущности в `View` —
+  формы `forms:` + `form:`/`list: [form: ...]`, без отдельного `View` у сущности; схема и `View`
+  независимы. Нормы — `docs/rules/app/13-repos.md`, «Раскладка», «Read-модель», «View», «Specs».
 
 - **`boundary_lint --consumer` принимает dunder-файлы `__<name>__.ex`.** Файл с несколькими
   верхнеуровневыми модулями или путём, не равным имени модуля, теперь проходит `module-path` без
