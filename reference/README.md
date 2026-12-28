@@ -16,8 +16,8 @@ PromEx и тестовый overlay.
 - **Usecase** — транзакция, persist и вызов решения: `lib/project/domain/inventory/item/client/usecases.ex`,
   `lib/project/domain/orders/order/client/usecases.ex`.
 - **Репозиторий** — I/O и mapping: `lib/project/domain/inventory/item/repo/pg.ex`,
-  `lib/project/domain/inventory/item/repo/pg/schema.ex`, read-схема
-  `lib/project/domain/inventory/item/schema.ex`, `lib/project/domain/inventory/item/read_repo/pg.ex`.
+  каноническая схема `lib/project/domain/inventory/item/schema.ex`, общие `Specs`
+  `lib/project/domain/inventory/item/specs.ex`, `lib/project/domain/inventory/item/read_repo/pg.ex`.
 - **Исходящий адаптер** — wire mapping без выбора, сортировки и фильтрации:
   `lib/project_ingest/source/parser.ex`; подписчики — прикладное отображение реакции:
   `lib/project_ingest/source/subscriber.ex`, `lib/project_ingest/dlq/subscriber.ex`,
@@ -29,7 +29,7 @@ PromEx и тестовый overlay.
 
 | Профиль | Что показывает | Статус |
 |---|---|---|
-| `app-crud` | state-stored `Inventory.Item` без событий, своя read-схема над его таблицей, `Project.Authz.Stub`, выключенные outbox и проекции | реализован |
+| `app-crud` | state-stored `Inventory.Item` без событий, каноническая схема и `Specs` таблицы для write и read, `Project.Authz.Stub`, выключенные outbox и проекции | реализован |
 | `app-es` | event-sourced `Order`, событие `order.placed` и outbox, реакция `Shipment`, проекция `order_list`, read-after-write, golden-фикстура события | реализован |
 | `app-integration` | внешний вход через `ProjectIngest`: fake-источник, разбор формата, Postgres DLQ входа, возврат записи release-задачей и перечитывание тем же обработчиком | реализован |
 
@@ -117,7 +117,7 @@ Reference использует только свои БД:
   (`await: :inline`), процесс `Order.Process` выключен, корень реакции отдаёт `:ignore`,
   `watch_list/0` пуст у выключенных деревьев, выбрана `Project.Authz.Stub` с реестром
   `ProjectApp.authz_ns/0`, `ProjectApp.PromEx.plugins/0` собирается;
-- сценарий `app-crud`: `create → get` через read-схему → `rename → get`;
+- сценарий `app-crud`: `create → get` через `ReadRepo` по канонической схеме → `rename → get`;
 - сценарий `app-es`: `Order.Process.execute` (inline) → `order.placed` в `es_events` и outbox
   `:new` → `Core.Outbox.Test.drain` → `Shipment` → `Order.Projection.await` → `Order.ReadRepo.get`;
   повторный `drain` не заводит вторую отгрузку, мёртвых писем нет; сценарий печатает id и время;

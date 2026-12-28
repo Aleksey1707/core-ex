@@ -7,4 +7,8 @@ defmodule Project.Domain.Inventory.Item.ReadRepo do
     only: :read,
     view: Item.View,
     id: Item.ID
+
+  @doc "Найти позицию по названию с проверкой версии."
+  @callback get_by_name(Item.Name.t(), Core.Version.expected(), Core.Context.t(), keyword()) ::
+              Core.Result.t(Item.View.t())
 end

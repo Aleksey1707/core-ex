@@ -142,7 +142,7 @@ lib/project/domain/<bc>/
     event.ex, event/<name>.ex              # события, кодек семейства — event/codec.ex
     errors.ex, outbox.ex                   # каталог ошибок, outbox-маппинг
     repo.ex, repo/pg.ex                    # репозиторий записи
-    projection.ex, read_repo.ex, view.ex, schema.ex, specs.ex # read-модель агрегата
+    projection.ex, read_repo.ex, view.ex, schema.ex, specs.ex # read-модель агрегата; каноническая схема и Specs таблицы
     resolver.ex                            # резолвер подписей (11-domain.md, «Резолвер подписей»)
     jobs/<name>.ex                         # задача Oban: <Aggregate>.Jobs.<Name>
     context_key/<key>.ex                   # аксессор ключа Context (use Core.Context.Accessor)
@@ -173,8 +173,8 @@ lib/project/domain/<bc>/
   и вложенные модули типа MAY лежать в каталоге актора. Агрегат, названный как его контекст
   (`<BC>.<BC>.*`), — допустим: повтор убирает `alias` на месте вызова.
 - Свои репозитории и View актора MAY лежать в его подкаталоге, только когда у актора свой
-  ACL-фильтр или своя форма данных: таблица, проекция, канонические `<ReadModel>.Schema` и
-  `<ReadModel>.Specs`, запись остаются общими (`13-repos.md`, «Репозитории актора»). В остальных
+  ACL-фильтр или своя форма данных: таблица, проекция, канонические схема и `Specs` таблицы,
+  запись остаются общими (`13-repos.md`, «Репозитории актора»). В остальных
   случаях акторы читают и пишут общие модули каталога агрегата.
 - Usecases актора, которые зовут не из web, а из воркеров, подписчиков и mix-тасок, MUST получать
   актора от `ContextFactory` (`11-domain.md`), а не собирать контекст на месте. Исключение —

@@ -1,5 +1,5 @@
 defmodule Project.Domain.Inventory.Item.Client.UsecasesTest do
-  @moduledoc "Сценарий `app-crud`: команда state-stored агрегата и чтение своей read-схемой."
+  @moduledoc "Сценарий `app-crud`: команда state-stored агрегата и чтение по канонической схеме."
 
   use ProjectTest.DataCase,
     async: true
@@ -34,5 +34,19 @@ defmodule Project.Domain.Inventory.Item.Client.UsecasesTest do
 
     assert {:error, %Core.Error{kind: :domain, ns: :inventory, code: :not_found}} =
              Usecases.get(id, context)
+  end
+
+  test "общий предикат by_name работает в write и read" do
+    context = ContextFactory.system()
+    name = item_name("Виджет")
+
+    assert {:ok, %Item{id: id}} = Usecases.create(name, context)
+
+    assert {:ok, %Item{id: ^id}} = Item.Repo.Pg.get_by_name(name, :current, context)
+
+    assert {:ok, %Item.View{id: view_id, name: "Виджет"}} =
+             Item.ReadRepo.Pg.get_by_name(name, :current, context)
+
+    assert view_id == Core.Prim.unwrap(id)
   end
 end

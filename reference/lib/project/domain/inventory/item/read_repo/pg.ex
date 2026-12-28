@@ -9,7 +9,7 @@ defmodule Project.Domain.Inventory.Item.ReadRepo.Pg do
     schema: Item.Schema,
     to_view: &__MODULE__.to_view/1,
     to_id: &__MODULE__.dump_id/1,
-    query: Item.Schema,
+    query: Item.Specs.base_query(),
     id: Item.ID,
     errors: Item.Errors
 
@@ -24,4 +24,14 @@ defmodule Project.Domain.Inventory.Item.ReadRepo.Pg do
   @spec dump_id(Item.ID.t()) :: String.t()
 
   def dump_id(%Item.ID{} = id), do: Config.codec().dump(id)
+
+  @doc "Найти позицию по названию; версия проверяется здесь же."
+  @impl true
+  @spec get_by_name(Item.Name.t(), Core.Version.expected(), Core.Context.t(), keyword()) ::
+          Core.Result.t(Item.View.t())
+
+  def get_by_name(%Item.Name{} = name, version, %Core.Context{} = context, opts \\ [])
+      when is_version(version) and is_list(opts) do
+    Repo.Pg.get_by(@pg, Item.Specs.by_name(name), name, version, context, opts)
+  end
 end

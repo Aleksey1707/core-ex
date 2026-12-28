@@ -2,8 +2,9 @@ defmodule Project.Domain.Inventory do
   @moduledoc """
   Склад: state-stored позиции без событий.
 
-  Профиль `app-crud`: агрегат `Item` хранится generic-репозиторием `Core.Repo.Pg`,
-  читается read-схемой `Item.Schema` над своей таблицей, проекций и процессов нет.
+  Профиль `app-crud`: агрегат `Item` хранится generic-репозиторием `Core.Repo.Pg` через
+  каноническую схему `Item.Schema` над своей таблицей; write- и read-репозитории делят её и
+  `Item.Specs`, проекций и процессов нет.
   """
 
   @doc "Плагины кодека контекста; склеивает их `Project.Codec.plugins/0`."

@@ -80,7 +80,7 @@ end
 
 ## Codec: round-trip
 
-`Repo.Pg.Schema.to_entity/to_model` пишутся руками, поэтому каждый Codec-плагин MUST иметь
+`<Aggregate>.Schema.to_entity/to_model` пишутся руками, поэтому каждый Codec-плагин MUST иметь
 round-trip-проверку `entity |> dump() |> load() == entity`.
 
 - Примерный тест (один-два инстанса) — минимум.
@@ -599,7 +599,8 @@ end
    `pg_constraint` плюс имена индексов, `unique_index` строки в `pg_constraint` не создаёт;
 4. каждый FK дочерней таблицы, кроме колонки `fk:` на сам агрегат, покрыт маппингом;
 5. read-репозиторий (без `insert` / `update` / `save`) `constraint_errors` не объявляет: маппинг
-   срабатывает только на записи, а у схемы read-репозитория нет `changeset/2` (`13-repos.md`).
+   срабатывает только на записи, а read-контракт не пишет, даже если читает каноническую схему
+   с `changeset/2` (`13-repos.md`).
 
 Источник списка репозиториев — модули `otp_app:` со сгенерированными `__constraint_errors__/0`
 (есть у каждого `use Core.Repo.Pg`) и `__children_constraint_errors__/0`

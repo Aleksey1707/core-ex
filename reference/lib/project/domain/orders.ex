@@ -7,7 +7,8 @@ defmodule Project.Domain.Orders do
   - Акторы: `Client` — оформление; подписчик `order.placed` — заведение отгрузки.
   - Read-модели: карточка заказа `Order.View` — проекция `Order.Projection` в `order_list`;
     индекс заказа `Index.View` — проекция `Index.Projection` в `order_index` с кешем
-    `Index.ReadRepo.Cached`; отгрузка читается read-схемой `Shipment.Schema` над `order_shipments`.
+    `Index.ReadRepo.Cached`; отгрузка читается через `Shipment.ReadRepo` по канонической
+    `Shipment.Schema` и общим `Shipment.Specs` над `order_shipments`.
   - Компоненты: реакция `Order.Reaction.Supervisor` + `Order.Reaction.Subscriber` на `orders`.
   - Другие контексты: нет.
   """

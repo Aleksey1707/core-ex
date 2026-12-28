@@ -126,7 +126,7 @@ MUST NOT существовать: они дублируют вход и рас�
 | `<BC>` | `<bc>` | bounded context |
 | `<Actor>` | `<actor>` | актор — инициатор операций, подкаталог в каталоге агрегата |
 | `<Aggregate>` | `<aggregate>` | агрегат |
-| `<ReadModel>` | `<read_model>` | read-модель: View, ReadRepo, общая схема, `Specs` и проекция одного каталога |
+| `<ReadModel>` | `<read_model>` | read-модель: View, ReadRepo, каноническая схема таблицы, `Specs` и проекция одного каталога |
 | `<Usecase>` | — | имя usecase в устаревшей форме модуля `<BC>.<Actor>.Usecases.<Usecase>` |
 | `<Subsystem>` | `<subsystem>` | подсистема приложения вне `Domain`, без агрегатов |
 | `<Source>` | `<source>` | внешняя система, чей вход принимает `ProjectIngest` |

@@ -12,6 +12,8 @@
 
 Заменяет ADR-0053 и ADR-0061, а в ADR-0047 — решение о запросе `Query` с `wait:`. Дополняет
 ADR-0063 (резолвер подписей) и не заменяет ADR-0094 (состояние на версии остаётся исключением).
+Для state-stored агрегата с той же формой строки read и write используют одну каноническую
+`<Aggregate>.Schema` — ADR-0125 (`0125-canonical-schema-for-read-and-write.md`).
 Нормы — `docs/rules/app/10-architecture.md`, «Usecases», «Проверка доступа»;
 `docs/rules/app/13-repos.md`, «Read-модель», «Specs»; `docs/rules/22-projections.md`,
 «Read-after-write»; `docs/rules/app/11-domain.md`, «Резолвер подписей»; `CONTEXT.md`, «ReadRepo»,

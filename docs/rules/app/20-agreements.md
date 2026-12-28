@@ -382,10 +382,11 @@ end
   `alias Project.Domain.<BC>.<Aggregate>` → `<Aggregate>.<Prim>`, в модуле владельца —
   `alias __MODULE__`; прямой alias на примитив MUST NOT, значение без владельца (`<BC>.Values.*`)
   алиасится листом (`11-domain.md`, «Prim и Enum»).
-- Репозиторий агрегата (`<Aggregate>.Repo`) MUST адресоваться через алиас **агрегата**:
-  `alias Project.Domain.<BC>.<Aggregate>` → `<Aggregate>.Repo.Pg.Schema`. Отдельный
-  `alias …<Aggregate>.Repo` — MUST NOT: короткое имя `Repo` в том же файле почти всегда
-  занято `Core.Repo` (`use Repo.Pg`), и такой алиас молча его перебивает (`13-repos.md`).
+- Репозиторий агрегата (`<Aggregate>.Repo`) и каноническая схема MUST адресоваться через алиас
+  **агрегата**: `alias Project.Domain.<BC>.<Aggregate>` → `<Aggregate>.Schema` и
+  `<Aggregate>.Repo.Pg`. Отдельный `alias …<Aggregate>.Repo` — MUST NOT: короткое имя `Repo` в том
+  же файле почти всегда занято `Core.Repo` (`use Repo.Pg`), и такой алиас молча его перебивает
+  (`13-repos.md`).
 - `Project.Infra.DAO` — единственный `Ecto.Repo`; обращаться к нему из web-слоя MUST NOT — ссылку
   держит ревью (`10-architecture.md`, «Публичность модулей и границы контекстов»).
 - `Core.Config` требует `require Config` рядом с алиасом: `repo!/1` — макрос.

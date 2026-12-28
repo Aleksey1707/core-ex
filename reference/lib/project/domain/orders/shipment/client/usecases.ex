@@ -31,7 +31,7 @@ defmodule Project.Domain.Orders.Shipment.Client.Usecases do
     id = Shipment.ID.new!(Prim.unwrap(order_id))
 
     Transact.run(DAO, fn ->
-      case @repo.get(id, :current, context) do
+      case @repo.get_by_order_id(order_id, :current, context) do
         {:ok, %Shipment{}} ->
           {:ok, :exists}
 
@@ -48,8 +48,6 @@ defmodule Project.Domain.Orders.Shipment.Client.Usecases do
   @doc "Прочитать отгрузку по идентификатору заказа."
   @spec get_by_order(Order.ID.t(), Context.t()) :: Result.t(Shipment.View.t())
 
-  def get_by_order(%Order.ID{} = order_id, %Context{} = context) do
-    id = Shipment.ID.new!(Prim.unwrap(order_id))
-    @read_repo.get(id, :current, context)
-  end
+  def get_by_order(%Order.ID{} = order_id, %Context{} = context),
+    do: @read_repo.get_by_order_id(order_id, :current, context)
 end

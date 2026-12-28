@@ -13,9 +13,9 @@
 |---|---|---|
 | Behaviour | `<BC>.<Aggregate>.Repo` | `@callback` API; без SQL |
 | Pg impl | `<BC>.<Aggregate>.Repo.Pg` | PostgreSQL-реализация |
-| Schema | `*.Repo.Pg.Schema` (+ nested `Schema.<Child>`, …) | Ecto schema; write — `to_entity`/`to_model` (+ bang), read — `to_view` |
+| Schema | `<Aggregate>.Schema` / `<ReadModel>.Schema` (+ `<Aggregate>.<Child>.Schema`) | каноническая Ecto schema таблицы; state-stored write — `to_entity`/`to_model` (+ bang), read — `to_view` у `ReadRepo`; узкая read-only — `<ReadModel>.ReadRepo.Pg.Schema` |
 | View | `<ReadModel>.View` (+ вложенный `.Codec`) | read-модель: примитивные значения + dump-only кодек |
-| Specs | `*.Repo.Pg.Specs` | `dynamic` / `from` query fragments |
+| Specs | `<Aggregate>.Specs` / `<ReadModel>.Specs` (+ `Repo.Pg.Specs` и локальные `*.ReadRepo.Pg.Specs` при отличии) | `dynamic` / `from` query fragments |
 | Core | `Core.Repo`, `Core.Repo.Pg`, `Core.Repo.Pg.Children`, `Core.Repo.Sc` | генерация behaviour; generic CRUD; синхронизация дочерних строк; shadow copy |
 | Core (ES) | `Core.Repo.Pg.StateStored`, `Core.Es.Aggregate.Repo`, `Core.Es.Aggregate.Repo.Pg`, `Core.Es.Aggregate.Process`, `Core.Repo.Pg.Schema`, `Core.Es.Store`, `Core.Es.Projection` | write-репо state-stored агрегата; behaviour и write-репо event-sourced агрегата; команда event-sourced агрегата; производные функции схемы; хранилище событий; проекция read-модели |
 
@@ -69,17 +69,21 @@ ReadRepo.
   write-пути, а `Repo.Sc.put/2` требует `id`, которого у представления может не быть.
 - Декодер строки — `to_view:` (захват функции арности 1); `to_model:` read-репо не нужен.
   `to_view/1` остаётся у своего `ReadRepo`.
-- Ecto-схема read-модели принадлежит таблице/read-модели: общая `<ReadModel>.Schema` при
-  совпадении таблицы, набора колонок, типов/`Ecto.Enum`-значений и маппинга используется
-  несколькими `ReadRepo`; идентичная копия схемы MUST NOT. Узкая read-only
-  `<ReadModel>.ReadRepo.Pg.Schema` заводится при поднаборе колонок, другой форме строки,
-  другом маппинге или независимости от полной read-модели; схема другой read-модели/контекста
-  как своя MUST NOT.
+- Каноническая Ecto-схема принадлежит таблице и её форме строки: одна таблица и одна форма
+  строки — одна `<ReadModel>.Schema` (у state-stored агрегата с чтением своей таблицы —
+  `<Aggregate>.Schema`). При совпадении таблицы, набора колонок, типов/`Ecto.Enum`-значений и
+  маппинга write `Repo.Pg` и `ReadRepo` MUST использовать одну каноническую схему; вторая
+  идентичная Ecto-схема, в том числе `Repo.Pg.Schema`, MUST NOT. `to_view/1` остаётся у своего
+  `ReadRepo.Pg`, read-путь строку через Prim не валидирует. Узкая read-only
+  `<ReadModel>.ReadRepo.Pg.Schema` заводится при поднаборе колонок, другой форме строки, другом
+  маппинге или независимости от полной read-модели; схема другой read-модели/контекста как своя
+  MUST NOT.
 - Общие `Specs` принадлежат владельцу схемы/таблицы: `base_query`, предикаты, фильтры и ACL
-  живут у него; локальные `Specs` `ReadRepo` содержат только его уникальные фильтры, сортировки и
-  `select`. Общие фрагменты композируются, не копируются; одинаковый предикат, `base_query` и
-  `default/1` ACL MUST NOT. Раскладка и исключения — `deps/core/docs/rules/app/13-repos.md`,
-  «Read-модель», «Specs».
+  живут у него и используются write- и read-репозиториями; одинаковые фрагменты композируются, не
+  копируются. `Repo.Pg.Specs` допустимы только при реальном write-отличии запроса, локальные
+  `Specs` `ReadRepo` содержат только его уникальные фильтры, сортировки, `select` или `Specs`
+  узкой схемы; одинаковый предикат, `base_query` и `default/1` ACL MUST NOT. Раскладка и
+  исключения — `deps/core/docs/rules/app/13-repos.md`, «Read-модель», «Specs».
 - Исключения — `.Cached` (фасад без своих `Specs`/схемы), read-модель без таблицы (без
   Ecto-схемы), состояние на версии (`Core.Es.Aggregate.ReadRepo`/`.Pg`) и ручной `ReadRepo`;
   вложенная read-only схема своего контекста — `deps/core/docs/rules/app/13-repos.md`,
@@ -320,17 +324,20 @@ Version-аргумент: `%Version{} | :current`.
 ## Generic `use Core.Repo.Pg`
 
 Для агрегатов **без событий**, read-репо и репозиториев актора. State-stored агрегат с событиями —
-`Repo.Pg.StateStored` (см. ниже), он же пробрасывает все перечисленные опции внутрь.
+`Repo.Pg.StateStored` (см. ниже), он же пробрасывает все перечисленные опции внутрь. `schema:`
+называет каноническую `<Aggregate>.Schema` / `<ReadModel>.Schema`, общую с read-путём при
+совпадении формы строки; `Specs` — корневые `<Aggregate>.Specs` / `<ReadModel>.Specs`, общие для
+write и read.
 
 ```elixir
 use Repo.Pg,
   behaviour: Project.Domain.<BC>.<Aggregate>.Repo,
-  schema: Schema,
-  to_entity: &Schema.to_entity!/1,
-  to_model: &Schema.to_model!/1,
-  to_id: &Schema.dump_id/1,
-  query: Specs.base_query(),
-  default_filters: &Specs.default/1,
+  schema: <Aggregate>.Schema,
+  to_entity: &<Aggregate>.Schema.to_entity!/1,
+  to_model: &<Aggregate>.Schema.to_model!/1,
+  to_id: &<Aggregate>.Schema.dump_id/1,
+  query: <Aggregate>.Specs.base_query(),
+  default_filters: &<Aggregate>.Specs.default/1,
   shadow_copy?: true,
   id: Agg.ID,
   entity: Agg,
@@ -382,11 +389,11 @@ Read-репозиторий — тот же макрос, другой деко�
 ```elixir
 use Repo.Pg,
   behaviour: Project.Domain.<BC>.<Aggregate>.ReadRepo,
-  schema: Schema,
-  to_view: &Schema.to_view/1,
-  to_id: &Schema.dump_id/1,
-  query: Specs.base_query(),
-  default_filters: &Specs.default/1,
+  schema: <ReadModel>.Schema,
+  to_view: &__MODULE__.to_view/1,
+  to_id: &__MODULE__.dump_id/1,
+  query: <ReadModel>.Specs.base_query(),
+  default_filters: &<ReadModel>.Specs.default/1,
   id: Agg.ID,
   errors: Agg.Errors
 ```
@@ -403,15 +410,14 @@ Guard по типу результата у read-методов не завод�
 аргументом — на вход идут id, пагинация и `%Context{}`.
 
 Read-репозиторий над таблицей (исключение — read-модель без таблицы,
-`deps/core/docs/rules/app/13-repos.md`, «Read-модель») читает её через Ecto-схему
-таблицы/read-модели: общую `<ReadModel>.Schema` при совпадении таблицы, набора колонок,
-типов/`Ecto.Enum`-значений и маппинга у нескольких `ReadRepo` либо узкую
-`<ReadModel>.ReadRepo.Pg.Schema` при поднаборе колонок, другой форме строки/маппинге или
-независимости от полной read-модели. Схема write-репо не переиспользуется — иначе read-путь
-становится зависим от формы записи, а запись оказывается в одном шаге от read-пути. Read-схема
-объявляется только с нужными колонками, без `changeset/2` и без аудит-`belongs_to`; идентичная
-копия общей схемы MUST NOT, а расхождение формы строки с миграцией всплывает на тесте
-`to_view/1`.
+`deps/core/docs/rules/app/13-repos.md`, «Read-модель») читает её через каноническую Ecto-схему
+таблицы: `<ReadModel>.Schema` (у state-stored агрегата с чтением своей таблицы —
+`<Aggregate>.Schema`). При совпадении таблицы, набора колонок, типов/`Ecto.Enum`-значений и
+маппинга write `Repo.Pg` и `ReadRepo` MUST использовать эту одну схему; отдельная идентичная
+`Repo.Pg.Schema` MUST NOT. Узкая `<ReadModel>.ReadRepo.Pg.Schema` заводится при поднаборе
+колонок, другой форме строки/маппинге или независимости от полной read-модели. Read-путь не
+валидирует строку через Prim и `to_view/1` держит у себя — в `.Pg`; расхождение формы строки с
+миграцией всплывает на тесте `to_view/1`.
 
 Семантики:
 
@@ -446,7 +452,17 @@ Read-репозиторий над таблицей (исключение — re
   Продолжать от **входного** значения MUST NOT: у агрегата с событиями они там не вычищены, и
   второй flush упрётся в занятую версию потока хранилища событий (`:version_mismatch`).
 
-## Schema (`repo/pg/schema.ex`)
+## Schema (`<aggregate>/schema.ex`, `<read_model>/schema.ex`)
+
+Одна таблица и одна форма строки — одна каноническая `Schema` в корне владельца таблицы:
+у state-stored агрегата — `<Aggregate>.Schema` (`<aggregate>/schema.ex`), у отдельной read-модели
+— `<ReadModel>.Schema` (`<read_model>/schema.ex`). При совпадении таблицы, набора колонок,
+типов/`Ecto.Enum`-значений и маппинга её используют и write `Repo.Pg`, и `ReadRepo`; вторая
+идентичная Ecto-схема, в том числе `Repo.Pg.Schema`, MUST NOT. Узкая read-only
+`<ReadModel>.ReadRepo.Pg.Schema` — исключение для реально другой read-формы
+(`deps/core/docs/rules/app/13-repos.md`, «Read-модель»). Read-модель event-sourced агрегата или
+проекции без state-stored write-репозитория может оставаться обычным Ecto-schema (`use
+Ecto.Schema`, без write-API); write-API в неё не добавляется.
 
 Обязательные конвенции:
 
@@ -455,15 +471,18 @@ Read-репозиторий над таблицей (исключение — re
 - Явные `field :created_at/:updated_at/:deleted_at, :utc_datetime` — **не** `timestamps()`
 - Optimistic lock: integer `version`
 
-Только у схемы write-пути state-stored агрегата:
+У канонической схемы state-stored агрегата (только у неё есть write-API):
 
 - Аудит FK: `created_by_id` / `updated_by_id` / `deleted_by_id` → `belongs_to` UserSchema
 - Дочерние сущности — **отдельные таблицы** + `has_many`, **не** `embeds_*`
 
+Дочерняя state-stored сущность следует тому же правилу: одна каноническая
+`<Aggregate>.<Child>.Schema` используется и `children:`, и чтением.
+
 Таблицы read-модели проекций им не подчиняются — jsonb на read-пути легален
 (`deps/core/docs/rules/app/13-repos.md`, «Проекции read-модели»).
 
-Обязательный API write-схемы:
+Обязательный API канонической схемы state-stored агрегата:
 
 | Функция | Направление | Возврат | Кто пишет |
 |---|---|---|---|
@@ -490,8 +509,13 @@ use Repo.Pg.Schema,
 `id:` — отдельная опция, не обязательно `<entity>.ID`: у агрегата, чей id — id другого
 агрегата, это Prim того агрегата (`<Other>.ID`).
 
-Режим `view:` — схема read-репозитория с собственным `to_view/1` (`entity:` и `view:`
-взаимоисключающие):
+Каноническая схема read-модели без state-stored write-репозитория — обычный Ecto-schema
+(`use Ecto.Schema`) формы строки: таблица, колонки, типы/`Ecto.Enum`-значения и маппинг; режим
+`view:` её не оборачивает, `@type t` объявляется руками. `to_view/1` каждого `ReadRepo` остаётся
+у него — в его `.Pg` — и передаётся в `use Core.Repo.Pg` опцией `to_view:` вместе с `to_id:`
+(захват `dump_id/1` из `.Pg` или сгенерированного на схеме). Узкая read-only
+`<ReadModel>.ReadRepo.Pg.Schema` MAY объявлять `to_view/1` в себе и использовать
+`use Core.Repo.Pg.Schema, view:` (`entity:` и `view:` взаимоисключающие):
 
 ```elixir
 schema "<entities>" do
@@ -511,17 +535,9 @@ use Repo.Pg.Schema,
 `to_view/1` **тотален**: значения строки переносятся во View как есть — без `InCodec.load`,
 без `Prim.new`, без ручной сборки Prim. Валидации на read-пути нет, значит нет и `{:error, _}`,
 который разворачивала бы bang-обёртка. Отсутствие `to_view/1` — `CompileError` (проверка после
-компиляции схемы). `changeset/2` в read-схеме не объявляется: писать через неё нечего.
-
-Общая read-схема таблицы/read-модели — обычный Ecto-schema (`use Ecto.Schema`) формы строки:
-таблица, колонки, типы/`Ecto.Enum`-значения и маппинг. Режим `view:` её не оборачивает: он требует
-`to_view/1` в самом модуле схемы и генерирует `dump_id/1`, а `to_view/1` каждого `ReadRepo`
-остаётся у него — в его `.Pg` — и передаётся в `use Core.Repo.Pg` опцией `to_view:` вместе с
-`to_id:` (захват `dump_id/1` из `.Pg` или общий дамп на схеме). Узкая read-схема `ReadRepo`
-(`<ReadModel>.ReadRepo.Pg.Schema`) может объявлять `to_view/1` в себе и использовать
-`use Core.Repo.Pg.Schema, view:`. Схема другой read-модели/контекста как своя MUST NOT,
-исключение — вложенная read-only схема своего контекста (`deps/core/docs/rules/app/13-repos.md`,
-«Read-модель»).
+компиляции схемы). `changeset/2` в узкой read-схеме не объявляется: писать через неё нечего.
+Схема другой read-модели/контекста как своя MUST NOT, исключение — вложенная read-only схема
+своего контекста (`deps/core/docs/rules/app/13-repos.md`, «Read-модель»).
 
 Safe — источник истины: при наличии entity-codec (`<Aggregate>.Codec` / `Outbox.Codec`) — **MUST**
 `InCodec.load(Entity, attrs)` / `InCodec.dump(entity)`; Schema только remap колонок ↔ wire-ключи (+
@@ -568,11 +584,14 @@ Changeset: `@required` / `@optional` через `~w(...)a` → `cast` → `valid
 
 Именованные `Ecto.Query.dynamic_expr()` + `base_query/0`.
 
-Общие `base_query`, предикаты, фильтры и ACL живут у владельца схемы/таблицы (`<ReadModel>.Specs`
-у потребителя) и композируются `dynamic(^a() and ^b())`; локальные `Specs` `ReadRepo` содержат
-только его уникальные фильтры, сортировки и `select`. Одинаковый предикат, `base_query` и
+Общие `base_query`, предикаты, фильтры и ACL живут у владельца схемы/таблицы (`<Aggregate>.Specs`
+у state-stored агрегата, `<ReadModel>.Specs` у отдельной read-модели) и используются write- и
+read-репозиториями, композируются `dynamic(^a() and ^b())`. `Repo.Pg.Specs` допустимы только при
+реальном write-отличии запроса; локальные `Specs` `ReadRepo` содержат только его уникальные
+фильтры, сортировки, `select` или `Specs` узкой схемы. Одинаковый предикат, `base_query` и
 `default/1` ACL MUST NOT копироваться (`deps/core/docs/rules/app/13-repos.md`, «Specs»). Общие
-схема и `Specs` — статические модули чтения, не фасад и не вызов другого `ReadRepo`.
+схема и `Specs` — статические модули, не фасад и не вызов другого `ReadRepo`; зависимость write на
+статический `<Aggregate>.Specs` не является зависимостью на `ReadRepo`.
 
 Value-фильтр MUST принимать доменное значение поля и дампить его сам: `Prim` (включая
 `Prim.Compose`) → `InCodec.dump/1`, `Enum` → `<Enum>.dump/1`, поле `type:` — значение как есть,
@@ -589,6 +608,8 @@ MUST давать `FunctionClauseError`. Предикаты кроме раве�
 признаком.
 
 ```elixir
+# общие фрагменты — в корневых <Aggregate>.Specs / <ReadModel>.Specs; вложенные дополняют уникальным
+
 def not_deleted(_context), do: dynamic([e], is_nil(e.deleted_at))
 
 def only_own(%Context{} = context) do
@@ -666,12 +687,12 @@ State-stored агрегат с событиями и outbox (с дочерним
 ```elixir
 use Repo.Pg.StateStored,
   behaviour: Project.Domain.<BC>.<Aggregate>.Repo,
-  schema: Schema,
-  to_entity: &Schema.to_entity!/1,
-  to_model: &Schema.to_model!/1,
-  to_id: &Schema.dump_id/1,
-  query: Specs.base_query(),
-  default_filters: &Specs.default/1,
+  schema: <Aggregate>.Schema,
+  to_entity: &<Aggregate>.Schema.to_entity!/1,
+  to_model: &<Aggregate>.Schema.to_model!/1,
+  to_id: &<Aggregate>.Schema.dump_id/1,
+  query: <Aggregate>.Specs.base_query(),
+  default_filters: &<Aggregate>.Specs.default/1,
   shadow_copy?: true,
   id: Agg.ID,
   entity: Agg,
@@ -681,7 +702,7 @@ use Repo.Pg.StateStored,
   outbox: Agg.Outbox,
   children: [
     [
-      schema: Schema.Child,
+      schema: <Aggregate>.<Child>.Schema,
       fk: :agg_id,
       constraint_errors: [agg_children_other_id_fkey: :unknown_other]
     ]
@@ -694,7 +715,7 @@ use Repo.Pg.StateStored,
 |---|---|---|
 | `event_codec:` | да | `<Aggregate>.Event.Codec`; его `type:` — тип агрегата в потоке хранилища событий |
 | `outbox:` | да | `<Aggregate>.Outbox` (`family:` сверяется с семейством кодека) либо `:none` |
-| `children:` | нет | `[[schema:, fk:, key:, constraint_errors:], …]`; строки — из `Schema.Child.to_models/1` |
+| `children:` | нет | `[[schema:, fk:, key:, constraint_errors:], …]`; строки — из `<Aggregate>.<Child>.Schema.to_models/1`, схема та же, что у чтения дочерней таблицы |
 | `entity:` | да | в `Repo.Pg` опциональна, здесь обязательна (по ней строятся заголовки) |
 | `id:` | да | в `Repo.Pg` опциональна, здесь обязательна: сверяется на компиляции с Prim агрегата кодека |
 

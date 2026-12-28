@@ -2,8 +2,8 @@ defmodule Project.Domain.Inventory.Item.Client.Usecases do
   @moduledoc """
   Usecases клиента склада: создать позицию, переименовать, прочитать.
 
-  Запись идёт в транзакции `Core.DAO.Transact`; чтение — через `Item.ReadRepo`
-  собственной read-схемой над таблицей агрегата.
+  Запись идёт в транзакции `Core.DAO.Transact`; чтение — через `Item.ReadRepo` по
+  канонической `Item.Schema` над таблицей агрегата.
   """
 
   alias Core.Context

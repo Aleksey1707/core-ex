@@ -19,7 +19,8 @@ defmodule Core.Repo.ConstraintErrorsCase do
   `__children_constraint_errors__/0` у `use Core.Repo.Pg.StateStored`. Перечня нет: новый
   репозиторий попадает под проверку сам. Write-репозиторий — модуль с любым из
   `Core.Repo.write_methods/0` (`insert/3` / `update/3` / `save/3`): маппинг срабатывает только на
-  записи, а у схемы read-репозитория `changeset/2` нет (`13-repos.md`).
+  записи, а read-контракт не пишет, даже если читает каноническую схему с `changeset/2`
+  (`13-repos.md`).
 
   ## Генерируемые тесты
 

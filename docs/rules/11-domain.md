@@ -457,9 +457,9 @@ use Core.Codec.Facade,
   через `field/2` — и строковый, и атомарный; запись по ключу — `13-repos.md`, «Schema»
 - `<Aggregate>.Codec` MUST предоставлять `dump`/`load` для самого агрегата и его вложенных сущностей
   (если есть). Поле `events` в dump/load агрегата **не** участвует (события — только через
-  `<Aggregate>.Event.Codec`). Вызов фасада из `Repo.Pg.Schema` — `13-repos.md`, «Schema»; ручной
-  маппинг в презентере — `deps/core/docs/rules/app/15-web-api.md`, «Presenters». Реестр плагинов
-  приложения, включая кодеки `Core.*` (`Core.Outbox.Codec`), —
+  `<Aggregate>.Event.Codec`). Вызов фасада из канонической `Schema` — `13-repos.md`, «Schema»;
+  ручной маппинг в презентере — `deps/core/docs/rules/app/15-web-api.md`, «Presenters». Реестр
+  плагинов приложения, включая кодеки `Core.*` (`Core.Outbox.Codec`), —
   `deps/core/docs/rules/app/11-domain.md`, «Фасады и реестр плагинов».
 
 Кастом Prim в профиле: `@impl true def dump(%Agg.ID{})`, optional `dump_kind` / `load_kind` +
@@ -1081,7 +1081,8 @@ end
 значений (`String.t()`, `DateTime.t()`, `Decimal.t()`, `pos_integer()`, атомы `Core.Enum`).
 View — не домен: инвариантов не держит и мутаций не имеет.
 
-Полные правила View, его кодека и read-схемы — «View (read-модель)» в `13-repos.md`.
+Полные правила View, его кодека и канонической схемы таблицы — «View (read-модель)» и «Schema» в
+`13-repos.md`.
 
 ## Context
 
