@@ -43,8 +43,9 @@
 
 ## Атомы из внешних данных
 
-`String.to_atom/1`, `List.to_atom/1`, `Module.concat/1,2` на данных из HTTP, MQ или БД —
-запрещены: таблица атомов не собирается сборщиком мусора, и произвольный ввод роняет VM.
+`String.to_atom/1`, `List.to_atom/1`, `Module.concat/1,2` на сыром вводе из HTTP, MQ или БД
+(`11-domain.md`, «Сырое и доменное значение») — запрещены: таблица атомов не собирается
+сборщиком мусора, и произвольный ввод роняет VM.
 
 - Разбор внешнего значения в атом — `String.to_existing_atom/1` либо `Enum.cast/1`
   (`Core.Enum` — закрытое множество).
@@ -1134,6 +1135,9 @@ def owner_id(raw), do: Result.map_error(Owner.ID.new(raw), &to_string/1)
 | Опции процесса | `start_link/1` (у плага — `init/1`) | схема над `start_link/1`; типы и фрагменты — `Core.Helper.StartOpts` (`name_option/0,1`, `shutdown_option/2`, `process!/3`, `child_spec/3`) | `ArgumentError` в `start_link/1` |
 | Данные в форме опций (конфигурация, элементы позиционных списков) | граница модуля | `Core.Options.validate!/3` по `NimbleOptions.new!/1` в атрибуте модуля; внешний ввод — `Params`/`Prim`, не `Options` | `ArgumentError` на границе |
 | Чужие ключи, отданные дальше (Ecto, `Core.DAO.Transact.run/3`, `child_spec`) | получатель | схему MUST NOT; параметр называть не `opts` | проверяет получатель |
+
+Внешний ввод в `Options` MUST NOT приходить: он разбирается на границе в доменные значения
+(`11-domain.md`, «Сырое и доменное значение»).
 
 Схема одна на путь: точка входа несёт её, скрытый получатель (`init/1` за `start_link/1`) — нет;
 `child_spec/1` — пасс-тру (ADR-0086). `Core.Helper.StartOpts` — не язык проверки, а типы и

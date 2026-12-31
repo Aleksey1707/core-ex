@@ -155,8 +155,9 @@ defmodule ProjectWeb.Accepted do
 - Бизнес-логика и authz в контроллере MUST NOT: только разбор параметров, вызов usecase и
   презентация.
 - `%Context{}` берётся из `conn.assigns`.
-- Параметры → доменные Prim через `Core.Web.Params` и `Result.and_then/2`; разбор тела в
-  `attrs` — отдельным модулем, а не россыпью в экшене.
+- Сырые параметры и тело в usecase MUST NOT уходить: разбор в доменные значения — на границе
+  входа (`10-architecture.md`, «Вход извне»). Параметры → доменные Prim через `Core.Web.Params`
+  и `Result.and_then/2`; разбор тела в `attrs` — отдельным модулем, а не россыпью в экшене.
 - Страница выборки — `Params.page(params, …)` из параметров экшена, фильтр — из
   `OpenApiSpex.body_params(conn)`. В `operation/2` страницу MUST описывать
   `parameters: Params.Schema.page/1` с теми же опциями, что у разбора: границы она берёт у
