@@ -1,5 +1,10 @@
 # Аксессоры ключей контекста живут у владельца ключа
 
+Заменён ADR-0126 (`0126-context-accessors-in-owner-ctx-file.md`): аксессоры ключей Context
+живут в `<owner>/__ctx__.ex` и называются `<Owner>.<Ключ>`; библиотечные —
+`Core.Es.Event.{Operation,Session,Basis}`, прикладной текущий пользователь —
+`<Aggregate>.Current`.
+
 `Core.Context.{Operation,Session,Basis}` переезжают в `Core.Es.ContextKey.{Operation,Session,Basis}`:
 аксессор ключа библиотеки живёт в namespace подсистемы, которая ключ читает. Форма имени —
 `<Владелец>.ContextKey.<Ключ>`; она общая для обоих ярусов, поэтому прикладной

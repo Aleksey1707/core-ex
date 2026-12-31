@@ -12,7 +12,7 @@ defmodule Core.Context.Accessor do
   Макрос инжектирует в модуль-потребитель `alias Core.Context` и `alias Core.Error`:
   на них ссылаются сгенерированные спеки.
 
-      defmodule CurrentUser do
+      defmodule User.Current do
         use Core.Context.Accessor,
           key: :current_user_id,
           type: User.ID

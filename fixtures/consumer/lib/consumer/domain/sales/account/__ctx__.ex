@@ -1,9 +1,11 @@
-defmodule Consumer.Domain.Sales.Account.ContextKey.CurrentUser do
+alias Consumer.Domain.Sales.Account
+
+defmodule Account.Current do
   @moduledoc """
   Текущий пользователь фикстуры — аксессор ключа `:current_user_id`.
   """
 
   use Core.Context.Accessor,
     key: :current_user_id,
-    type: Consumer.Domain.Sales.Account.ID
+    type: Account.ID
 end

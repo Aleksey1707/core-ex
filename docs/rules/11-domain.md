@@ -1091,8 +1091,7 @@ View — не домен: инвариантов не держит и мутац
 целиком уходит в crash-репорты OTP-процессов, а его значения чувствительны (`12-errors.md`).
 
 `Context.Accessor` — типизированный доступ к ключу (пример:
-`Project.Domain.<BC>.<Aggregate>.ContextKey.CurrentUser` с
-`use Core.Context.Accessor` → `:current_user_id`):
+`Project.Domain.<BC>.<Aggregate>.Current` с `use Core.Context.Accessor` → `:current_user_id`):
 
 - `key:` (обязательна) — атом ключа;
 - `type:` — модуль значения; спеки сужаются до `<Mod>.t()`, а `put/2` принимает только
@@ -1100,15 +1099,17 @@ View — не домен: инвариантов не держит и мутац
 - сгенерированные `exists?/1`, `find/1`, `get/1`, `get!/1`, `put/2`, `delete/1` —
   `defoverridable`; макрос инжектирует `alias Core.Context` и `alias Core.Error`.
 
-Конкретный ключ контекста живёт в namespace владельца: модуль с
-`use Core.Context.Accessor` MUST называться `<Subsystem>.ContextKey.<Name>`, а у
-аккаунта-агрегата — `<Aggregate>.ContextKey.<Name>`. `Core.Context` и `Context.Accessor` — носитель
-и builder, своих ключей не заводят. У библиотеки владелец — подсистема
-(`Core.Es.ContextKey.{Operation,Session,Basis}` для ключей конверта); у приложения — подсистема
-`Project.Auth` или каталог агрегата учётной записи
-(`deps/core/docs/rules/app/11-domain.md`, «Context»). Проверяется: правило `context-key`
-(`scripts/boundary_lint.exs`): в библиотеке — `make boundary-check`, у потребителя —
-`boundary-check` (`boundary_lint --consumer`); только `lib/`.
+Конкретный ключ контекста живёт у владельца значения: модуль с `use Core.Context.Accessor` MUST
+называться `<Owner>.<Ключ>` и лежать в `<owner>/__ctx__.ex` — одном файле всех аксессоров
+владельца. Файл начинается с `alias <Owner>` (полное имя владельца), модули — верхнеуровневые
+`defmodule <Owner>.<Ключ>`; сегмент `ContextKey` в имени и отдельный файл аксессора MUST NOT.
+`Core.Context` и `Context.Accessor` — носитель и builder, своих ключей не заводят. У библиотеки
+владелец ключей конверта — `Core.Es.Event` (`Core.Es.Event.{Operation,Session,Basis}` в
+`lib/core/es/event/__ctx__.ex`); у приложения — аккаунт-агрегат или подсистема
+(`deps/core/docs/rules/app/11-domain.md`, «Context»). Имя `<Owner>.<Ключ>`, файл `__ctx__.ex` и
+каталог владельца проверяет правило `context-key` (`scripts/boundary_lint.exs`): в библиотеке —
+`make boundary-check`, у потребителя — `boundary-check` (`boundary_lint --consumer`); только `lib/`.
+Решение — ADR-0126.
 
 Позиция `%Context{}` в сигнатуре публичных usecase/repo-функций — `20-agreements.md`.
 

@@ -98,6 +98,7 @@ MUST NOT — копия расходится с оригиналом на пер
 | «тег события неизменяем навсегда» | версия схемы — тег: новый тег плюс апкаст со старого (`14-events-outbox.md`) |
 | свой `EventCompatCase` в `test/support` | `use Core.Es.EventCompatCase` (`19-testing.md`) |
 | ключ конфигурации на каждый репозиторий | конвенция `<Behaviour>.Pg`, ключ — только на подмену (`13-repos.md`, «DI») |
+| `<Owner>.ContextKey.<Ключ>` в `context_key/<key>.ex`; `CurrentUser` | `<Owner>.<Ключ>` в `<owner>/__ctx__.ex`, текущий пользователь — `<Aggregate>.Current` или `Project.Auth.Current` (`10-architecture.md`, «Раскладка»; `11-domain.md`, «Context») |
 | `tagged:` / `tags:` у плагина кодека, `dump_tagged` / `load_tagged` у фасада | `types:` и `union:`, у фасада только `dump/1`, `load/2`, `load!/2` (`deps/core/docs/rules/11-domain.md`) |
 | процессы и проверки старта компонента в `Application`, тумблеры компонентов в реестре `watch_list/0`, свой супервизор подписчиков с DLQ | корень `<Component>.Supervisor` с тумблером, опциями, проверками и `watch_list/0`; дерево `Core.PubSub.MqSubscriberReliable.Supervisor` (`17-otp-concurrency.md`, «Компонент») |
 | `ProjectWeb.Helper.Projection`, `ProjectWeb.Parse.*`, `ProjectWeb.Helper.*` | ответ 202 — `ProjectWeb.Accepted`; разбор входа — `Params` ресурса или ближайшего общего уровня; прочее — namespace поверхности (`15-web-api.md`, «Раскладка») |

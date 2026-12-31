@@ -117,7 +117,8 @@ bin/project eval 'ProjectApp.Release.outbox_republish_since(~U[2026-10-19 09:00:
   `__<name>__`: dunder-сегмент в имени модуля MUST NOT, а модули файла принадлежат владельцу
   каталога — каталог ожидаемого файла каждого верхнеуровневого модуля (по `Macro.underscore`) MUST
   совпадать с каталогом файла. Доменные примитивы — частный случай `<owner>/__prims__.ex`
-  (`11-domain.md`, «Prim и Enum»; ADR-0122).
+  (`11-domain.md`, «Prim и Enum»; ADR-0122), аксессоры ключа Context — `<owner>/__ctx__.ex`
+  (`deps/core/docs/rules/11-domain.md`, «Context»; ADR-0126).
 - Mix-таска MUST лежать по конвенции Mix — по имени задачи, а не по имени модуля:
   `Mix.Tasks.Foo.Bar` (задача `mix foo.bar`) — в `lib/mix/tasks/foo.bar.ex`.
 - Раскладка `test/` — `19-testing.md`, «Раскладка `test/`».
@@ -137,6 +138,7 @@ lib/project/domain/<bc>.ex                  # оглавление — моду�
 lib/project/domain/<bc>/
   <aggregate>.ex                           # агрегат
   <aggregate>/__prims__.ex                 # Prim, Enum и доменные struct'ы агрегата
+  <aggregate>/__ctx__.ex                   # аксессоры ключа Context: <Aggregate>.<Ключ>
   <aggregate>/
     cmd.ex, cmd/<name>.ex                  # команды
     event.ex, event/<name>.ex              # события, кодек семейства — event/codec.ex
@@ -145,7 +147,6 @@ lib/project/domain/<bc>/
     projection.ex, read_repo.ex, view.ex, schema.ex, specs.ex # read-модель агрегата; каноническая схема и Specs таблицы
     resolver.ex                            # резолвер подписей (11-domain.md, «Резолвер подписей»)
     jobs/<name>.ex                         # задача Oban: <Aggregate>.Jobs.<Name>
-    context_key/<key>.ex                   # аксессор ключа Context (use Core.Context.Accessor)
     <component>/                           # реакция, которая зовёт usecases агрегата
     usecases.ex                            # общее чтение нескольких акторов
     <actor>/usecases.ex                    # usecases актора
@@ -369,7 +370,7 @@ defmodule Project.Domain.<BC>.<Aggregate>.Repo do
 | `entry-query` | точка входа (`ProjectWeb`, `ProjectIngest`, `ProjectApp`, `Mix.Tasks`) ссылается на устаревшее имя `Project.Domain.**.Query`; на `ReadRepo` правило не переносится — запрет держит ревью («Usecases») |
 | `aggregate-io` | I/O в агрегате: `Repo` / `ReadRepo`, `Ecto`, `Req`, `Oban`, `File`, MQ, `Core.External`, `Core.Es.Store`, `Core.DAO.Lock`, конфигурация репозитория, `<Root>.Infra` («Роли внутри контекста») |
 | `orchestration-location` | `Core.Es.Transact.run/run_counted` и `<Aggregate>.Process.execute` вне `*.Usecases`, `Core.DAO.Transact.run` вне `*.Usecases`, `*.Repo.Pg` и `<Root>.Domain.*.Process` («Роли внутри контекста») |
-| `context-key` | модуль с `use Core.Context.Accessor` не под `<Владелец>.ContextKey.<Ключ>` («Context») |
+| `context-key` | модуль с `use Core.Context.Accessor` не в `__ctx__.ex` каталога владельца или с именем не `<Owner>.<Ключ>` («Context») |
 
 Проверяется: `deps/core/scripts/boundary_lint.exs --consumer` (шаг `boundary-check`,
 `20-agreements.md`) — правила таблицы, только `lib/`.
@@ -812,7 +813,7 @@ end)
 Конвенция тела:
 
 1. Проверка доступа — `check_access/2` декларации актора, до открытия транзакции.
-2. Актор: `CurrentUser.get(context)` → `by` — там же, до транзакции.
+2. Актор: `User.Current.get(context)` → `by` — там же, до транзакции.
 3. Load → мутация домена → persist — внутри `Transact.run`.
 4. `%Context{}` — последний из данных (`deps/core/docs/rules/20-agreements.md`, «Context — субъект
    первым, окружение последним»).
@@ -879,7 +880,7 @@ usecase (`13-repos.md`, «Event-sourced агрегат»):
 ```elixir
 def command(%Agg.ID{} = id, %Version{} = version, %Context{} = context) do
   with :ok <- check_access(~w(update)a, context),
-       {:ok, by} <- CurrentUser.get(context) do
+       {:ok, by} <- User.Current.get(context) do
     Transact.run(DAO, fn ->
       with {:ok, agg} <- @repo.get(id, version, context),
            {:ok, agg} <- Agg.mutate(agg, by),
@@ -905,7 +906,7 @@ end
 """
 def open(%Agg.Name{} = name, %Context{} = context, opts \\ []) do
   with :ok <- check_access(~w(create)a, context),
-       {:ok, by} <- CurrentUser.get(context),
+       {:ok, by} <- User.Current.get(context),
        {:ok, {id, version}} <- write_open(name, by, context) do
     case Agg.Projection.awaited(Agg, id, Keyword.fetch!(opts, :wait)) do
       :projected -> projected(id, version, context)

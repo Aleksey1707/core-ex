@@ -7,8 +7,8 @@
 # Режим библиотеки проверяет главный инвариант «Core не знает потребителя»
 # (`docs/rules/10-architecture.md`), режим потребителя — что DI репозиториев (`Repo` и
 # `ReadRepo`) идёт через `Core.Config.repo!/1` (`docs/rules/13-repos.md`, «DI»); оба режима —
-# что аксессор ключа Context назван `<Владелец>.ContextKey.<Ключ>` (`docs/rules/11-domain.md`,
-# «Context»), а в `lib/` — что путь файла равен имени модуля, корень границы контекста — его
+# что аксессор ключа Context назван `<Owner>.<Ключ>` и лежит в `__ctx__.ex` каталога владельца
+# (`docs/rules/11-domain.md`, «Context»), а в `lib/` — что путь файла равен имени модуля, корень границы контекста — его
 # модуль-оглавление, а `Common` и срезов на уровне контекста нет
 # (`docs/rules/app/10-architecture.md`, «Раскладка»), проекция лежит в каталоге read-модели
 # (`docs/rules/app/13-repos.md`), а корень web состоит из поверхностей и модулей своей таблицы
@@ -420,28 +420,48 @@ defmodule BoundaryLint do
 
   # ===== ключи контекста: аксессор живёт у владельца =====
 
-  # Модуль с `use Core.Context.Accessor` — аксессор ключа `%Context{}`; имя — форма
-  # `<Владелец>.ContextKey.<Ключ>` (`docs/rules/11-domain.md`, «Context»). Владельца линтер не
-  # угадывает: проверяется только форма, а владелец — подсистема или каталог агрегата. Дерево
+  # Модуль с `use Core.Context.Accessor` — аксессор ключа `%Context{}`; имя — `<Owner>.<Ключ>`,
+  # файл — `__ctx__.ex` в каталоге владельца (`docs/rules/11-domain.md`, «Context»). Владельца
+  # линтер не угадывает: проверяется форма имени и каталог ожидаемого файла модуля. Дерево
   # тестов не проверяется: норма — для `lib/`.
   defp context_key_violations(ast, path, mode, root) do
     if context_key_scope?(path, mode, root) do
       doc = if mode == :consumer, do: "deps/core/docs/rules/11-domain.md", else: @domain
+      base = root || @library_dir
 
       for %{name: name, parts: parts, line: line, uses: uses} <- modules(ast),
           [:Core, :Context, :Accessor] in uses,
-          not context_key_name?(parts) do
-        violation(
-          path,
-          line,
-          "`#{name}` — аксессор ключа Context: имя `<Владелец>.ContextKey.<Ключ>`, " <>
-            "ключ живёт у подсистемы-владельца",
-          "context-key",
-          doc
-        )
+          problem = context_key_problem(parts, path, base),
+          not is_nil(problem) do
+        violation(path, line, "`#{name}` — аксессор ключа Context: #{problem}", "context-key", doc)
       end
     else
       []
+    end
+  end
+
+  defp context_key_problem(parts, path, base) do
+    cond do
+      :ContextKey in parts ->
+        "имя `<Owner>.<Ключ>` без сегмента `ContextKey`, ключ живёт в `__ctx__.ex` каталога владельца"
+
+      length(parts) < 2 ->
+        "имя `<Owner>.<Ключ>` в `__ctx__.ex` каталога владельца"
+
+      true ->
+        owner = Enum.drop(parts, -1)
+        owner_dir = Path.join(base, Macro.underscore(module_name(owner)))
+
+        cond do
+          Path.basename(path) != "__ctx__.ex" ->
+            "файл `__ctx__.ex` каталога владельца, ожидается #{Path.join(owner_dir, "__ctx__.ex")}"
+
+          Path.expand(Path.dirname(path)) != Path.expand(owner_dir) ->
+            "модуль вне каталога владельца #{owner_dir}: ожидается #{Path.join(owner_dir, "__ctx__.ex")}"
+
+          true ->
+            nil
+        end
     end
   end
 
@@ -452,8 +472,6 @@ defmodule BoundaryLint do
 
   defp context_key_scope?(path, :consumer, root),
     do: String.starts_with?(Path.expand(path), Path.expand(root) <> "/")
-
-  defp context_key_name?(parts), do: length(parts) >= 3 and Enum.at(parts, -2) == :ContextKey
 
   # ===== библиотека: `Core.Helper` без внешних библиотек =====
 

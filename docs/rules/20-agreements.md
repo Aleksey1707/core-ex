@@ -229,7 +229,7 @@ load/save дают запись по устаревшей копии, немой
 MAY стоять только колбэк и `opts \\ []`, ровно в таком порядке — `…, context, fun, opts \\ []`.
 
 Когда контекст и есть субъект — `Core.Context`, `Context.Accessor` и производные вроде
-`CurrentUser`, `Repo.Sc` — он первый и MAY быть единственным.
+`User.Current`, `Repo.Sc` — он первый и MAY быть единственным.
 
 Колбэк идёт сразу за контекстом: он читается как продолжение вызова, а `fn ... end` в середине
 списка прячет остальные аргументы за своим многострочным телом. `opts \\ []` замыкает сигнатуру —
@@ -685,8 +685,9 @@ entity-плагины и фасад — `11-domain.md`, «Codec (Prim и Entity)
 helper'ы без подсистемы: модуль там MUST NOT ссылаться на внешние библиотеки (`Ecto.*`, `Plug.*`,
 `Phoenix.*`, клиенты брокеров, `Cachex`).
 
-Прецеденты: аксессоры ключей контекста живут у владельца ключа (ADR-0111), wire-формат — у адаптера
-(`10-architecture.md`, «Wire-формат принадлежит адаптеру»). Общее правило и переезд — ADR-0112.
+Прецеденты: аксессоры ключей контекста живут у владельца значения в `__ctx__.ex` (ADR-0126),
+wire-формат — у адаптера (`10-architecture.md`, «Wire-формат принадлежит адаптеру»). Общее
+правило и переезд — ADR-0112.
 
 Проверяется: `make boundary-check` (правило `helper-purity`, только `lib/core/helper/**`; список
 внешних библиотек задан в правиле — новая библиотека подсистемы добавляет туда корень).
@@ -901,7 +902,7 @@ with {:ok, version} <- Order.Process.execute(id, :current, command, context),
 ```elixir
 # плохо — вложенный with в теле
 with :ok <- check_access(:create, context),
-     {:ok, by} <- CurrentUser.get(context) do
+     {:ok, by} <- User.Current.get(context) do
   command = Cmd.Create.new(by)
 
   with {:ok, version} <- write(command, context),
@@ -910,7 +911,7 @@ end
 
 # хорошо — привязка и результат в одной цепочке
 with :ok <- check_access(:create, context),
-     {:ok, by} <- CurrentUser.get(context),
+     {:ok, by} <- User.Current.get(context),
      command = Cmd.Create.new(by),
      {:ok, version} <- write(command, context),
      do: created(command, version, context)

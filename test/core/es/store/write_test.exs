@@ -7,7 +7,7 @@ defmodule Core.Es.Store.WriteTest do
   alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
-  alias Core.Es.ContextKey
+  alias Core.Es.Event
   alias Core.Es.Store.Write.Plan
   alias Core.EventFixture
   alias Core.EventFixture.AggID
@@ -23,7 +23,7 @@ defmodule Core.Es.Store.WriteTest do
       id = AggID.new()
       session = Es.Event.SessionID.new!(Ecto.UUID.generate())
 
-      assert :ok = append(path(), [event(id, 1)], ContextKey.Session.put(Context.new(), session))
+      assert :ok = append(path(), [event(id, 1)], Event.Session.put(Context.new(), session))
 
       assert [%{operation_id: %Es.Event.OperationID{} = operation, session_id: ^session}] =
                Es.Store.Test.events!(@codec, id)

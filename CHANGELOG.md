@@ -304,24 +304,30 @@
   `Core.Helper.OptionalClient.ensure_available!/1`. `Core.Mq.Stream.ensure_available!/0`,
   `Core.Mq.Kafka.ensure_available!/0` и `Core.Cache.ensure_available!/0` не меняются.
 
-- **Аксессоры ключей конверта события — в namespace ES.** `Core.Context.Operation`,
-  `Core.Context.Session`, `Core.Context.Basis` → `Core.Es.ContextKey.Operation`,
-  `Core.Es.ContextKey.Session`, `Core.Es.ContextKey.Basis` (ADR-0111). Ключи `:operation_id`,
-  `:session_id`, `:basis_id`, конверт и `es_events` не меняются — миграции данных нет. Норма
-  формы — `docs/rules/11-domain.md`, «Context»: модуль с `use Core.Context.Accessor` называется
-  `<Владелец>.ContextKey.<Ключ>`. Правка потребителя:
+- **Аксессоры ключей Context — `<Owner>.<Ключ>` в `<owner>/__ctx__.ex`.** Модуль с
+  `use Core.Context.Accessor` живёт в одном файле `<owner>/__ctx__.ex` в корне каталога владельца
+  и называется `<Owner>.<Ключ>`; `ContextKey` в имени и `context_key/<key>.ex` больше нет
+  (ADR-0126, заменяет ADR-0111). Файл начинается с `alias <Owner>` (полное имя владельца),
+  модули — верхнеуровневые. У библиотеки `Core.Es.ContextKey.{Operation,Session,Basis}` →
+  `Core.Es.Event.{Operation,Session,Basis}` в `lib/core/es/event/__ctx__.ex`; штамп
+  `Core.Es.Operation.stamp/2`, ключи `:operation_id`, `:session_id`, `:basis_id`, конверт и
+  `es_events` не меняются. У приложения `<Aggregate>.CurrentUser` →
+  `<Aggregate>.Current` в `<aggregate>/__ctx__.ex` (вызов `User.Current.get(context)`),
+  `Project.Auth.CurrentUser` → `Project.Auth.Current` в `lib/project/auth/__ctx__.ex`, прочие
+  прикладные ключи — `<Owner>.<Ключ>` в `<owner>/__ctx__.ex`. Правка потребителя:
   - было: `Core.Context.Operation.put/2`, `Core.Context.Session.put/2`,
-    `Core.Context.Basis.find/1` → стало: `Core.Es.ContextKey.Operation.put/2`,
-    `Core.Es.ContextKey.Session.put/2`, `Core.Es.ContextKey.Basis.find/1`.
-  Форму проверяет правило `context-key` в `boundary_lint` (оба режима; только `lib/`).
-  Отступление гасит маркер `context-key` со ссылкой на `DEBT.md`.
+    `Core.Context.Basis.find/1` → стало: `Core.Es.Event.Operation.put/2`,
+    `Core.Es.Event.Session.put/2`, `Core.Es.Event.Basis.find/1`;
+  - было: `<Aggregate>.CurrentUser.get(context)` → стало: `<Aggregate>.Current.get(context)`
+    (для агрегата `User` — `User.Current.get(context)`);
+  - файлы `context_key/<key>.ex` перенести в `<owner>/__ctx__.ex`, ссылки `exports`, фабрики
+    контекста и boundary обновить вместе с именем.
 
-- **Прикладной аксессор контекста переезжает под `ContextKey`.** Норма общая для обоих ярусов
-  (`docs/rules/app/11-domain.md`, «Context»): `<Aggregate>.CurrentUser` →
-  `<Aggregate>.ContextKey.CurrentUser`, путь `<aggregate>/current_user.ex` →
-  `<aggregate>/context_key/current_user.ex`; `Project.Auth.CurrentUser` →
-  `Project.Auth.ContextKey.CurrentUser`. Ссылки `exports`, фабрики контекста и boundary
-  обновляются вместе с именем.
+  Форму проверяет правило `context-key` в `boundary_lint` (оба режима; только `lib/`):
+  `__ctx__.ex` каталога владельца, каталог совпадает с `Macro.underscore` имени, сегмента
+  `ContextKey` нет. Отступление гасит маркер `context-key` со ссылкой на `DEBT.md`. Норма —
+  `docs/rules/11-domain.md`, «Context»; `docs/rules/app/11-domain.md`, «Context»;
+  `docs/rules/app/10-architecture.md`, «Раскладка».
 
 - **Норма app-яруса: кеш read-модели собирается фасадом и деревом библиотеки.**
   `docs/rules/app/16-caching.md` больше не велит писать `.Cached`, `.Invalidator` и

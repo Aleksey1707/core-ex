@@ -19,7 +19,7 @@
 ключа — `deps/core/docs/rules/23-personal-data.md`, «Уничтожение ключа субъекта».
 
 - Права на уничтожение usecase MUST проверять сам, до транзакции: библиотека прав не знает.
-- `by` MUST браться из `CurrentUser.get(context)` до транзакции — как `by` команды
+- `by` MUST браться из `User.Current.get(context)` до транзакции — как `by` команды
   (`10-architecture.md`, «Usecases»): актора из `%Context{}` библиотека не берёт.
 - Уничтожение ключа и всё, что приложение делает с данными субъекта, MUST идти одной транзакцией
   `Transact.run(DAO, …)`:
@@ -49,7 +49,7 @@
 ```elixir
 # плохо — уничтожение отдельной транзакцией: акт и чистка строк не атомарны с ключом
 def forget(%<Aggregate>.ID{} = id, %Context{} = context) do
-  with {:ok, by} <- CurrentUser.get(context),
+  with {:ok, by} <- User.Current.get(context),
        :ok <- Personal.destroy_key(id, by, context),
        do: write_act(id, by, context)
 end
@@ -64,7 +64,7 @@ end)
 # хорошо
 def forget(%<Aggregate>.ID{} = id, %Context{} = context) do
   with :ok <- check_access(~w(forget)a, context),
-       {:ok, by} <- CurrentUser.get(context) do
+       {:ok, by} <- User.Current.get(context) do
     Transact.run(DAO, fn ->
       with :ok <- Personal.destroy_key(id, by, context),
            do: write_act(id, by, context)

@@ -1,8 +1,8 @@
 # Операция, сеанс инициатора и основание в конверте события
 
-Заменён ADR-0111 (`0111-context-key-accessors-in-owner-namespace.md`) в пункте «Аксессоры
-контекста»: аксессоры конверта живут в `Core.Es.ContextKey.*`, форма имени —
-`<Владелец>.ContextKey.<Ключ>`. Остальное решение в силе.
+Заменён ADR-0111, затем ADR-0126 (`0126-context-accessors-in-owner-ctx-file.md`) в пункте
+«Аксессоры контекста»: аксессоры конверта живут в `Core.Es.Event.{Operation,Session,Basis}`,
+форма имени — `<Owner>.<Ключ>` в `<owner>/__ctx__.ex`. Остальное решение в силе.
 
 Конверт события получает три необязательных UUID: `operation_id`, `session_id`, `basis_id`.
 

@@ -613,7 +613,7 @@ MUST давать `FunctionClauseError`. Предикаты кроме раве�
 def not_deleted(_context), do: dynamic([e], is_nil(e.deleted_at))
 
 def only_own(%Context{} = context) do
-  user_id = CurrentUser.get!(context) |> InCodec.dump()
+  user_id = User.Current.get!(context) |> InCodec.dump()
   dynamic([e], e.created_by_id == ^user_id)
 end
 

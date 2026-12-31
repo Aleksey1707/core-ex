@@ -30,7 +30,7 @@ defmodule Core.Es.Personal do
   Уничтожить ключ субъекта (ADR-0076, ADR-0079): окончательно, повтор — `:ok`.
 
   `subject_id` — UUID-Prim субъекта (`Prim.UUID` или `Prim.Compose` над ним), `by` — UUID-Prim
-  актора: usecase берёт его своим `CurrentUser` до транзакции, как `by` команды. Права проверяет
+  актора: usecase берёт его своим `User.Current` до транзакции, как `by` команды. Права проверяет
   usecase; из `%Context{}` библиотека берёт только операцию, сеанс и основание события
   (`Core.Es.Operation`).
 

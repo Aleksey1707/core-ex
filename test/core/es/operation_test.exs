@@ -7,7 +7,7 @@ defmodule Core.Es.OperationTest do
   alias Core.DAO.Transact
   alias Core.Error
   alias Core.Es
-  alias Core.Es.ContextKey
+  alias Core.Es.Event
   alias Core.Es.Personal
   alias Core.EsAggregateRepoContract
   alias Core.EsFixture.Account
@@ -68,9 +68,9 @@ defmodule Core.Es.OperationTest do
 
       context =
         Context.new()
-        |> ContextKey.Operation.put(operation)
-        |> ContextKey.Session.put(session)
-        |> ContextKey.Basis.put(basis)
+        |> Event.Operation.put(operation)
+        |> Event.Session.put(session)
+        |> Event.Basis.put(basis)
 
       :ok = open!(id, context)
 
@@ -111,7 +111,7 @@ defmodule Core.Es.OperationTest do
       subject = Account.ID.new()
       operation = Es.Event.OperationID.new()
 
-      :ok = Personal.destroy_key(subject, UserID.new(), ContextKey.Operation.put(Context.new(), operation))
+      :ok = Personal.destroy_key(subject, UserID.new(), Event.Operation.put(Context.new(), operation))
 
       subject_id = Personal.SubjectID.new!(Account.ID.value(subject))
 

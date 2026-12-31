@@ -784,7 +784,24 @@ defmodule BoundaryLintTest do
     assert out =~ "нарушений — 1"
   end
 
-  test "аксессор ключа Context вне ContextKey — context-key (library)", %{tmp_dir: dir} do
+  test "аксессор ключа Context в __ctx__.ex владельца — без нарушения (library)", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/core/es/event/__ctx__.ex",
+      """
+      alias Core.Es.Event
+
+      defmodule Event.Session do
+        use Core.Context.Accessor, key: :session_id
+      end
+      """
+    )
+
+    assert {out, 0} = lint_library(dir)
+    assert out =~ "нарушений нет"
+  end
+
+  test "аксессор ключа Context не в __ctx__.ex — context-key (library)", %{tmp_dir: dir} do
     write(
       dir,
       "lib/core/context/session.ex",
@@ -794,41 +811,75 @@ defmodule BoundaryLintTest do
     assert {out, 1} = lint_library(dir)
     assert out =~ "lib/core/context/session.ex:1: "
     assert out =~ "`Core.Context.Session` — аксессор ключа Context"
+    assert out =~ "__ctx__.ex"
     assert out =~ "правила — docs/rules/11-domain.md"
   end
 
-  test "аксессор ключа Context под ContextKey — без нарушения (library)", %{tmp_dir: dir} do
+  test "аксессор ключа Context в __ctx__.ex не своего каталога — context-key (library)", %{tmp_dir: dir} do
     write(
       dir,
-      "lib/core/es/context_key/session.ex",
-      "defmodule Core.Es.ContextKey.Session do\n  use Core.Context.Accessor, key: :session_id\nend\n"
+      "lib/core/context/__ctx__.ex",
+      """
+      alias Core.Es.Event
+
+      defmodule Event.Session do
+        use Core.Context.Accessor, key: :session_id
+      end
+      """
     )
 
-    assert {out, 0} = lint_library(dir)
-    assert out =~ "нарушений нет"
+    assert {out, 1} = lint_library(dir)
+    assert out =~ "`Core.Es.Event.Session` — аксессор ключа Context"
+    assert out =~ "lib/core/es/event"
   end
 
-  test "аксессор ключа Context вне ContextKey — context-key (consumer), alias разрешается", %{tmp_dir: dir} do
+  test "аксессор ключа Context в __ctx__.ex владельца — без нарушения (consumer), alias разрешается", %{
+    tmp_dir: dir
+  } do
     write(
       dir,
-      "lib/my_app/current_user.ex",
-      "defmodule MyApp.CurrentUser do\n  alias Core.Context.Accessor\n  use Accessor, key: :current_user_id\nend\n"
-    )
+      "lib/my_app/account/__ctx__.ex",
+      """
+      alias MyApp.Account
 
-    assert {out, 1} = lint(dir)
-    assert out =~ "lib/my_app/current_user.ex:1: "
-    assert out =~ "`MyApp.CurrentUser` — аксессор ключа Context"
-    assert out =~ "правила — deps/core/docs/rules/11-domain.md"
-  end
-
-  test "аксессор ключа Context под ContextKey — без нарушения (consumer)", %{tmp_dir: dir} do
-    write(
-      dir,
-      "lib/my_app/context_key/current_user.ex",
-      "defmodule MyApp.ContextKey.CurrentUser do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
+      defmodule Account.Current do
+        alias Core.Context.Accessor
+        use Accessor, key: :current_user_id
+      end
+      """
     )
 
     assert {_out, 0} = lint(dir)
+  end
+
+  test "аксессор ключа Context в обычном файле — context-key (consumer)", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/my_app/account/current.ex",
+      "defmodule MyApp.Account.Current do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
+    )
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "lib/my_app/account/current.ex:1: "
+    assert out =~ "`MyApp.Account.Current` — аксессор ключа Context"
+    assert out =~ "__ctx__.ex"
+    assert out =~ "правила — deps/core/docs/rules/11-domain.md"
+  end
+
+  test "аксессор ключа Context старой формы ContextKey — context-key (consumer)", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/my_app/context_key/current_user.ex",
+      """
+      defmodule MyApp.ContextKey.CurrentUser do
+        use Core.Context.Accessor, key: :current_user_id
+      end
+      """
+    )
+
+    assert {out, 1} = lint(dir)
+    assert out =~ "`MyApp.ContextKey.CurrentUser` — аксессор ключа Context"
+    assert out =~ "ContextKey"
   end
 
   test "аксессор ключа Context в test/ — context-key не проверяет", %{tmp_dir: dir} do
@@ -846,30 +897,44 @@ defmodule BoundaryLintTest do
   test "context-key — маркер allow гасит нарушение", %{tmp_dir: dir} do
     write(
       dir,
-      "lib/my_app/current_user.ex",
+      "lib/my_app/account/current.ex",
       "# boundary-lint: allow context-key — DEBT.md, «Временный аксессор»\n" <>
-        "defmodule MyApp.CurrentUser do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
+        "defmodule MyApp.Account.Current do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
     )
 
     assert {_out, 0} = lint(dir)
   end
 
-  test "context-key — ContextKey без владельца", %{tmp_dir: dir} do
-    write(dir, "lib/context_key/x.ex", "defmodule ContextKey.X do\n  use Core.Context.Accessor, key: :x\nend\n")
+  test "context-key — аксессор без владельца", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/__ctx__.ex",
+      "defmodule Current do\n  use Core.Context.Accessor, key: :x\nend\n"
+    )
 
     assert {out, 1} = lint(dir)
-    assert out =~ "`ContextKey.X` — аксессор ключа Context"
+    assert out =~ "`Current` — аксессор ключа Context"
+  end
+
+  test "context-key — аксессор у односегментного владельца", %{tmp_dir: dir} do
+    write(
+      dir,
+      "lib/my_app/__ctx__.ex",
+      "defmodule MyApp.Current do\n  use Core.Context.Accessor, key: :x\nend\n"
+    )
+
+    assert {_out, 0} = lint(dir)
   end
 
   test "context-key — абсолютный путь к lib/ проверяется", %{tmp_dir: dir} do
     write(
       dir,
-      "lib/my_app/current_user.ex",
-      "defmodule MyApp.CurrentUser do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
+      "lib/my_app/account/current.ex",
+      "defmodule MyApp.Account.Current do\n  use Core.Context.Accessor, key: :current_user_id\nend\n"
     )
 
     assert {out, 1} = lint(dir, [Path.join(dir, "lib")])
-    assert out =~ "`MyApp.CurrentUser` — аксессор ключа Context"
+    assert out =~ "`MyApp.Account.Current` — аксессор ключа Context"
   end
 
   test "helper-purity: Core.Helper не ссылается на внешние библиотеки (library)", %{tmp_dir: dir} do
