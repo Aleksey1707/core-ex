@@ -6,6 +6,21 @@ defmodule Core.Outbox.CodecTest do
   alias Core.Outbox
   alias Core.Outbox.Record
 
+  test "record with sealed personal payload roundtrips without opening markers" do
+    payload = %{"event_id" => "1", "payload" => %{"holder" => %{"$pd" => "AQID"}}}
+
+    assert {:ok, record} =
+             Record.new(
+               Outbox.Topic.new!("products"),
+               Outbox.Key.new!("agg-1"),
+               Outbox.Name.new!("product_created"),
+               payload
+             )
+
+    assert {:ok, loaded} = InCodec.load(Record, InCodec.dump(record))
+    assert loaded.payload == payload
+  end
+
   test "record dump/load roundtrip with errors" do
     assert {:ok, record} =
              Record.new(

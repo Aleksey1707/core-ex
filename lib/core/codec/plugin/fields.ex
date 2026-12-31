@@ -236,7 +236,7 @@ defmodule Core.Codec.Plugin.Fields do
   defp ir_load_step(type, %{name: name, wire: wire, default: :none} = field, entries) do
     raw = quote(generated: true, do: Core.Helper.Map.field(unquote(wire_var()), unquote(wire_key(wire))))
 
-    quote(generated: true, do: {:ok, unquote(var(name))} <- unquote(placed_load(type, field, raw, entries)))
+    quote(generated: true, do: {:ok, unquote(var(name))} <- unquote(field_load(type, field, raw, entries)))
   end
 
   # `default:` декларации — типизированное значение поля: при отсутствующем ключе оно подставляется
@@ -247,11 +247,18 @@ defmodule Core.Codec.Plugin.Fields do
     quote generated: true do
       {:ok, unquote(var(name))} <-
         case Core.Helper.Map.fetch(unquote(wire_var()), unquote(wire_key(wire))) do
-          {:ok, unquote(raw_var)} -> unquote(placed_load(type, field, raw_var, entries))
+          {:ok, unquote(raw_var)} -> unquote(field_load(type, field, raw_var, entries))
           :error -> {:ok, unquote(Macro.escape(value))}
         end
     end
   end
+
+  # `type: :map` без объявленного `personal:` — непрозрачный wire-контейнер (например,
+  # `Core.Outbox.Record.payload`): загрузка отдаёт его как есть, маркеры `$pd` не разбираются.
+  defp field_load(type, %{personal: nil, spec: {:type, :map}} = field, raw, _entries),
+    do: Kind.load(field, type, raw)
+
+  defp field_load(type, field, raw, entries), do: placed_load(type, field, raw, entries)
 
   # Разбор ПДн-мест поля до разбора вида: `{"$pd": null}` на месте → `%Destroyed{}`, оставшийся
   # маркер — отказ; ошибка под местом редактируется, путь ошибки остаётся.

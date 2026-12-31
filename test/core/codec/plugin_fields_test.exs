@@ -106,6 +106,11 @@ defmodule Core.Codec.PluginFieldsTest do
       ]
   end
 
+  defmodule GuardedMap do
+    use Core.Struct,
+      fields: [data: [type: :map, personal: false]]
+  end
+
   defmodule Mark do
     defstruct [:name, events: []]
   end
@@ -142,6 +147,7 @@ defmodule Core.Codec.PluginFieldsTest do
         Card,
         Team,
         Stock,
+        GuardedMap,
         Mark,
         Pack,
         Slot,
@@ -423,6 +429,20 @@ defmodule Core.Codec.PluginFieldsTest do
       assert_raise FunctionClauseError, fn -> Facade.dump(%{card | tags: nil}) end
       assert_raise FunctionClauseError, fn -> Facade.dump(%{card | count: -1}) end
       assert_raise FunctionClauseError, fn -> Facade.dump(%{card | meta: []}) end
+    end
+
+    test "type: :map без personal: — непрозрачный wire, маркеры $pd проходят как есть", %{card: card} do
+      for meta <- [%{"holder" => %{"$pd" => "AQID"}}, %{"holder" => %{"$pd" => nil}}] do
+        assert Facade.load(Card, %{Facade.dump(card) | "meta" => meta}) == {:ok, %{card | meta: meta}}
+      end
+    end
+
+    test "type: :map с personal: false отвергает маркеры $pd", %{} do
+      assert {:error, %Error{ns: :codec, code: :sealed_personal_value, detail: %{field: :data}}} =
+               Facade.load(GuardedMap, %{"data" => %{"$pd" => "AQID"}})
+
+      assert {:error, %Error{ns: :codec, code: :invalid_value, detail: %{field: :data}}} =
+               Facade.load(GuardedMap, %{"data" => %{"$pd" => nil}})
     end
   end
 
