@@ -172,6 +172,11 @@ defmodule Core.Prim.DateTimeTest do
     assert value.time_zone == @app_tz
   end
 
+  test "explicit tz does not call Core.Config.tz/0 in generated code" do
+    refute config_tz_called?(expand(Core.Prim.DateTime, name: "Дата", tz: "Europe/Moscow"))
+    assert config_tz_called?(expand(Core.Prim.DateTime, name: "Дата"))
+  end
+
   test "from/1 converts another datetime prim and applies target tz" do
     source = EventAt.new!(~U[2024-06-01 12:00:00Z])
     assert {:ok, %MoscowAt{value: value}} = MoscowAt.from(source)
@@ -253,5 +258,25 @@ defmodule Core.Prim.DateTimeTest do
         end
       )
     end
+  end
+
+  # ---
+
+  defp expand(builder, opts) do
+    {:ok, env} = Macro.Env.define_require(__ENV__, [], builder)
+    Macro.expand(quote(do: unquote(builder).__using__(unquote(opts))), env)
+  end
+
+  defp config_tz_called?(ast) do
+    {_, called?} =
+      Macro.prewalk(ast, false, fn
+        {{:., _, [{:__aliases__, _, [:Core, :Config]}, :tz]}, _, []} = node, _called ->
+          {node, true}
+
+        node, called ->
+          {node, called}
+      end)
+
+    called?
   end
 end

@@ -28,6 +28,12 @@ defmodule Core.Prim.Date do
     bounds = Macro.escape(Keyword.take(opts, ~w(after before)a))
     type_opts = Macro.escape(Keyword.take(opts, ~w(after before tz)a))
 
+    tz_expr =
+      case Keyword.get(opts, :tz) do
+        nil -> quote(do: Core.Config.tz())
+        tz -> Macro.escape(tz)
+      end
+
     base_opts =
       Prim.Wrapper.base_opts(opts, label()) ++
         [
@@ -41,8 +47,6 @@ defmodule Core.Prim.Date do
       use Core.Prim,
           unquote(base_opts)
 
-      @tz unquote(Keyword.get(opts, :tz))
-
       @doc """
       Сегодняшняя дата доменного времени (`Core.Clock`) в tz модуля/конфига.
 
@@ -52,9 +56,7 @@ defmodule Core.Prim.Date do
       @spec today() :: Core.Result.t(t())
 
       def today do
-        tz = @tz || Core.Config.tz()
-
-        new(DateTime.to_date(DateTime.shift_zone!(Core.Clock.now(), tz)))
+        new(DateTime.to_date(DateTime.shift_zone!(Core.Clock.now(), unquote(tz_expr))))
       end
 
       @doc "Сегодняшняя дата; при отказе `new/1` — raise."
@@ -86,7 +88,7 @@ defmodule Core.Prim.Date do
                  name(),
                  mod,
                  prim,
-                 @tz || Core.Config.tz()
+                 unquote(tz_expr)
                ),
              do: new(date)
       end

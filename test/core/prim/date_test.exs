@@ -137,6 +137,11 @@ defmodule Core.Prim.DateTest do
     assert {:ok, %UtcDay{value: ~D[2024-06-01]}} = UtcDay.from(source)
   end
 
+  test "explicit tz does not call Core.Config.tz/0 in generated code" do
+    refute config_tz_called?(expand(Core.Prim.Date, name: "Дата", tz: "Etc/UTC"))
+    assert config_tz_called?(expand(Core.Prim.Date, name: "Дата"))
+  end
+
   test "from/1 runs target validations" do
     source = PlainDay.new!(~D[2019-01-01])
 
@@ -213,5 +218,25 @@ defmodule Core.Prim.DateTest do
         end
       )
     end
+  end
+
+  # ---
+
+  defp expand(builder, opts) do
+    {:ok, env} = Macro.Env.define_require(__ENV__, [], builder)
+    Macro.expand(quote(do: unquote(builder).__using__(unquote(opts))), env)
+  end
+
+  defp config_tz_called?(ast) do
+    {_, called?} =
+      Macro.prewalk(ast, false, fn
+        {{:., _, [{:__aliases__, _, [:Core, :Config]}, :tz]}, _, []} = node, _called ->
+          {node, true}
+
+        node, called ->
+          {node, called}
+      end)
+
+    called?
   end
 end

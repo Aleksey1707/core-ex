@@ -34,6 +34,12 @@ defmodule Core.Prim.DateTime do
     opts = Prim.Opts.prepare!(opts, __CALLER__, __MODULE__)
     type_opts = Macro.escape(Keyword.take(opts, ~w(after before tz precision)a))
 
+    tz_expr =
+      case Keyword.get(opts, :tz) do
+        nil -> quote(do: Core.Config.tz())
+        tz -> Macro.escape(tz)
+      end
+
     base_opts =
       Prim.Wrapper.base_opts(opts, label()) ++
         [
@@ -48,8 +54,6 @@ defmodule Core.Prim.DateTime do
       use Core.Prim,
           unquote(base_opts)
 
-      @tz unquote(Keyword.get(opts, :tz))
-
       @doc """
       Доменное «сейчас» (`Core.Clock`) в tz модуля/конфига.
 
@@ -59,9 +63,7 @@ defmodule Core.Prim.DateTime do
       @spec now() :: Core.Result.t(t())
 
       def now do
-        tz = @tz || Core.Config.tz()
-
-        new(DateTime.shift_zone!(Core.Clock.now(), tz))
+        new(DateTime.shift_zone!(Core.Clock.now(), unquote(tz_expr)))
       end
 
       @doc "Текущее время; при отказе `new/1` — raise."
